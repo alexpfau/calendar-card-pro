@@ -20,7 +20,7 @@ import { createColumnEntry } from './column-entry';
 import { isComposing } from './composition';
 import { createGrid } from './grid';
 import { ICON_OVERDUE } from './icons';
-import type { TodoCalendar, TodoHost, TodoKit } from './kit';
+import type { TodoCalendar, TodoGridMove, TodoHost, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { isListOwner, listAvatar } from './list-avatar';
 import { type Model, type RowModel, byDue, settled as listsSettled } from './model';
@@ -145,6 +145,8 @@ export interface CalendarParts {
   updated(host: TodoHost): void;
   /** Grid painted, moved or took away a new or dragged event's block outside an update. */
   previewed(host: TodoHost): void;
+  /** The to-do a press on Grid may drag (`GridParts.lift`). */
+  gridMove(host: TodoHost, press: PointerEvent): TodoGridMove | undefined;
   panelClosed(host: TodoHost, lost?: Date): void;
   /** Where Grid holds a to-do a search picked that it draws no pill or marker for (`GridParts`). */
   gridHolder(host: TodoHost, key: string): { readonly anchor: HTMLElement } | 'wait' | null;
@@ -1736,6 +1738,10 @@ export function createCalendar(
     previewed(host) {
       const session = sessionOf(host);
       if (session) grid.measure(session);
+    },
+    gridMove(host, press) {
+      const session = sessionOf(host);
+      return session && grid.lift(session, press);
     },
     gridHolder(host, key) {
       const session = sessionOf(host);

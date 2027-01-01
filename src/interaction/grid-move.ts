@@ -180,6 +180,10 @@ export function movedMessage(
   twoDigitHours = false,
   language?: string,
 ): string {
+  // A to-do without a time says its day alone.
+  if (to.allDay) {
+    return translations.movedTo.replace('{time}', translations.fullDaysOfWeek[Zone.day(to.start)]);
+  }
   const time = formatTime(to.start, use24h, twoDigitHours, language);
   const otherDay = getLocalDateKey(to.start) !== getLocalDateKey(from.start);
   const when = otherDay ? `${translations.daysOfWeek[Zone.day(to.start)]} ${time}` : time;

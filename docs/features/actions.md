@@ -435,7 +435,7 @@ Before v6, closing the popover with Back, a press outside it or its Close button
 
 ### Dragging in Grid View
 
-In [grid view](/features/grid-view#moving-events-by-drag) you can also drag a timed event that starts and ends on one day to another time or day, wherever the popover [could change it](#what-each-integration-allows), with a mouse at once or after holding it on a touch screen. An all-day event, or one that runs past midnight, changes in the popover only. `allow_event_edit: false` turns dragging off along with editing.
+In [grid view](/features/grid-view#moving-events-by-drag) you can also drag a timed event that starts and ends on one day to another time or day, wherever the popover [could change it](#what-each-integration-allows), with a mouse at once or after holding it on a touch screen. An all-day event, or one that runs past midnight, changes in the popover only. `allow_event_edit: false` turns dragging off along with editing. To-dos can be dragged there as well, by their own rules: see [Moving To-dos by Drag](/features/grid-view#moving-to-dos-by-drag).
 
 - **A single event** is saved when you let go. Home Assistant's notification at the foot of the screen then says where it went, such as "Moved to 13:45", with the weekday where it moved to another day, and offers **Undo** for eight seconds, which puts the event back at its old times.
 - **A repeating event** opens the popover at its new times instead, to ask which occurrences move, and nothing is written until you choose and press **Save**. A series the calendar returns whole has no occurrences to choose between, so it shows **Save** alone. Cancel, Escape, Back or a press outside it throws the move away. It gets no notification.

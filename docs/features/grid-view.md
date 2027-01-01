@@ -892,6 +892,32 @@ Touching the screen with a second finger also leaves the event where it was, and
 card turning to other days while you drag.
 :::
 
+### Moving To-dos by Drag
+
+If your card has [to-do lists](/features/todos), you can drag a to-do in Grid too, for example to
+tomorrow if it didn't get done today. Press it with a mouse and drag, or hold it with a finger for
+half a second until it lifts, then drag. Let go, and its new due date is saved at once.
+
+- **A to-do with a time** stands among the hours. It moves like an event, in quarter hours and from
+  day to day, and shows its new time while you drag.
+- **A to-do with only a date** stands in the row above the hours. Drag it to another day; it doesn't
+  matter at which hour you let go, it stays without a time.
+
+The message at the bottom of the screen says where it went, such as "Moved to Saturday", and offers
+**Undo** for 8 seconds. Let go where you started, or press Escape, and nothing changes. A tap still
+opens the to-do, and a click on its circle still checks it off.
+
+::: details When a To-do Can't Be Dragged
+
+- Its list has to let due dates be changed, and times for a to-do with a time; see
+  [What Each List Can Do](/features/todos#what-each-list-can-do). With
+  [`allow_edit: false`](/features/todos#locking-a-wall-tablet) no to-do can be dragged.
+- Checked-off to-dos, today's count of overdue ones, and to-dos gathered as **+1 more** stay where
+  they are. Open one of those from there and change its date in its details.
+- If someone else changes its due date while you drag, or Home Assistant refuses the new one, the
+  to-do goes back and the message says why.
+  :::
+
 ## 📱 Fitting Narrow Cards
 
 When a card is too narrow for all its days, grid view sheds day columns one at a time rather

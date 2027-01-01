@@ -1,0 +1,426 @@
+/**
+ * Dragging a to-do on Grid to another due date (backlog item 1129): one with a time by quarter hours
+ * and days, one without by days alone, by the press that drags an event; which ones can be picked up;
+ * and the one write a drop sends, drawn at once and put back where Home Assistant refuses it. With
+ * the real `todos.js` behind the card's own loader; only Home Assistant and the layout
+ * (`layOutGrid`, a pixel a minute from 07:00, days 150 px wide from x = 60) are fakes.
+ *
+ * Wednesday, June 17, 2026, 10:00 UTC. Every name is invented.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { layOutGrid, setPlaneHeight } from './helpers/grid-geometry';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { CONFIRM_TIMEOUT } from '../src/todos/ops';
+import * as EventUtils from '../src/utils/events';
+import * as Loader from '../src/utils/todos-loader';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const ANNA = 'calendar.anna';
+const CHORES = 'todo.chores';
+
+type Card = HTMLElement & {
+  hass?: Types.Hass;
+  editMode?: boolean;
+  updateComplete: Promise<unknown>;
+  setConfig(config: Record<string, unknown>): void;
+};
+type Toast = { message: string; action?: { text: string; action(): void } };
+type Point = [x: number, y: number];
+
+const PARCEL = pushed('parcel', 'Pick up the parcel', { due: '2026-06-18T14:10:00+00:00' });
+const PLANTS = pushed('plants', 'Water the plants', { due: '2026-06-17' });
+const BIKE = pushed('bike', 'Bring the bike in', { due: '2026-06-17', status: 'completed' });
+
+let recorder: Recorder;
+let unlayOut: () => void;
+let fake: ReturnType<typeof fakeTodoHass>;
+let card: Card;
+let toasts: Toast[];
+let dialogs: number;
+
+interface Setup {
+  /** The list's feature bits. */
+  features?: number;
+  config?: Record<string, unknown>;
+  /** To-dos beside the three. */
+  more?: unknown[];
+}
+
+async function mount({ features = 127, config = {}, more = [] }: Setup = {}): Promise<void> {
+  fake = fakeTodoHass({
+    lists: {
+      [CHORES]: {
+        state: '2',
+        attributes: { supported_features: features, friendly_name: 'Chores' },
+      },
+    },
+  });
+  card = document.createElement('calendar-card-pro-dev') as unknown as Card;
+  card.setConfig({
+    type: 'custom:calendar-card-pro',
+    entities: [ANNA],
+    todo_lists: [CHORES],
+    view: 'grid',
+    start_date: '2026-06-17',
+    days_to_show: 4,
+    show_empty_days: true,
+    todos: { sidebar: 'closed', show_completed: true },
+    ...config,
+  });
+  card.hass = {
+    ...fake.hass,
+    states: {
+      ...fake.hass.states,
+      [ANNA]: {
+        entity_id: ANNA,
+        state: 'off',
+        attributes: { friendly_name: 'Anna', supported_features: 7 },
+        last_changed: '2026-06-17T08:00:00Z',
+      },
+    },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+  } as unknown as Types.Hass;
+  toasts = [];
+  dialogs = 0;
+  card.addEventListener('hass-notification', (ev) =>
+    toasts.push((ev as Event & { detail: Toast }).detail),
+  );
+  card.addEventListener('show-dialog', () => (dialogs += 1));
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, 1200);
+  await play(Constants.TIMING.WIDTH_SETTLE_DELAY + 50);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle([card]);
+  fake.push(CHORES, [PARCEL, PLANTS, BIKE, ...more]);
+  await play();
+}
+
+async function play(ms = 300): Promise<void> {
+  for (let step = 0; step < ms; step += 50) {
+    vi.advanceTimersByTime(50);
+    await settle([card], 1);
+  }
+  await settle([card]);
+}
+
+const all = (selector: string) => [...card.shadowRoot!.querySelectorAll<HTMLElement>(selector)];
+const text = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+/** The to-do a drag draws, if any. */
+const carried = () => all('.grid-new-event .todo-cal')[0];
+/** A to-do's own pill or marker, never the one a drag draws. */
+const own = (title: string) =>
+  all('.todo-grid-pill, .todo-grid-marker').find(
+    (each) => text(each).includes(title) && !each.closest('.grid-new-event'),
+  )!;
+/** Where Grid has a to-do: its day's place, and the minute its marker stands at. */
+const placeOf = (title: string) => {
+  const found = own(title);
+  const day = found.closest<HTMLElement>('.todo-grid-day');
+  return day
+    ? { day: Number(day.dataset.column), minute: Math.floor(topOf(found) - 100 + 420) }
+    : { day: Number(found.style.gridColumn) - 2 };
+};
+const topOf = (element: Element) => element.getBoundingClientRect().top;
+const X = (day: number) => 135 + day * 150;
+const Y = (hour: number, minute = 0) => 100 + (hour - 7) * 60 + minute;
+const haCard = () => card.shadowRoot!.querySelector('ha-card')!;
+
+function point(target: Element, type: string, [x, y]: Point, pointerType = 'touch'): void {
+  target.dispatchEvent(
+    Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
+      pointerId: 1,
+      button: 0,
+      isPrimary: true,
+      pointerType,
+      clientX: x,
+      clientY: y,
+    }),
+  );
+}
+
+/** The click a browser derives from a press, at what it aims it. */
+function click(target: Element): void {
+  target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+}
+
+/** Holds a to-do with a finger until it lifts, and carries it. */
+async function lift(title: string, from: Point, to: Point): Promise<void> {
+  point(own(title), 'pointerdown', from);
+  await play(Constants.TIMING.HOLD_THRESHOLD + 50);
+  point(haCard(), 'pointermove', to);
+  await settle([card]);
+}
+
+async function letGo(at: Point): Promise<void> {
+  point(haCard(), 'pointerup', at);
+  click(haCard());
+  await settle([card]);
+}
+
+/** Each write, as the service data it went with. */
+const sent = () => fake.calls.map((call) => call.message.service_data);
+const messages = () => toasts.map((each) => each.message);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-06-17T10:00:00Z'));
+  localStorage.clear();
+  EventUtils.clearPageStore();
+  recorder = new Recorder();
+  recorder.install();
+  unlayOut = layOutGrid();
+  setPlaneHeight(900);
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  unlayOut();
+  recorder.uninstall();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('a to-do with a time', () => {
+  it('is carried by quarter hours and days, saved where it is let go, and put back by Undo', async () => {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(15, 2)]);
+    expect(text(carried())).toBe('Pick up the parcel · 14:55');
+    expect(all('.grid-day-plane').findIndex((plane) => plane.contains(carried()))).toBe(2);
+    expect(own('parcel').getAttribute('data-move-origin')).toBe('lifted');
+    expect(sent()).toEqual([]);
+
+    await letGo([X(2), Y(15, 2)]);
+    // Its due date alone, so what else changed meanwhile is kept, and drawn there before any answer.
+    expect(sent()).toEqual([{ item: 'parcel', due_datetime: '2026-06-19T14:55:00+00:00' }]);
+    expect(carried()).toBeUndefined();
+    expect(placeOf('parcel')).toMatchObject({ day: 2, minute: 14 * 60 + 56 });
+    expect(own('parcel').hasAttribute('data-move-origin')).toBe(false);
+    expect([toasts, dialogs]).toEqual([[], 0]);
+
+    fake.calls[0].resolve();
+    fake.push(CHORES, [{ ...PARCEL, due: '2026-06-19T14:55:00+00:00' }, PLANTS, BIKE]);
+    await play();
+    expect(messages()).toEqual(['Moved to Fri 14:55']);
+    expect(toasts[0].action!.text).toBe('Undo');
+    toasts[0].action!.action();
+    await play();
+    expect(sent()[1]).toEqual({ item: 'parcel', due_datetime: '2026-06-18T14:10:00+00:00' });
+    expect(placeOf('parcel').day).toBe(1);
+  });
+
+  it('waits with Undo until its list has shown the drop, which holds it until then', async () => {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(14, 15)]);
+    await letGo([X(2), Y(14, 15)]);
+    fake.calls[0].resolve();
+    await play();
+    toasts[0].action!.action();
+    await play();
+    expect(sent()).toHaveLength(1);
+    fake.push(CHORES, [{ ...PARCEL, due: '2026-06-19T14:10:00+00:00' }, PLANTS, BIKE]);
+    await play();
+    expect(sent()[1]).toEqual({ item: 'parcel', due_datetime: '2026-06-18T14:10:00+00:00' });
+    expect(messages()).toEqual(['Moved to Fri 14:10']);
+  });
+
+  it('is dragged by a mouse at once, but not by its ring, which checks it off', async () => {
+    await mount();
+    const ring = own('parcel').querySelector('.todo-line-ring')!;
+    const box = { left: X(1) - 70, right: X(1) - 58, top: 0, bottom: 900 } as DOMRect;
+    // Its own, not a spy: the prototype's is the layout's, which a spy here would replace.
+    (ring as HTMLElement).getBoundingClientRect = () => box;
+    point(own('parcel'), 'pointerdown', [X(1) - 64, Y(14, 15)], 'mouse');
+    point(haCard(), 'pointermove', [X(1), Y(16)], 'mouse');
+    await settle([card]);
+    expect(carried()).toBeUndefined();
+    point(haCard(), 'pointerup', [X(1), Y(16)], 'mouse');
+
+    point(own('parcel'), 'pointerdown', [X(1), Y(14, 15)], 'mouse');
+    point(haCard(), 'pointermove', [X(1), Y(16, 15)], 'mouse');
+    await settle([card]);
+    expect(text(carried())).toContain('16:10');
+    await letGo([X(1), Y(16, 15)]);
+    expect(sent()).toEqual([{ item: 'parcel', due_datetime: '2026-06-18T16:10:00+00:00' }]);
+  });
+
+  it('keeps the press when the card takes the contact from it, as a real touch has it do', async () => {
+    await mount();
+    haCard().setPointerCapture = () => {};
+    await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(15)]);
+    point(own('parcel'), 'lostpointercapture', [X(2), Y(15)]);
+    expect(carried()).toBeDefined();
+    point(haCard(), 'lostpointercapture', [X(2), Y(15)]);
+    expect(carried()).toBeUndefined();
+  });
+
+  it('is not lifted by a finger beside it, which a browser hands to it', async () => {
+    await mount();
+    const root = card.shadowRoot!;
+    root.elementFromPoint = () => all('.grid-day-body')[1];
+    await lift('parcel', [X(1), Y(14, 5)], [X(2), Y(15)]);
+    expect(carried()).toBeUndefined();
+    await letGo([X(2), Y(15)]);
+    root.elementFromPoint = () => own('parcel').querySelector('.todo-grid-title');
+    await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(15)]);
+    expect(carried()).toBeDefined();
+  });
+
+  it('opens its details where it is held and let go in place, once', async () => {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 15)], [X(1), Y(14, 17)]);
+    point(haCard(), 'pointerup', [X(1), Y(14, 17)]);
+    click(own('parcel'));
+    await settle([card]);
+    expect([dialogs, sent()]).toEqual([1, []]);
+  });
+
+  it('goes back on Escape and where it is let go where it was, saving nothing', async () => {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 15)], [X(3), Y(9)]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    await settle([card]);
+    expect(carried()).toBeUndefined();
+    await letGo([X(3), Y(9)]);
+    await lift('parcel', [X(1), Y(14, 15)], [X(3), Y(9)]);
+    expect(carried()).toBeDefined();
+    point(haCard(), 'pointermove', [X(1), Y(14, 15)]);
+    await letGo([X(1), Y(14, 15)]);
+    expect([dialogs, sent(), toasts]).toEqual([0, [], []]);
+  });
+
+  it('is put back where Home Assistant refuses it, and says why', async () => {
+    await mount();
+    const before = placeOf('parcel');
+    await lift('parcel', [X(1), Y(14, 15)], [X(1), Y(17)]);
+    await letGo([X(1), Y(17)]);
+    expect(placeOf('parcel')).not.toEqual(before);
+    fake.calls[0].reject({ code: 'home_assistant_error', message: 'The list is full' });
+    await play();
+    expect(placeOf('parcel')).toEqual(before);
+    expect(messages()).toEqual(['Pick up the parcel: Not saved: The list is full']);
+  });
+
+  it('says so where its list never shows what Home Assistant took', async () => {
+    await mount();
+    const before = placeOf('parcel');
+    await lift('parcel', [X(1), Y(14, 15)], [X(1), Y(17)]);
+    await letGo([X(1), Y(17)]);
+    fake.calls[0].resolve();
+    await play(CONFIRM_TIMEOUT + 100);
+    expect(messages()).toEqual(['Moved to 16:55', 'Pick up the parcel: Not confirmed yet']);
+    expect(placeOf('parcel')).toEqual(before);
+  });
+
+  it('sends nothing where its due date was changed elsewhere while it was carried', async () => {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 15)], [X(1), Y(17)]);
+    fake.push(CHORES, [{ ...PARCEL, due: '2026-06-18T15:10:00+00:00' }, PLANTS, BIKE]);
+    await settle([card]);
+    await letGo([X(1), Y(17)]);
+    expect(sent()).toEqual([]);
+    expect(messages()).toEqual([
+      'Pick up the parcel: Not saved: It was changed somewhere else in the meantime.',
+    ]);
+  });
+});
+
+describe('a to-do without a time', () => {
+  it('goes to the day it is let go over, the hours too, and gets no time', async () => {
+    await mount();
+    await lift('plants', [X(0), 80], [X(3), Y(12)]);
+    expect(carried().closest('.grid-allday-band')).not.toBeNull();
+    expect(carried().style.gridColumn).toBe('5');
+    // In the row it came from, so the band is as tall as it was.
+    expect(carried().style.gridRow).toBe(own('plants').style.gridRow);
+    await letGo([X(3), Y(12)]);
+    expect(sent()).toEqual([{ item: 'plants', due_date: '2026-06-20' }]);
+    expect(placeOf('plants')).toEqual({ day: 3 });
+    fake.calls[0].resolve();
+    await play();
+    expect(messages()).toEqual(['Moved to Saturday']);
+  });
+});
+
+describe('hours that move under a to-do', () => {
+  it('end the drag of one with a time, and not of one that goes by its day', async () => {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(15)]);
+    setPlaneHeight(800);
+    point(haCard(), 'pointermove', [X(3), Y(15)]);
+    await settle([card]);
+    expect(carried()).toBeUndefined();
+    await letGo([X(3), Y(15)]);
+
+    await lift('plants', [X(0), 80], [X(2), Y(12)]);
+    setPlaneHeight(700);
+    point(haCard(), 'pointermove', [X(3), Y(12)]);
+    await settle([card]);
+    expect(carried()).toBeDefined();
+    await letGo([X(3), Y(12)]);
+    expect(sent()).toEqual([{ item: 'plants', due_date: '2026-06-20' }]);
+  });
+});
+
+describe('a to-do that stays put', () => {
+  const cases: Array<[why: string, title: string, setup: Setup]> = [
+    ['its list takes no changes', 'parcel', { features: 127 & ~4 }],
+    ['its list takes no times', 'parcel', { features: 127 & ~32 }],
+    ['its list takes no dates alone', 'plants', { features: 127 & ~16 }],
+    ['the card is locked', 'parcel', { config: { todos: { allow_edit: false } } }],
+    ['it is checked off', 'bike', {}],
+    [
+      'it is the overdue entry',
+      '1 overdue',
+      { more: [pushed('books', 'Return the books', { due: '2026-06-15' })] },
+    ],
+    [
+      'it stands for several',
+      '+1 more',
+      { more: [pushed('stamps', 'Buy stamps', { due: '2026-06-18T14:15:00+00:00' })] },
+    ],
+  ];
+  it.each(cases)('where %s', async (_why, title, setup) => {
+    await mount(setup);
+    expect(own(title)).toBeDefined();
+    await lift(title, [X(1), Y(14, 15)], [X(2), Y(16)]);
+    expect(carried()).toBeUndefined();
+    await letGo([X(2), Y(16)]);
+    expect([sent(), toasts]).toEqual([[], []]);
+  });
+
+  it('while the card is being edited', async () => {
+    await mount();
+    card.editMode = true;
+    await settle([card]);
+    await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(16)]);
+    expect(carried()).toBeUndefined();
+  });
+
+  it('while an earlier drop of it is being saved', async () => {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(16)]);
+    await letGo([X(2), Y(16)]);
+    await lift('parcel', [X(2), Y(16)], [X(3), Y(16)]);
+    expect(carried()).toBeUndefined();
+    await letGo([X(3), Y(16)]);
+    expect(sent()).toHaveLength(1);
+  });
+});

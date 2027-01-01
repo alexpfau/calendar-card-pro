@@ -1429,6 +1429,7 @@ todos:
 
 - Checking off, reopening and adding stay available either way.
 - With `allow_edit: false`, a to-do's details show its title, due date and notes as plain text.
+  In Grid, [no to-do can be dragged](#to-another-day-in-grid) to another day.
   With `allow_delete: false`, they offer no **Delete**, and a list offers no **Clear** for its
   completed to-dos. Either keeps a to-do from [moving to another list](#moving-a-to-do).
 - The lock is read when a change is sent, so changing it applies at once, even to details already
@@ -1685,10 +1686,18 @@ up or down to put a list in your own order, or onto another list to move it ther
   In Lists mode, a list that shows **+N more** reorders among the to-dos it shows.
 - If a list's order changes on another device while the sidebar holds still, its to-dos stay where
   they are until the sidebar fills its room again, and a drop among them goes back.
-- The calendar's layouts don't drag.
+- On the calendar, only Grid drags, to [another day or time](#to-another-day-in-grid). List, Columns
+  and Month don't.
 - If Home Assistant refuses a new order, the to-do goes back and the card says why: under the
   title in the To-dos view, under the lists in the sidebar. Nothing on screen animates, whatever the system's reduced motion setting.
   :::
+
+### To Another Day in Grid
+
+In [Grid](/features/grid-view), drag a to-do to another day, or to another time if it has one, and
+its due date changes with it: what wasn't done today is tomorrow's with one drag. A to-do without a
+time stays without one. A message says where it went and offers **Undo**. See
+[Moving To-dos by Drag](/features/grid-view#moving-to-dos-by-drag).
 
 ## 🔎 Searching To-dos
 

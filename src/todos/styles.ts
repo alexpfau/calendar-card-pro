@@ -7101,6 +7101,44 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       pointer-events: none;
     }
 
+    /* A to-do a drag carries (backlog item 1129): over what it passes, which shows through a
+       marker's and a pill's own wash, so it is drawn on the card's ground, ringed in its list's
+       color as an event carried is in its own. What it is lifted from fades where it was. */
+    .grid-new-event > .todo-grid-at {
+      --calendar-card-grid-block-min-height: 0px;
+    }
+
+    .grid-new-event > .todo-grid-at,
+    .grid-new-event > .todo-grid-pill {
+      z-index: 3;
+    }
+
+    .grid-new-event .todo-grid-marker,
+    .grid-new-event .todo-grid-pill {
+      background:
+        linear-gradient(var(--todo-carried-wash), var(--todo-carried-wash)),
+        var(--calendar-card-background-color, var(--card-background-color));
+      box-shadow: 0 0 0 1px var(--calendar-card-todo-ring);
+      --todo-carried-wash: var(
+        --calendar-card-todo-marker,
+        color-mix(in srgb, var(--secondary-text-color) 14%, transparent)
+      );
+      pointer-events: none;
+    }
+
+    .todo-grid-pill[data-move-origin],
+    .todo-grid-marker[data-move-origin] {
+      opacity: 0.35;
+    }
+
+    /* A finger held on one lifts it, and neither selects its words nor opens a callout. */
+    .todo-grid-pill,
+    .todo-grid-marker {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
     /* A marker's height, and its probe's: the box a measurement reads is the one drawn. */
     .todo-grid-marker,
     .todo-grid-probe-box {
