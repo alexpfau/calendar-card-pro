@@ -106,6 +106,14 @@ export function ringDown(ev: PointerEvent): void {
 }
 
 /**
+ * Whether the press under way on a line went down on its ring, and so is its check-off's alone.
+ *
+ * @param line - The line
+ * @returns Whether it did
+ */
+export const pressedRing = (line: Element): boolean => downOnRing.get(line) === true;
+
+/**
  * Whether a click on a line checks it off: a mouse's click that went down on the ring and came
  * up on it, as a checkbox takes a click. A key's click carries no pointer (`detail` 0), and never
  * checks off. The press is used up either way.

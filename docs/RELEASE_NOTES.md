@@ -40,6 +40,7 @@ todos:
 ### ➕ To-dos in Grid
 
 - **Press an Hour, Add a To-do** - If a press on an empty hour in Grid already starts a new event, and that card has a to-do list, you can now choose **To-do** at the top of the form instead, as you could after pressing a day in the other layouts. Press Thursday at 16:00, choose **To-do**, and it is due then, or just that day if its list stores no times. If you drag to set how long something takes, the choice is there as well, and the to-do is due where you started. If nothing happens when you press an empty hour, go to **Taps & Refresh** in the editor and set **Day Tap Action** to **Add Event**. Despite its name, it covers the hours too. See [Adding Events & To-dos](https://calendar-card-pro.alexpfau.com/features/todos#adding-events-to-dos) (Thanks @Altmann-ta, #1532)
+- **Not Done Today? Drag It to Tomorrow** - In Grid, you can now drag a to-do to another day, as you can an event. Hold it with a finger for half a second until it lifts, then drag; with a mouse, just drag. A to-do with a time can also go to another hour. One that only has a date, in the row above the hours, goes to the day where you let go and stays without a time. A message then says where it went, and **Undo** puts it back. Its list has to allow changing due dates; Home Assistant's own Local To-do does. See [Moving To-dos by Drag](https://calendar-card-pro.alexpfau.com/features/grid-view#moving-to-dos-by-drag) (Thanks @Altmann-ta, #1532)
 - **See It on Its Day While You Type** - The new to-do already stands in the grid, and moves when you change its day or time in the form. New events already did this when you pressed an hour. Now they also do it when you press the date above the hours.
 
 ### 🔁 Changing a Repeating Event
@@ -134,7 +135,7 @@ If neither is you, skip this part.
 
 - [#1516](https://github.com/alexpfau/calendar-card-pro/issues/1516) - Show one to-do list at a time in the sidebar, an idea by @jaburges, answered by the **List Switcher**
 - [#1463](https://github.com/alexpfau/calendar-card-pro/issues/1463) - A touch-friendly date picker for wall-mounted dashboards by @gorden-hacks, answered by the card's own calendar
-- [#1532](https://github.com/alexpfau/calendar-card-pro/issues/1532) - A to-do from a press in Grid, links in a to-do's notes, and protection from changing all future events by mistake, by @Altmann-ta, answered. The card asks you to choose and then save, where the request suggested holding the button for 3 seconds
+- [#1532](https://github.com/alexpfau/calendar-card-pro/issues/1532) - A to-do from a press in Grid, dragging to-dos to another day in Grid, links in a to-do's notes, and protection from changing all future events by mistake, by @Altmann-ta, answered. The card asks you to choose and then save, where the request suggested holding the button for 3 seconds
 - [#1766](https://github.com/alexpfau/calendar-card-pro/issues/1766) - Scroll Long Titles for to-do titles by @adam-kosik, answered for to-dos on calendar days, without a setting of their own
 - [#1826](https://github.com/alexpfau/calendar-card-pro/issues/1826) - All-day events over the dates in Grid on iPadOS 15 by @Hirschi181, fixed
 

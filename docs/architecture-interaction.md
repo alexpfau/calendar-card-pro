@@ -79,6 +79,17 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   (`move.left`), the press runs the event's hold, else the card's, else the tap, as on an event
   that cannot move (`liftedForNothing`). Its derived click is owed by `clickOwner`, the event a
   touch was handed to where it was read from under the finger.
+- **Moving a to-do** (backlog item 1129) is the same press with another load (`TodoDrag`).
+  `todos.js` says at pointer-down whether the pill or marker pressed may move and hands over how it
+  is drawn, opened and saved (`TodoRuntime.gridMove`, `grid.ts` › `lift`); the card lifts, follows,
+  paints and reports it. A to-do's press is its own (`todo-target`), so it is captured only once
+  lifted, and its derived click is then kept from the whole card (`_refuseClickOf`). A drop sends its
+  due alone (`grid-move.ts` › `sendDue`), refused if the due moved since the press. While that write
+  is under way every surface draws the new due (`WriteRequest.due`, `TodoOps.dueShown`), so the
+  block needs no stay after the drop.
+- **Still ground.** A press reads days and hours off the page, so nothing it draws may move them
+  (`_groundMoved` ends it otherwise). Grid's to-dos never make room for what a press draws, and keep
+  their places while it is drawn (backlog item 1128).
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
   and `groupEventsByDay` (`_newEventByDay`), so it looks like the real event, inside an element the
   structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own

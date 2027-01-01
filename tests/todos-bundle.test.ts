@@ -226,6 +226,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   77: ['43f866b2d229ee8c'],
   // A due's day and time come from the card's own words for an event's (backlog item 932).
   78: ['8678bb1dc7d9c622'],
+  // A press on Grid drags a to-do to another due date (backlog item 1129).
+  79: ['466e4c3dfcf3005a'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

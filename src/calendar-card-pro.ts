@@ -94,6 +94,7 @@ import * as Toolbar from './rendering/toolbar';
 import type { AvatarData } from './todos/avatar';
 import type {
   TodoCalendar,
+  TodoGridMove,
   TodoHost,
   TodoPeek,
   TodoPeopleFilter,
@@ -720,6 +721,46 @@ interface GridScroll {
 /**
  * Main Calendar Card Pro custom element.
  */
+/** What a press moves in Grid, lifted or not yet. */
+interface GridDrag {
+  /** Its span: an event's, a to-do's due date and time, or a to-do's day where it has no time. */
+  readonly times: Times.EventTimes;
+  /** Where the pointer grabbed it. */
+  readonly grab: GridMove.MovePoint;
+  /** Whether the press has lifted it, so it follows the pointer. */
+  started: boolean;
+  /** Whether the pointer has had it anywhere but where it was. */
+  left: boolean;
+  /** Whether the event cannot fit on the day under the pointer. */
+  blocked: boolean;
+  /** The day element under the pointer, for the popover to open beside. */
+  under: Element | null;
+}
+
+/** An event a press moves (`_moveFrom`). */
+interface EventDrag extends GridDrag {
+  /** The block pressed, and the event and color it carries. */
+  readonly element: Element;
+  /**
+   * What a browser aims the click it derives from the press at: the event a touch was handed
+   * to, where the press is read from under the finger (`_pressPath`), else the block.
+   */
+  readonly clickOwner: EventTarget;
+  readonly target: Activation.EventTapTarget;
+  /** The event as stored. */
+  readonly entry: EventDetails.DetailEntry;
+  readonly key: GridMove.MoveKey;
+  readonly todo?: undefined;
+}
+
+/** A to-do a press moves (`_moveTodoFrom`). */
+interface TodoDrag extends GridDrag {
+  readonly todo: TodoGridMove;
+  /** The contact pressing it, captured once it is lifted. */
+  readonly contact: number;
+  readonly target?: undefined;
+}
+
 @customElement('calendar-card-pro-dev')
 class CalendarCardPro extends LitElement {
   //-----------------------------------------------------------------------------
@@ -1165,33 +1206,11 @@ class CalendarCardPro extends LitElement {
     under: Element | null;
   } | null = null;
   /**
-   * The event the active press may move, from pointer-down on a block a drag moves
-   * (`_moveFrom`), and once the press lifts it (`_startMove`), where the pointer is taking it.
+   * The event or to-do the active press may move, from pointer-down on a block a drag moves
+   * (`_moveFrom`, `_moveTodoFrom`), and once the press lifts it (`_startMove`), where the pointer is
+   * taking it.
    */
-  private _move: {
-    /** The block pressed, and the event and color it carries. */
-    readonly element: Element;
-    /**
-     * What a browser aims the click it derives from the press at: the event a touch was handed
-     * to, where the press is read from under the finger (`_pressPath`), else the block.
-     */
-    readonly clickOwner: EventTarget;
-    readonly target: Activation.EventTapTarget;
-    /** The event as stored, and its span. */
-    readonly entry: EventDetails.DetailEntry;
-    readonly times: Times.EventTimes;
-    readonly key: GridMove.MoveKey;
-    /** Where the pointer grabbed it. */
-    readonly grab: GridMove.MovePoint;
-    /** Whether the press has lifted it, so it follows the pointer. */
-    started: boolean;
-    /** Whether the pointer has had it anywhere but where it was. */
-    left: boolean;
-    /** Whether the event cannot fit on the day under the pointer. */
-    blocked: boolean;
-    /** The day element under the pointer, for the popover to open beside. */
-    under: Element | null;
-  } | null = null;
+  private _move: EventDrag | TodoDrag | null = null;
   /**
    * The new event a grid shows as a block of its own: while a press draws it, and then while
    * the popover adds it, following what is typed and chosen there, as Calendar on macOS shows
@@ -1228,6 +1247,8 @@ class CalendarCardPro extends LitElement {
      * Assistant returned it, which the block is drawn from at its new times.
      */
     moving?: { key: GridMove.MoveKey; source: Types.SourceEvent };
+    /** The to-do a drag moves, in place of an event (`_moveTodoFrom`). */
+    todo?: TodoGridMove;
     /**
      * The lane it belongs to where the grid draws lanes: the one the press drew it in, or the
      * lane of the event it moves. Its block is drawn in that lane's slice while the lane holds
@@ -11026,18 +11047,17 @@ class CalendarCardPro extends LitElement {
    * and the matching `pointerup` never arrives on the card. Capture keeps the
    * sequence intact until up or cancel.
    */
-  private _captureActivePointer(ev: PointerEvent): void {
+  private _captureActivePointer(target: EventTarget | null, pointerId: number): void {
     this._releaseActivePointerCapture();
 
-    const target = ev.currentTarget;
     if (!(target instanceof Element) || typeof target.setPointerCapture !== 'function') {
       return;
     }
 
     try {
-      target.setPointerCapture(ev.pointerId);
+      target.setPointerCapture(pointerId);
       this._pointerCaptureTarget = target;
-      this._capturedPointerId = ev.pointerId;
+      this._capturedPointerId = pointerId;
     } catch {
       // Synthetic or inactive pointers throw — fall back to the uncaptured path.
     }
@@ -11107,19 +11127,19 @@ class CalendarCardPro extends LitElement {
     const edgeSwipe = ScrollEdge.pullsPastEdge(edges, 1) || ScrollEdge.pullsPastEdge(edges, -1);
     const draftFrom = this._draftAnchorFor(dayHit);
     const moveFrom = press?.lifts
-      ? this._moveFrom(ev, tapTarget, press.path, press.handedTo)
+      ? (this._moveFrom(ev, tapTarget, press.path, press.handedTo) ?? this._moveTodoFrom(ev))
       : undefined;
     const addContext = onLink ? undefined : this._addContextAt(ev, path);
     // A press where a new event may be drawn has a hold of its own, which draws one, and so does
     // a press on an event a drag may move, which lifts it.
     const holds =
-      !onLink &&
-      (draftFrom !== undefined || moveFrom !== undefined || this._holdRunsFor(tapTarget));
+      moveFrom !== undefined ||
+      (!onLink && (draftFrom !== undefined || this._holdRunsFor(tapTarget)));
     // A press arms only when it could end in something: the card's own tap or hold, the
     // event's own, the day under it, or a swipe. Any other press is left wholly to the browser.
     if (
       onLink
-        ? !swipeable && !edgeSwipe
+        ? !swipeable && !edgeSwipe && !holds
         : !this._hasTapAction &&
           !holds &&
           !tapTarget &&
@@ -11161,7 +11181,7 @@ class CalendarCardPro extends LitElement {
     // Not for a link: capture would retarget the click a tap derives to `ha-card`, and the
     // link would never see it. A swipe needs no capture to be followed, and a finger that
     // moved far enough to page derives no click at all.
-    if (!onLink) this._captureActivePointer(ev);
+    if (!onLink) this._captureActivePointer(ev.currentTarget, ev.pointerId);
     this._washDay(dayHit);
 
     // Defensive cleanup for an indicator left by an externally interrupted prior
@@ -11245,7 +11265,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The days a grid shows, and where they and their hours stand. An all-day event is drawn by its day
-   * alone, so there the hours don't count.
+   * alone, and a to-do without a time moved by it, so there the hours don't count.
    *
    * @returns The days, their boxes, and what scrolls them
    */
@@ -11267,7 +11287,7 @@ class CalendarCardPro extends LitElement {
       }
       at = (at as Element).assignedSlot ?? at.parentNode ?? (at as ShadowRoot).host ?? null;
     }
-    const hours = !this._pointerDraftFrom?.allDay;
+    const hours = !(this._pointerDraftFrom?.allDay || this._move?.times.allDay);
     const days = bodies.map((body) => {
       const slot = Activation.daySlotOn(body);
       if (slot?.kind !== 'time') return '';
@@ -11330,7 +11350,10 @@ class CalendarCardPro extends LitElement {
     return strays('left') || (now.boxes[0]?.length > 2 && strays('top'));
   }
 
-  /** The contact of a press that ended before it was let go (`_dropPress`), if its click may come. */
+  /**
+   * The contact of a press whose click may still come and is kept from the card: one that ended before
+   * it was let go (`_dropPress`), or that lifted a to-do (`_endMove`).
+   */
   private _dropped: number | null = null;
 
   /**
@@ -11341,6 +11364,15 @@ class CalendarCardPro extends LitElement {
   private _dropPress(): void {
     const contact = this._activePointerId;
     this._endGesture();
+    this._refuseClickOf(contact);
+  }
+
+  /**
+   * Keeps the click a browser derives from a contact's press from the whole card.
+   *
+   * @param contact - The contact
+   */
+  private _refuseClickOf(contact: number | null): void {
     this._forgetDropped();
     this._dropped = contact;
     window.addEventListener('click', this._droppedClick, true);
@@ -11555,84 +11587,98 @@ class CalendarCardPro extends LitElement {
       });
     const wanted = new Map<Element, unknown>();
     const dayStarts = daysOn('.grid-day-header', 'day').map(({ day }) => day);
-    const byHeaderDay = this._newEventByDay(shown, dayStarts);
-    // A timed event a full day or longer is drawn as the banner it will be once saved
-    // (`multiday_banners`), so drawing or editing it across that length moves it to the band.
-    if (shown.times.allDay || [...byHeaderDay.values()].some((event) => event._gridBanner)) {
-      const byDay = byHeaderDay;
-      const columns = dayStarts.flatMap((day, column) => (byDay.has(day) ? [column] : []));
-      const shownAs = byDay.values().next().value;
-      const banners: unknown[] = [];
-      if (shownAs && columns.length) {
-        // As the grid lays out a banner: the event's whole span, over each run of its days.
-        const event = { ...shownAs, ...(shownAs._gridSource ?? {}) };
-        let runStart = 0;
-        for (let index = 1; index <= columns.length; index++) {
-          if (index < columns.length && columns[index] === columns[index - 1] + 1) continue;
-          const first = columns[runStart];
-          const run = dayStarts.slice(first, columns[index - 1] + 1).map((day) => new Date(day));
-          const placement = GridUtils.computeBannerPlacement(event, run);
-          if (placement) {
-            banners.push(
-              GridRender.renderNewBanner(
-                event,
-                { ...placement, columnIndex: placement.columnIndex + first },
-                config,
-                language,
-                hass,
-              ),
-            );
+    const byHeaderDay = shown.todo ? new Map() : this._newEventByDay(shown, dayStarts);
+    if (shown.todo) {
+      const { allDay, start } = shown.times;
+      const column = dayStarts.indexOf(GridDraft.dayOf(start.getTime()));
+      const holder = allDay
+        ? this.renderRoot.querySelector('.grid-allday-band')
+        : this.renderRoot.querySelectorAll('.grid-day-plane')[column];
+      if (holder && column >= 0) wanted.set(holder, shown.todo.draw(start, column));
+    } else
+      // A timed event a full day or longer is drawn as the banner it will be once saved
+      // (`multiday_banners`), so drawing or editing it across that length moves it to the band.
+      if (shown.times.allDay || [...byHeaderDay.values()].some((event) => event._gridBanner)) {
+        const byDay = byHeaderDay;
+        const columns = dayStarts.flatMap((day, column) => (byDay.has(day) ? [column] : []));
+        const shownAs = byDay.values().next().value;
+        const banners: unknown[] = [];
+        if (shownAs && columns.length) {
+          // As the grid lays out a banner: the event's whole span, over each run of its days.
+          const event = { ...shownAs, ...(shownAs._gridSource ?? {}) };
+          let runStart = 0;
+          for (let index = 1; index <= columns.length; index++) {
+            if (index < columns.length && columns[index] === columns[index - 1] + 1) continue;
+            const first = columns[runStart];
+            const run = dayStarts.slice(first, columns[index - 1] + 1).map((day) => new Date(day));
+            const placement = GridUtils.computeBannerPlacement(event, run);
+            if (placement) {
+              banners.push(
+                GridRender.renderNewBanner(
+                  event,
+                  { ...placement, columnIndex: placement.columnIndex + first },
+                  config,
+                  language,
+                  hass,
+                ),
+              );
+            }
+            runStart = index;
           }
-          runStart = index;
+        }
+        // Where the days shown hold no all-day event there is no band yet: the render this asks
+        // for opens one, and paints the banner into it.
+        this._openBandForNew(banners.length > 0);
+        const band = this.renderRoot.querySelector('.grid-allday-band');
+        if (band && banners.length) wanted.set(band, banners);
+      } else {
+        this._openBandForNew(false);
+        const bodies = daysOn('.grid-day-body', 'time');
+        const byDay = this._newEventByDay(
+          shown,
+          bodies.map(({ day }) => day),
+        );
+        const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
+        const now = new Date();
+        Zone.setSeconds(now, 0, 0);
+        // Where the grid draws lanes, the block keeps to its calendar's slice of each day.
+        const lane = this._newLane(shown);
+        for (const { element, slot, day } of bodies) {
+          const plane = element.querySelector(':scope > .grid-day-plane');
+          const event = byDay.get(day);
+          const extent = event && GridUtils.segmentMinutes(event);
+          if (slot.kind !== 'time' || !plane || !event || !extent) continue;
+          const band = { startMin: slot.startMin, endMin: slot.endMin, usedFallback: false };
+          // As the grid marks the block under way, on today's column only.
+          const nowMin =
+            showNowLine &&
+            day === GridDraft.dayOf(now.getTime()) &&
+            GridUtils.computeNowLinePct(now, band) !== null
+              ? GridUtils.minutesFromMidnight(now)
+              : null;
+          const raised = this._coversAnEvent(
+            plane,
+            extent.startMin,
+            extent.endMin,
+            band,
+            lane?.key,
+          );
+          wanted.set(
+            plane,
+            GridRender.renderNewTimedEvent(
+              { ...event, ...extent },
+              band,
+              raised,
+              nowMin,
+              config,
+              language,
+              this.weatherForecasts,
+              hass,
+              lane,
+            ),
+          );
         }
       }
-      // Where the days shown hold no all-day event there is no band yet: the render this asks
-      // for opens one, and paints the banner into it.
-      this._openBandForNew(banners.length > 0);
-      const band = this.renderRoot.querySelector('.grid-allday-band');
-      if (band && banners.length) wanted.set(band, banners);
-    } else {
-      this._openBandForNew(false);
-      const bodies = daysOn('.grid-day-body', 'time');
-      const byDay = this._newEventByDay(
-        shown,
-        bodies.map(({ day }) => day),
-      );
-      const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
-      const now = new Date();
-      Zone.setSeconds(now, 0, 0);
-      // Where the grid draws lanes, the block keeps to its calendar's slice of each day.
-      const lane = this._newLane(shown);
-      for (const { element, slot, day } of bodies) {
-        const plane = element.querySelector(':scope > .grid-day-plane');
-        const event = byDay.get(day);
-        const extent = event && GridUtils.segmentMinutes(event);
-        if (slot.kind !== 'time' || !plane || !event || !extent) continue;
-        const band = { startMin: slot.startMin, endMin: slot.endMin, usedFallback: false };
-        // As the grid marks the block under way, on today's column only.
-        const nowMin =
-          showNowLine &&
-          day === GridDraft.dayOf(now.getTime()) &&
-          GridUtils.computeNowLinePct(now, band) !== null
-            ? GridUtils.minutesFromMidnight(now)
-            : null;
-        const raised = this._coversAnEvent(plane, extent.startMin, extent.endMin, band, lane?.key);
-        wanted.set(
-          plane,
-          GridRender.renderNewTimedEvent(
-            { ...event, ...extent },
-            band,
-            raised,
-            nowMin,
-            config,
-            language,
-            this.weatherForecasts,
-            hass,
-            lane,
-          ),
-        );
-      }
-    }
 
     for (const [holder, host] of this._newHosts) {
       if (!wanted.has(holder) || host.parentNode !== holder) this._removeNewHost(holder);
@@ -11651,7 +11697,7 @@ class CalendarCardPro extends LitElement {
         litRender(template, host, { host: this });
       }
       // While a drag carries an event it floats over the now line (.grid-new-event).
-      host.toggleAttribute('data-lifted', shown.moving !== undefined && !shown.saved);
+      host.toggleAttribute('data-lifted', !!(shown.moving ?? shown.todo) && !shown.saved);
       // Home Assistant has taken what it stands for.
       host.toggleAttribute('data-written', shown.writeGeneration !== undefined);
     }
@@ -12129,7 +12175,7 @@ class CalendarCardPro extends LitElement {
     hit: Activation.EventTapHit | undefined,
     path: ReadonlyArray<EventTarget>,
     handedTo?: EventTarget,
-  ): NonNullable<CalendarCardPro['_move']> | undefined {
+  ): EventDrag | undefined {
     if (!hit || !this._movesEvents) return undefined;
     const element = hit.element;
     if (!(element instanceof Element) || !element.classList.contains('grid-event')) {
@@ -12175,7 +12221,53 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Lifts the event the press is on: drawn as itself, where it is, raised over its own block,
+   * The to-do a press may move, read at pointer-down: a pill or a marker of Grid's whose due date
+   * its details could change (`TodoRuntime.gridMove`). A to-do with a time moves as an event of no
+   * length does, one without by days alone.
+   *
+   * @param ev - A pointer-down on `ha-card`
+   * @returns The move it arms, not yet started, or undefined
+   */
+  private _moveTodoFrom(ev: PointerEvent): TodoDrag | undefined {
+    const todo = this._movesTodos ? this._todos?.gridMove?.(this._todoHost, ev) : undefined;
+    if (!todo) return undefined;
+    const { allDay, start } = todo;
+    const body = [...this.renderRoot.querySelectorAll('.grid-day-body')].find((each) => {
+      const slot = Activation.daySlotOn(each);
+      return slot?.kind === 'time' && GridDraft.dayOf(slot.timestamp) === GridDraft.dayOf(+start);
+    });
+    const slot = Activation.daySlotOn(body);
+    if (!body || slot?.kind !== 'time') return undefined;
+    return {
+      todo,
+      contact: ev.pointerId,
+      times: { allDay, start, end: start },
+      grab: {
+        timestamp: slot.timestamp,
+        minute: GridMove.preciseMinuteAt(
+          body.getBoundingClientRect(),
+          ev.clientY,
+          slot.startMin,
+          slot.endMin,
+        ),
+      },
+      started: false,
+      left: false,
+      blocked: false,
+      under: body,
+    };
+  }
+
+  /**
+   * Whether a press on this card may move a to-do by drag: Grid, its days holding to-dos. Which of
+   * them, each press asks (`_moveTodoFrom`).
+   */
+  private get _movesTodos(): boolean {
+    return this._todoDays && this.effectiveView === 'grid';
+  }
+
+  /**
+   * Lifts the event or to-do the press is on: drawn as itself, where it is, raised over its own block,
    * which fades (`_markMoveOrigin`), to follow the pointer from here (`_followMove`). Escape
    * puts it back.
    */
@@ -12188,23 +12280,30 @@ class CalendarCardPro extends LitElement {
     }
     this._dropNew();
     move.started = true;
+    // A to-do's own click opens its details, so its press was not captured until now.
+    if (move.todo) {
+      this._captureActivePointer(this.renderRoot.querySelector('ha-card'), move.contact);
+    }
     this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
     this._washDay(undefined);
     if (this._holdIndicator) {
       Feedback.removeHoldIndicator(this._holdIndicator);
       this._holdIndicator = null;
     }
-    const { event } = move.target;
     this._newShown = {
       times: move.times,
       title: '',
-      calendarId: move.key.entityId,
       context: this._draftContext(),
       inPopover: false,
       saved: false,
       arrived: false,
-      moving: { key: move.key, source: event._source ?? event },
-      lane: Lanes.eventLaneKey(event),
+      ...(move.todo
+        ? { todo: move.todo }
+        : {
+            calendarId: move.key.entityId,
+            moving: { key: move.key, source: move.target.event._source ?? move.target.event },
+            lane: Lanes.eventLaneKey(move.target.event),
+          }),
     };
     window.addEventListener('keydown', this._draftKeyDown, true);
     window.addEventListener('pointerdown', this._draftSecondContact, true);
@@ -12253,6 +12352,16 @@ class CalendarCardPro extends LitElement {
       this._gridDaysInView(),
     );
     if (!day?.band) return;
+    if (move.times.allDay) {
+      // A to-do without a time takes the day under the pointer, wherever it is over it. Carried down
+      // its own day it is where it was, and still no press that stayed put, which opens its details.
+      const from = this._pointerStart;
+      if (from && Math.hypot(x - from.x, y - from.y) > Constants.UI.POINTER_MOVE_TOLERANCE) {
+        move.left = true;
+      }
+      this._moveTo(move, shown, GridDraft.allDayDraft(day.timestamp, day.timestamp));
+      return;
+    }
     const at = {
       timestamp: day.timestamp,
       minute: GridMove.preciseMinuteAt(
@@ -12269,10 +12378,41 @@ class CalendarCardPro extends LitElement {
       move.left = true;
       return;
     }
+    this._moveTo(move, shown, times);
+  }
+
+  /**
+   * Draws what a press moves at other times.
+   *
+   * @param move - The move
+   * @param shown - Its block
+   * @param times - Where the pointer has it
+   */
+  private _moveTo(
+    move: EventDrag | TodoDrag,
+    shown: NonNullable<CalendarCardPro['_newShown']>,
+    times: Times.EventTimes,
+  ): void {
     if (GridDraft.sameSpan(shown.times, times)) return;
     shown.times = times;
     if (!GridDraft.sameSpan(times, move.times)) move.left = true;
     this._paintNew();
+  }
+
+  /**
+   * Saves a to-do where a press let it go, and says so as for an event: where it went, with Undo, or
+   * why it is back. Every surface draws it there already (`TodoOps.dueShown`), so its block goes with
+   * the press.
+   *
+   * @param move - The move
+   * @param times - Where it was let go
+   */
+  private _dropTodo(move: TodoDrag, times: Times.EventTimes): void {
+    const tell = (result: 'moved' | { readonly failed: string }): void => {
+      if (result === 'moved') this._notifyMoved(move.times, times, () => undo(tell));
+      else this._notify(result.failed);
+    };
+    const undo = move.todo.drop(times.start, tell);
   }
 
   /**
@@ -12287,7 +12427,7 @@ class CalendarCardPro extends LitElement {
    * @param ev - The pointer-up
    */
   private _dropMove(
-    move: NonNullable<CalendarCardPro['_move']>,
+    move: EventDrag,
     shown: NonNullable<CalendarCardPro['_newShown']>,
     ev: PointerEvent,
   ): void {
@@ -12339,7 +12479,7 @@ class CalendarCardPro extends LitElement {
    * @param shown - Its block, drawn where it was dropped
    */
   private async _writeMove(
-    move: NonNullable<CalendarCardPro['_move']>,
+    move: EventDrag,
     shown: NonNullable<CalendarCardPro['_newShown']>,
   ): Promise<void> {
     const hass = this.safeHass;
@@ -12359,17 +12499,28 @@ class CalendarCardPro extends LitElement {
     }
     Logger.debug(`Moved an event of ${entityId}`);
     this._refreshAfterWrite({ ids: [entityId] }, this._newShown === shown ? shown : undefined);
+    this._notifyMoved(move.times, shown.times, () => void this._undoMove(move, shown));
+  }
+
+  /**
+   * Says where a drop put an event or a to-do, with Undo beside it.
+   *
+   * @param from - Where it was
+   * @param to - Where it is
+   * @param undo - Puts it back
+   */
+  private _notifyMoved(from: Times.EventTimes, to: Times.EventTimes, undo: () => void): void {
     const translations = Localize.getTranslations(this.effectiveLanguage);
     this._notify(
       GridMove.movedMessage(
-        move.times,
-        shown.times,
+        from,
+        to,
         translations,
-        FormatUtils.resolveTimeFormat24h(this.effectiveConfig, hass),
+        FormatUtils.resolveTimeFormat24h(this.effectiveConfig, this.safeHass),
         this.effectiveConfig.time_two_digit_hours,
         this.effectiveLanguage,
       ),
-      { text: translations.undo, action: () => void this._undoMove(move, shown) },
+      { text: translations.undo, action: undo },
     );
   }
 
@@ -12382,7 +12533,7 @@ class CalendarCardPro extends LitElement {
    * @param shown - Its block, which goes if it is still drawn where it was dropped
    */
   private async _undoMove(
-    move: NonNullable<CalendarCardPro['_move']>,
+    move: EventDrag,
     shown: NonNullable<CalendarCardPro['_newShown']>,
   ): Promise<void> {
     const hass = this.safeHass;
@@ -12431,16 +12582,20 @@ class CalendarCardPro extends LitElement {
     // thrown away by Escape or a second contact before the pointer lifted, it would otherwise
     // open the event the press set out to move. Pointer-up guards the same element already,
     // which for a touch handed to an event beside the finger is that event, not the block.
-    this._derivedClick = {
-      element: move.clickOwner,
-      deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW,
-    };
+    // A to-do hears its click itself, before the card does, so it is kept from the whole card.
+    if (move.todo) this._refuseClickOf(move.contact);
+    else {
+      this._derivedClick = {
+        element: move.clickOwner,
+        deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW,
+      };
+    }
     if (!this._draft) {
       window.removeEventListener('keydown', this._draftKeyDown, true);
       window.removeEventListener('pointerdown', this._draftSecondContact, true);
     }
     const shown = this._newShown;
-    if (shown?.moving && !shown.inPopover && !shown.saved) this._dropNew();
+    if ((shown?.moving || shown?.todo) && !shown.inPopover && !shown.saved) this._dropNew();
   }
 
   /**
@@ -12454,6 +12609,13 @@ class CalendarCardPro extends LitElement {
     const shown = this._newShown;
     const key = shown?.moving?.key;
     const state = shown?.saved ? 'dropped' : 'lifted';
+    if (shown?.todo) {
+      for (const each of this.renderRoot.querySelectorAll<HTMLElement>('[data-todo-focus=grid]')) {
+        if (each.dataset.key === shown.todo.key) each.setAttribute('data-move-origin', state);
+        else each.removeAttribute('data-move-origin');
+      }
+      return;
+    }
     const blocks = this.renderRoot.querySelectorAll(key ? '.grid-event' : '[data-move-origin]');
     for (const block of blocks) {
       const tap =
@@ -12835,13 +12997,18 @@ class CalendarCardPro extends LitElement {
     // was only there to lift it, so the press ends as a tap, as the same press does in every
     // other layout and on an event a drag may not move.
     const liftedForNothing = move !== null && !move.left && !this._holdRunsFor(tapTarget);
-    if (move && moved && move.left) {
+    if (move?.todo && !move.left) {
+      // A to-do held and let go where it was opens its details, as a tap on it does.
+      this._releasePressFocus();
+      move.todo.open();
+    } else if (move && moved && move.left) {
       // Let go where it was taken from, it stays; anywhere else it is moved there.
       if (move.blocked) {
         this._notify(Writes.invalidDurationMessage(this.safeHass));
       } else if (!GridDraft.sameSpan(moved.times, move.times)) {
         this._releasePressFocus();
-        this._dropMove(move, moved, ev);
+        if (move.todo) this._dropTodo(move, moved.times);
+        else this._dropMove(move, moved, ev);
       }
     } else if (draft && !draft.moved && this._laneTakesTodo(dayHit)) {
       // A hold let go where it began, in a list's own lane, adds the to-do a tap there adds.
@@ -13044,6 +13211,9 @@ class CalendarCardPro extends LitElement {
     if (ev.pointerId !== this._activePointerId && ev.pointerId !== this._capturedPointerId) {
       return;
     }
+
+    // What a touch went down on holds it until the card takes it, as for a to-do once it is lifted.
+    if (this._pointerCaptureTarget && ev.target !== this._pointerCaptureTarget) return;
 
     this._handlePointerCancel(ev);
   }
@@ -15125,11 +15295,11 @@ class CalendarCardPro extends LitElement {
       pointerLeave: (ev: PointerEvent) => this._handlePointerLeave(ev),
       lostPointerCapture: (ev: PointerEvent) => this._handleLostPointerCapture(ev),
       touchMove:
-        this._drawsNewEvents || this._movesEvents || this._edgeSwipeAvailable
+        this._drawsNewEvents || this._movesEvents || this._movesTodos || this._edgeSwipeAvailable
           ? this._touchMove
           : undefined,
       touchEnd: this._handleTouchEnd,
-      nativeDrag: this._movesEvents ? this._refuseNativeDrag : undefined,
+      nativeDrag: this._movesEvents || this._movesTodos ? this._refuseNativeDrag : undefined,
     };
 
     let content: TemplateResult;
