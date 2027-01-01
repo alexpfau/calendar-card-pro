@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose } from './helpers/choice';
 import { pickEventDate } from './helpers/event-date-picker';
 import { layOutGrid, setPlaneHeight } from './helpers/grid-geometry';
+import { pickTime } from './helpers/time-picker';
 import { dueRow } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { withoutComments } from './helpers/without-comments';
@@ -169,7 +170,7 @@ const button = (selector: string, name: string) =>
   )!;
 
 async function show(mode: 'Event' | 'To-do'): Promise<void> {
-  button('.todo-add-switch button', mode).click();
+  button('.mode-switch button', mode).click();
   await settle(shown());
 }
 
@@ -282,7 +283,8 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     expect(todos()).toEqual(['+18@13:00 New to-do']);
     expect(events()).toEqual([]);
     await openDue();
-    await type('.todo-due input[type="time"]', '15:30');
+    await pickTime(inForm<HTMLButtonElement>('.todo-due .time-field'), '15:30');
+    await settle(shown());
     expect(todos()).toEqual(['+18@15:30 New to-do']);
 
     await show('Event');
@@ -342,9 +344,6 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
 
     await openDue();
     await pickDay('2026-06-19');
-    expect(todos()).toEqual(['+19@13:00 Water the plants']);
-    // A time field being typed in holds no time for a moment: the last whole one stands.
-    await type('.todo-due input[type="time"]', '');
     expect(todos()).toEqual(['+19@13:00 Water the plants']);
 
     // Without a time, and on a list that keeps none: where Grid draws a day's to-dos.
@@ -624,7 +623,7 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
   it('shows from a press on a card whose calendars take no new events', async () => {
     await mount({}, false);
     await press(18, 13);
-    expect(inForm('.todo-add-switch')).toBeNull();
+    expect(inForm('.mode-switch')).toBeNull();
     expect(todos()).toEqual(['+18@13:00 New to-do']);
   });
 

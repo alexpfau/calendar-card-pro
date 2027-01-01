@@ -89,5 +89,8 @@
   "datePickerWeek": "Nädal",
   "datePickerPrevious": "Eelmine",
   "datePickerNext": "Järgmine",
-  "datePickerCancel": "Loobu"
+  "datePickerCancel": "Loobu",
+  "timePickerHour": "Tund",
+  "timePickerMinute": "Minut",
+  "timePickerDone": "Valmis"
 }

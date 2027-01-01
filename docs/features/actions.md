@@ -412,7 +412,7 @@ Tap the date line, tap the start date, choose another day, and save: the event m
 
 - **Title.** Tap it to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
 - **Notes.** Tap them to edit them. A tap on a link in them follows the link instead.
-- **Date & time.** The date line says **Today**, **Tomorrow** or the day, with its year when that is not this one, then the times. Tap it to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Start, End, and the date a repeat ends on use your Home Assistant profile's date format. Tap a date, or press Enter or Space, to choose it in the card's date picker rather than typing it. Cancel or Escape closes just the picker. You can still type times. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
+- **Date & time.** The date line says **Today**, **Tomorrow** or the day, with its year when that is not this one, then the times. Tap it to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Start, End, and the date a repeat ends on use your Home Assistant profile's date format. Tap a date, or press Enter or Space, to choose it in the card's date picker rather than typing it. Cancel or Escape closes just the picker. Tap a time to [choose it too](#choosing-a-time). Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
 - **Calendar.** Tap it to [move the event to another calendar](#moving-to-another-calendar).
 - **Location.** Tap it to type.
 
@@ -425,7 +425,7 @@ The popover saves once, with **Save**, which appears at the bottom right beside 
 - **Discarding.** Every other way of closing the popover throws every change away: **Cancel**, Escape on a keyboard, Back, a press outside it, and its [Close button](#keyboard-screen-readers) for keyboard users.
 - **While saving,** the popover takes no input and stays open, even for Back, and it closes by itself once Home Assistant has saved the change. The card then [shows the change at once](#changes-appear-at-once).
 - **A repeating event.** For one occurrence, **Save**, or Return in the title, asks once whether the change covers **Only this event** or **This and all future events**. Neither is chosen for you, and nothing is saved until you choose one and press **Save** again. **Cancel**, Escape or Back goes back to editing. As in Home Assistant's own editor, a change to how the event repeats takes effect only for This and all future events. Moving a repeating event to another day moves its repeat with it, so a weekly event on its own weekday, or a monthly one on its own date or weekday, stays on the day you moved it to.
-- **A refused change.** If Home Assistant refuses it, because the title is empty, the times do not make a valid event, such as an end before the start, or the calendar reports an error of its own, the popover stays open and says why. Nothing you changed is lost.
+- **A refused change.** If Home Assistant refuses it, because the title is empty, the times do not make a valid event, such as an end date before the start, or the calendar reports an error of its own, the popover stays open and says why. Nothing you changed is lost.
 - **A series changed elsewhere.** Before it saves a change to all future events, the card asks Home Assistant whether the series still repeats as it did when you opened it. If its repeat rule was changed meanwhile, or the event is gone, or no answer comes within 15 seconds, nothing is saved and the popover says so. New notes or a new title from elsewhere are not noticed, and **Only this event** is not checked.
 - **A series changed earlier.** From some dates, changing all future events in Home Assistant's Local Calendar removes other dates of the series: from the first date of a series you have since changed from a later date on or on single dates, from the first date of such a change, and from a date you changed on its own. Where the card recognizes this, it saves nothing and says so, and you can change **Only this event** instead. It can't recognize every case: it looks at 13 months before and after the date, up to five years where the series ends later, and not at all where every date was changed on its own.
 
@@ -546,30 +546,43 @@ The exceptions are the card's own words, which follow the card's `language`, as 
 
 The card's `language` reaches only the card's own words. Wherever the card uses Home Assistant's, such as Search, Today and Close, they stay in the language of your Home Assistant profile.
 
+### Choosing a Time
+
+Tap the start or the end time of an event, or the time of a to-do, and the card's time picker opens. Every hour and every minute it offers is in sight at once: press the hour, press the minute, then **Done**.
+
+- **12 or 24 hours.** It follows the card's [`time_24h`](/features/event-content#time-location-information). On a 12-hour clock, **AM** and **PM** stand above the hours.
+- **Typing a time.** The time at the top is a field. On a computer you can type as soon as the picker opens: `1430`, `14:30`, `2:30 pm` and `9` all work, and so does any minute. So do your language's words for the parts of a day, such as `9:30 in the evening`, and its own digits. Press Return to take it.
+- **Ending an event.** The end shows how long the event then lasts. Choose an end earlier than the start, such as 01:00 for a party from 22:00, and the event ends the next day, which the picker says beside the length. Change your mind, and it goes back to the first day.
+- **Closing it.** **Done**, Return and a press outside the picker take the time. **Cancel**, Escape and Back leave it as it was.
+- **From the keyboard.** The arrow keys move through the hours and the minutes, and Tab goes from one to the other.
+
+To offer other minutes than every fifth, set [Minute Steps](#minute-steps).
+
+::: details On the Day the Clocks Change
+An hour the clocks skip is gray and can't be chosen. Typed, it becomes the first time after it that exists.
+:::
+
 ### Minute Steps
 
-`minute_step` sets how far the minutes move in the popover's start and end times, and in a [to-do's](/features/todos#adding-from-a-list) due time. Where the browser's time picker follows it, the picker's minute column offers only the minutes on a step, so picking 18:45 takes a few flicks rather than forty-five.
+`minute_step` sets which minutes the [time picker](#choosing-a-time) offers, for an event's start and end and for a [to-do's](/features/todos#adding-from-a-list) due time. At the default of `5` they are :00, :05, :10 and so on.
 
 ```yaml
 minute_step: 15
 ```
 
-| Option        | Type   | Default | Description                                                                                                |
-| ------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------- |
-| `minute_step` | number | `5`     | Minutes per step of the time fields in the event popover and the to-do forms: `1`, `5`, `10`, `15` or `30` |
+| Option        | Type   | Default | Description                                                                                      |
+| ------------- | ------ | ------- | ------------------------------------------------------------------------------------------------ |
+| `minute_step` | number | `5`     | Minutes between the times the picker offers, for events and to-dos: `1`, `5`, `10`, `15` or `30` |
 
-- Any minute can still be typed. A time off the step, such as an event already at 18:47, keeps its
-  field to single minutes until it is back on a step, so it shows and saves as it is. A field keeps
-  the step it had while you type in it, and takes the new one once you leave it.
+- Any minute can still be typed. A time off the step, such as an event already at 18:47, stays as it
+  is until you choose another.
+- At `1`, every fifth minute has a place of its own, and **−** and **+** beside the time move it by
+  one minute.
+- It works the same on every phone, tablet and computer. Before v7.3 the card used your device's own
+  time picker, and those of iPhones, iPads, Android and Safari on a Mac showed every minute whatever
+  you had set.
 - It does not reach the editor's own time settings, such as a calendar's `starts_after`.
-- On a computer, the time pickers of Firefox, and of Chrome and Edge from version 156, follow it.
-  In Chrome and Edge the arrow keys move the minutes by a step too, in older versions as well, so
-  a kiosk browser built on an older Chrome steps by it only with the arrow keys.
-- The time wheels on an iPhone or an iPad, and the pickers on Android, always show every minute,
-  in the browser and in the Home Assistant app alike. So does Safari on a Mac, which has no picker,
-  only the typed field.
-- `1` offers every minute, as the card did before 7.0. Anything other than the five values above
-  reads as `5`.
+- Anything other than the five values above reads as `5`.
 
 ### Maps & Locations
 

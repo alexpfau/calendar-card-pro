@@ -79,7 +79,11 @@ the configuration.
   Full Size in Month can carry both the page and the chosen day. Start, End, and Repeat Until in
   the event form and Due in the to-do form use the same date field, with the heading's first
   weekday, week numbers, and Today color. The inline to-do row's Pick a Date also opens that
-  calendar. A pick changes only the draft; time still uses native fields. A picker opened in an
+  calendar. A pick changes only the draft. The time fields beside them open `rendering/time-picker.ts`. Both
+  pickers are a `PickerShell` (`rendering/picker-shell.ts`): one code for the sheet, the anchor, the
+  focus and the ring, which only a key brings. The time picker keeps a draft of its own until it
+  closes, so a form never sees half a time; what an end means for its day is `endAt` in
+  `interaction/event-times.ts`. A picker opened in an
   earlier time zone cannot apply a date. If a server update redraws an inline row in another
   section, its picker closes and focus returns to the replacement date pill. For one second after
   opening, a pointer click on a day or Today is

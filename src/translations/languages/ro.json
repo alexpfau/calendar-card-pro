@@ -68,5 +68,8 @@
   "datePickerWeek": "Săptămână",
   "datePickerPrevious": "Înapoi",
   "datePickerNext": "Înainte",
-  "datePickerCancel": "Anulați"
+  "datePickerCancel": "Anulați",
+  "timePickerHour": "Oră",
+  "timePickerMinute": "Minut",
+  "timePickerDone": "Gata"
 }

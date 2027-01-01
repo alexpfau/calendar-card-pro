@@ -354,6 +354,19 @@ export function formatEventDuration(
 }
 
 /**
+ * How long it is between two moments, in the words `show_duration` uses: "1 hr, 45 min".
+ *
+ * @param from The earlier
+ * @param to The later
+ * @param language Language code
+ * @returns The words, or nothing where `to` isn't later
+ */
+export function formatSpan(from: Date, to: Date, language: string): string {
+  const parts = spanParts(from, to);
+  return (parts && formatDurationParts(parts, language)) || '';
+}
+
+/**
  * How long is left until an instant, as `show_time_left` writes it: "47 min left", "1 hr, 15 min
  * left", "2 days, 3 hr left". The duration is the browser's words, as `show_duration` writes one,
  * inside the card's `timeLeft` phrase, which is the only part that needs translating.
@@ -527,7 +540,11 @@ function durationParts(
 
   if (!start.dateTime || !end.dateTime) return null;
   const from = Zone.parse(start.dateTime);
-  const to = Zone.parse(end.dateTime);
+  return spanParts(from, Zone.parse(end.dateTime));
+}
+
+/** How long it is between two moments, as {@link durationParts} counts. */
+function spanParts(from: Date, to: Date): DurationParts | null {
   // Written positively: an unreadable date compares false both ways, and must not pass.
   if (!(to.getTime() > from.getTime()) || isSameMinute(from, to)) return null;
 

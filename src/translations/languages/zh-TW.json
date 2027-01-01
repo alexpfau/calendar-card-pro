@@ -81,5 +81,8 @@
   "datePickerWeek": "週",
   "datePickerPrevious": "上一個",
   "datePickerNext": "下一個",
-  "datePickerCancel": "取消"
+  "datePickerCancel": "取消",
+  "timePickerHour": "小時",
+  "timePickerMinute": "分鐘",
+  "timePickerDone": "完成"
 }

@@ -68,5 +68,8 @@
   "datePickerWeek": "Tjedan",
   "datePickerPrevious": "Prethodno",
   "datePickerNext": "Sljedeće",
-  "datePickerCancel": "Odustani"
+  "datePickerCancel": "Odustani",
+  "timePickerHour": "Sat",
+  "timePickerMinute": "Minuta",
+  "timePickerDone": "Gotovo"
 }

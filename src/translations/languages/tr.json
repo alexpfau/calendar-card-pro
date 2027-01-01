@@ -68,5 +68,8 @@
   "datePickerWeek": "Hafta",
   "datePickerPrevious": "Önceki",
   "datePickerNext": "Sonraki",
-  "datePickerCancel": "İptal"
+  "datePickerCancel": "İptal",
+  "timePickerHour": "Saat",
+  "timePickerMinute": "Dakika",
+  "timePickerDone": "Bitti"
 }

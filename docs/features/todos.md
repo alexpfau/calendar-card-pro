@@ -1132,13 +1132,11 @@ pills, **Add Date** first, which opens a menu of days, with **Cancel** and **Add
 - **Pick a Date…** opens the card's calendar picker on the chosen date, or on today with no date
   selected. Pick a day to set the draft's date. **Cancel** or **Escape** returns to the date
   button without changing the draft.
-- **Pick a Time…** opens your browser's time field in the button's place. It starts at the time
-  already chosen or the next full hour still on that day, else the current hour. The minutes move
-  in steps of 5, as [`minute_step`](/features/actions#minute-steps) sets, in the browsers whose
-  picker follows it; so does the time in a to-do's details.
-- A typed time counts once you press **Return** or move on, so 09:30 is never taken as 09:03
-  halfway through. **Return** and **Add** also take the time as it opened. Moving on without
-  changing it keeps what you had before.
+- **Pick a Time…** opens the card's [time picker](/features/actions#choosing-a-time). It starts at the
+  time already chosen or the next full hour still on that day, else the current hour, and offers the
+  minutes [`minute_step`](/features/actions#minute-steps) sets; so does the time in a to-do's details.
+  **Done** takes the time as it stands. **Cancel**, **Escape** or a press outside before you changed
+  anything keeps what you had before.
 - It offers only what the list keeps: notes where it keeps them, a date where it keeps dates, and a
   time where it keeps times. A list that keeps a date only with a time opens the times as soon as a
   day is picked. A shopping list that keeps titles alone shows **Cancel**, **Add** and its **ⓘ**.

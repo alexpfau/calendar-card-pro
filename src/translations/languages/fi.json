@@ -89,5 +89,8 @@
   "datePickerWeek": "Viikko",
   "datePickerPrevious": "Edellinen",
   "datePickerNext": "Seuraava",
-  "datePickerCancel": "Peruuta"
+  "datePickerCancel": "Peruuta",
+  "timePickerHour": "Tunti",
+  "timePickerMinute": "Minuutti",
+  "timePickerDone": "Valmis"
 }

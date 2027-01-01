@@ -81,5 +81,8 @@
   "datePickerWeek": "สัปดาห์",
   "datePickerPrevious": "ก่อนหน้า",
   "datePickerNext": "ถัดไป",
-  "datePickerCancel": "ยกเลิก"
+  "datePickerCancel": "ยกเลิก",
+  "timePickerHour": "ชั่วโมง",
+  "timePickerMinute": "นาที",
+  "timePickerDone": "เสร็จสิ้น"
 }

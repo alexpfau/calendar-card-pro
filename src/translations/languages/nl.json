@@ -76,5 +76,8 @@
   "datePickerWeek": "Week",
   "datePickerPrevious": "Vorige",
   "datePickerNext": "Volgende",
-  "datePickerCancel": "Annuleren"
+  "datePickerCancel": "Annuleren",
+  "timePickerHour": "Uur",
+  "timePickerMinute": "Minuut",
+  "timePickerDone": "Gereed"
 }

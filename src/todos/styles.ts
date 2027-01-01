@@ -2656,14 +2656,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: inherit;
     }
 
-    /* A time field with nothing whole in it, which WebKit fills with a time in a gray it derives
-       from the text color: on the toolbar's see-through fill that gray is the text
-       color itself, so the field is drawn in the secondary text color until its value is whole, as
-       the row's placeholders are. */
-    input.todo-picker.todo-blank {
-      color: var(--secondary-text-color);
-    }
-
     .todo-picker .todo-icon {
       flex: none;
       inline-size: 1.2em;
@@ -3513,64 +3505,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       white-space: pre-wrap;
     }
 
-    /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
-       mode raised on it, as a segmented control is. 44px tall where a finger presses it. A pill
-       holding pills, the shape the toolbar's view switcher draws: the track and each mode are
-       rounded to half their height, which 999px is at any height, so a mode's ends sit inside
-       the track's at its padding however tall the pointer makes them. */
-    .todo-add-switch {
-      display: flex;
-      gap: 2px;
-      padding: 2px;
-      border-radius: 999px;
-      background: var(--cell);
-    }
-
-    .todo-add-mode {
-      flex: 1 1 0;
-      min-inline-size: 0;
-      min-block-size: 28px;
-      padding: 4px 8px;
-      border: 0;
-      border-radius: 999px;
-      background: transparent;
-      color: var(--text);
-      font: inherit;
-      cursor: pointer;
-    }
-
-    .todo-add-mode:disabled {
-      cursor: default;
-    }
-
-    .light .todo-add-mode[aria-pressed='true'] {
-      background: #fff;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
-    }
-
-    .dark .todo-add-mode[aria-pressed='true'] {
-      background: rgba(255, 255, 255, 0.2);
-    }
-
-    /* The mode not shown answers the pointer and a press as the view switcher's segments do, a
-       step of the accent over the track, here the popover's washes, which are those same steps.
-       The card takes the native highlight away, which was all a press on it drew. */
-    @media (hover: hover) {
-      .todo-add-mode:not([aria-pressed='true']):not(:disabled):hover {
-        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
-      }
-    }
-
-    .todo-add-mode:not([aria-pressed='true']):not(:disabled):active {
-      background-image: linear-gradient(var(--press-wash), var(--press-wash));
-    }
-
-    @media (pointer: coarse) {
-      .todo-add-mode {
-        min-block-size: 44px;
-      }
-    }
-
     .todo-due-summary {
       inline-size: 100%;
       text-align: start;
@@ -3589,14 +3523,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-required.todo-error {
       color: var(--todo-error-ink);
-    }
-
-    /* A time field with no value, in the prompt's ink (dueEditor). Safari draws an empty
-       time as one ("12:30 PM") in an ink it derives from the text and the background, and on the
-       popover's translucent field that is the text's own, so a blank time read as set. Three
-       classes, so it outweighs the popover's own field rule whichever sheet comes last. */
-    .todo-due.open input.todo-blank {
-      color: var(--dim-text);
     }
 
     /* The Due date and Time switches stand on full-width rows, as a to-do's details put theirs: the
@@ -7947,26 +7873,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-sb-segment[aria-pressed='true'] {
         text-decoration-color: ButtonText;
       }
-      /* The add form's switch: its track and its shown mode, which their fills drew, as the
-         sidebar's mode is drawn. */
-      .todo-add-switch {
-        outline: 1px solid CanvasText;
-      }
-      .todo-add-mode[aria-pressed='true']:not(:focus-visible) {
-        outline: 2px solid Highlight;
-        outline-offset: -2px;
-      }
-      /* Under the pointer and pressed, as every control answers there (backlog item 732). */
-      @media (hover: hover) {
-        .todo-add-mode[aria-pressed='true']:hover:not(:focus-visible) {
-          outline: 1px dashed Highlight;
-          outline-offset: -1px;
-        }
-      }
-      .todo-add-mode[aria-pressed='true']:active:not(:focus-visible) {
-        outline: 3px double Highlight;
-        outline-offset: -3px;
-      }
       /* The overdue entry, wherever it is drawn; a to-do's own line is drawn as an event's, its ring
          telling it apart (spec 16). */
       .todo-entry,
@@ -8070,7 +7976,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     button.todo-entry,
     button.todo-grid-overdue,
     .todo-mark-overdue,
-    .todo-add-mode,
+    .mode-choice,
     .todo-sb-choice,
     .todo-which-choice,
     .todo-row::before,
@@ -8102,7 +8008,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       button.todo-entry:hover,
       button.todo-grid-overdue:hover,
       .todo-mark-overdue:hover,
-      .todo-add-mode:hover,
+      .mode-choice:hover,
       .todo-sb-choice:hover,
       .todo-which-choice:hover,
       .todo-row:hover::before,
@@ -8132,7 +8038,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     button.todo-entry:active,
     button.todo-grid-overdue:active,
     .todo-mark-overdue:active,
-    .todo-add-mode:active,
+    .mode-choice:active,
     .todo-sb-choice:active,
     .todo-which-choice:active,
     .todo-row:active::before,
@@ -8169,7 +8075,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         button.todo-entry:hover:not(:focus-visible),
         button.todo-grid-overdue:hover:not(:focus-visible),
         .todo-mark-overdue[role='button']:hover:not(:focus-visible),
-        .todo-add-mode:hover:not(:focus-visible),
+        .mode-choice:hover:not(:focus-visible),
         .todo-sb-choice:hover:not(:focus-visible),
         .todo-which-choice:hover:not(:focus-visible),
         .day-panel-back:hover:not(:focus-visible),
@@ -8203,7 +8109,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       button.todo-entry:active:not(:focus-visible),
       button.todo-grid-overdue:active:not(:focus-visible),
       .todo-mark-overdue[role='button']:active:not(:focus-visible),
-      .todo-add-mode:active:not(:focus-visible),
+      .mode-choice:active:not(:focus-visible),
       .todo-sb-choice:active:not(:focus-visible),
       .todo-which-choice:active:not(:focus-visible),
       .day-panel-back:active:not(:focus-visible),

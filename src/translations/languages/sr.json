@@ -68,5 +68,8 @@
   "datePickerWeek": "Недеља",
   "datePickerPrevious": "Претходно",
   "datePickerNext": "Следеће",
-  "datePickerCancel": "Откажи"
+  "datePickerCancel": "Откажи",
+  "timePickerHour": "Сат",
+  "timePickerMinute": "Минут",
+  "timePickerDone": "Готово"
 }
