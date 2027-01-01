@@ -10,6 +10,7 @@
 import { type LoadedDays, eventsOnce, hasAnswered, heardAt, untilOf } from './loaded-days';
 import { type HeldSpan, MonthsHeld, type MonthsHeldHost } from './months-held';
 import type * as Types from '../config/types';
+import type { Wait } from '../utils/after-paint';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as Paging from '../utils/paging';
@@ -35,6 +36,8 @@ export interface ListDaysHost extends MonthsHeldHost {
   /** What List draws its days with where the card opens. */
   daysConfig(): Types.Config;
   isExpanded(): boolean;
+  /** Runs what draws more than is in view: at once, or once a view on its way has come in. */
+  readonly onceIn: Wait;
   /** The first day the card opens on. */
   homeWindowStart(now: Date): Date;
   /** The days with the to-dos of theirs, days of to-dos alone among them, and none that draws nothing. */
