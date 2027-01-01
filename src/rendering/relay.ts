@@ -48,6 +48,7 @@ import {
   fades,
   goingOn,
   paced,
+  progress,
   waiting,
 } from './relay-motions';
 import {
@@ -1215,6 +1216,8 @@ export class Relay {
     sides: readonly Side[],
   ): Arrival[] {
     const goes: Arrival[] = [];
+    // What was not seen to move before the draw sets out with it, or it would be some of the way on at once.
+    const starts = this._drawnBy;
     const dates = this._dates(area, view, move);
     // Turned around, it is drawn just where it is on its way home.
     if (!this._back && carried.dates.size > 0) {
@@ -1227,7 +1230,7 @@ export class Relay {
         const rests = Number(/matrix\((-?[\d.e-]+),/.exec(transform)?.[1] ?? 1);
         const from = move.over === 'month' ? 1 : 0;
         if (rests !== from) {
-          const within = { starts: this._drawnBy, ends: CROSSED };
+          const within = { starts, ends: CROSSED };
           const at = (gone: number) =>
             `translate(-50%, -50%) scale(${from + (rests - from) * gone})`;
           goes.push({
@@ -1249,11 +1252,21 @@ export class Relay {
           sides.find(({ els }) => els.some((each) => each.contains(el)))?.goes ?? {};
         const stands = { ...now, x: now.x + x, y: now.y + y };
         if (isAt(was, stands)) continue;
-        goes.push({
-          el,
-          day: own && day,
-          comes: { at: (gone) => wayTo(between(was, stands, gone), stands) },
-        });
+        const at = (gone: number) => between(was, stands, gone);
+        // A month's week is on its way up or down by now, and its weekdays keep to it. To the side its dates
+        // stood still.
+        const comes: Way =
+          move.over === 'month'
+            ? {
+                isEven: true,
+                at: (time) =>
+                  wayTo(
+                    { ...at(progress((time - starts) / (1 - starts))), y: at(progress(time)).y },
+                    stands,
+                  ),
+              }
+            : { at: (gone) => wayTo(at(gone), stands) };
+        goes.push({ el, day: own && day, comes });
       }
     }
     for (const [selector, was] of carried.shared) {
@@ -1273,7 +1286,7 @@ export class Relay {
     names.forEach((el, at) => {
       if (move.under === 'month' && area.contains(el)) return;
       const x = carried.names[at] - middleOf(el);
-      if (!near(x)) goes.push({ el, comes: homeFrom({ x, y: 0 }) });
+      if (!near(x)) goes.push({ el, comes: { ...homeFrom({ x, y: 0 }), starts } });
     });
     return goes;
   }

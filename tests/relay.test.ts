@@ -1436,11 +1436,39 @@ describe('a relay', () => {
       relay.begin(move);
       await heldFor();
       draw(to);
-      // All of it but what the move had behind it as the view was drawn, as the dates have.
-      const comes = names();
-      expect(comes).toEqual(NAMES.map(() => [expect.closeTo(by, 0), 'translate(0px, 0px)']));
+      expect(names()).toEqual(NAMES.map(() => [by, 'translate(0px, 0px)']));
       relay.stop();
       expect(names()).toEqual([]);
+    });
+
+    it.each([0, 20, 400, 3000])(
+      'from where it stood as the view was drawn, with its date: after %i ms',
+      async (lasts) => {
+        relay.begin(INTO);
+        await heldFor();
+        draw(grid, false, lasts);
+        const xs = (selector: string) =>
+          of(selector)[0].way.map((each) => Number(/\((-?[\d.]+)px/.exec(String(each))![1]));
+        const [name, date] = [xs('.month-weekday'), xs('.week-day > .day')];
+        // None of either was to be seen to the side before that: all of it is still to come.
+        expect([name[0], date[0]]).toEqual([10, 15]);
+        // And then each is as much of its way along as the other, to the end.
+        name.forEach((x, at) => expect(x / 10).toBeCloseTo(date[at] / 15, 5));
+        expect(name.slice(-2)).toEqual([expect.closeTo(0, 0), 0]);
+      },
+    );
+
+    it('while up and down their row keeps step with the dates, which would run into them', async () => {
+      // As where the heading takes a line more over a day.
+      const lower = grid.replace('0 50 350 20', '0 80 350 20').replace(/ 72 20 20/g, ' 102 20 20');
+      relay.begin(INTO);
+      await heldFor();
+      draw(lower, false, 400);
+      const y = (selector: string) =>
+        Number(/, (-?[\d.]+)px/.exec(String(of(selector)[0].way[0]))![1]);
+      const left = [y('.month-weekdays') / (50 - 80), y('.week-day > .day') / (180 - 112)];
+      expect(left[0]).toBeCloseTo(left[1], 5);
+      expect(left[0]).toBeLessThan(0.99);
     });
 
     it('from where it is where the move turns around', async () => {
