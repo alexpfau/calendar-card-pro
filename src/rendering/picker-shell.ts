@@ -121,7 +121,10 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
     this._cancel(event);
   }
 
-  /** Keeps the second press of a double press on the field from everything in the picker. Keys have none. */
+  /**
+   * Keeps the second press of a double press on the field from everything in the picker, and, where it
+   * lands beside it, from taking the focus. Keys have none.
+   */
   private readonly _secondPressGuard = {
     capture: true,
     handleEvent: (event: MouseEvent): void => {
@@ -164,6 +167,7 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
       @pointerdown=${(event: PointerEvent) => {
         this._backdropDown = event.target === this._dialog;
       }}
+      @mousedown=${this._secondPressGuard}
       @click=${(event: MouseEvent) => {
         if (this._isBackdropPress(event)) this._pressOutside(event);
       }}
@@ -178,7 +182,6 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
         dir=${languageDirection(params.language)}
         style="${this._roomStyle}${this._place?.arrow ? `transform-origin:${Shell.arrowPoint(this._place.arrow)}` : ''}"
         @pointerdown=${this._secondPressGuard}
-        @mousedown=${this._secondPressGuard}
         @click=${this._secondPressGuard}
       >
         <div class="panel-body" ${fadeEdges(Shell.BODY_FADES)}>
