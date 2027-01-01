@@ -28,11 +28,6 @@ const WIDE = 660;
 const COLUMNS = 6;
 const HALF_DAY = 720;
 const DAY = 1440;
-/**
- * How long after opening a press where the field was is still the second of a double press. Short,
- * since a sheet can open with an hour there, which is meant when pressed a moment later.
- */
-const SECOND_PRESS_MS = 350;
 
 /** What a form asks a time for. */
 export interface TimeAsk {
@@ -81,8 +76,11 @@ export class TimePicker extends PickerShell<TimePickerParams> {
   @state() private _text?: string;
   /** Whether that is no time. */
   @state() private _wrong = false;
-  private _opensOn = 0;
+  /** Whether somebody chose it, which the time a picker opens on is not: it may be a suggestion. */
+  private _chosen = false;
   protected readonly _logName = 'Time picker';
+  /** Short, since a press meant for an hour can come a moment later. */
+  protected override readonly _secondPressMs = 350;
 
   protected get _panelWidth(): number {
     return window.innerHeight < LOW ? WIDE : WIDTH;
@@ -90,7 +88,8 @@ export class TimePicker extends PickerShell<TimePickerParams> {
 
   protected _begin({ value }: TimePickerParams): void {
     const [hours, minutes] = value.split(':').map(Number);
-    this._time = this._opensOn = hours * 60 + minutes;
+    this._time = hours * 60 + minutes;
+    this._chosen = false;
     this._text = undefined;
     this._wrong = false;
   }
@@ -118,6 +117,7 @@ export class TimePicker extends PickerShell<TimePickerParams> {
   /** Chooses a time, or the one the clocks go to where the day skips it. */
   private _choose(time: number): void {
     const at = this._params?.at(valueOf(time));
+    this._chosen = true;
     this._time = at ? Zone.hours(at) * 60 + Zone.minutes(at) : time;
   }
 
@@ -129,12 +129,9 @@ export class TimePicker extends PickerShell<TimePickerParams> {
 
   private _type(text: string): void {
     this._text = text;
-    const time = readTypedTime(
-      text,
-      this._halves(),
-      this._params?.hour24 ? undefined : this._time >= HALF_DAY,
-    );
-    this._wrong = time === undefined && text.trim() !== '';
+    const { language, hour24 } = this._params!;
+    const time = readTypedTime(text, language, hour24 ? undefined : this._time >= HALF_DAY);
+    this._wrong = time === undefined;
     if (time !== undefined) this._choose(time);
   }
 
@@ -149,7 +146,7 @@ export class TimePicker extends PickerShell<TimePickerParams> {
     this._finish();
   }
 
-  /** A press outside takes what was changed, and nothing where nothing was. */
+  /** A press outside takes what was chosen, and nothing where nothing was. */
   protected override _pressOutside(event: MouseEvent): void {
     if (this._closing) return;
     this._guardRepeatPress(event, true);
@@ -158,7 +155,7 @@ export class TimePicker extends PickerShell<TimePickerParams> {
 
   /** So does a sheet dragged down. */
   protected override _dismiss(): boolean {
-    if (!this._closing && !this._wrong && this._time !== this._opensOn) {
+    if (!this._closing && !this._wrong && this._chosen) {
       this._params?.pick(valueOf(this._time));
     }
     return this._finish();
@@ -252,9 +249,7 @@ export class TimePicker extends PickerShell<TimePickerParams> {
             ?disabled=${disabled}
             tabindex=${index === at ? '0' : '-1'}
             ?autofocus=${focused && index === at}
-            @click=${(event: MouseEvent) => {
-              if (!this._isRepeatPress(event, SECOND_PRESS_MS)) this._press(time);
-            }}
+            @click=${() => this._press(time)}
           >
             <span dir="ltr">${label}</span>
           </button>`,

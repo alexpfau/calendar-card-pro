@@ -751,6 +751,7 @@ describe('saving and closing', () => {
     await pickTime(end(), '23:30');
     expect([timesOf(root)[1], endDay()]).toEqual(['23:30', '2026-11-03']);
     save(el);
+    await asked();
     expect(writes()[0].event).toMatchObject({ dtend: '2026-11-03T23:30:00Z' });
   });
 

@@ -342,6 +342,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   267: ['ef5ea947ce9f4946'],
   // A to-do is dragged on Grid, and the message about a drop may undo it (backlog item 1129).
   268: ['d7027fad83935cc8'],
+  // A due's time and Pick a Time… open the card's time picker (`TodoHost.openTimePicker`, backlog
+  // item 1139).
+  269: ['e0e579d5262e88cb'],
 };
 
 describe('the kit version', () => {

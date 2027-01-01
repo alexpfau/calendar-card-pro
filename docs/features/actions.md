@@ -294,7 +294,8 @@ words are Home Assistant's and follow your profile's language, not the card's `l
 
 Press the time of an event or a to-do, and the card's time picker opens: press the hour, press the minute, then **Done**.
 
-- **Type it instead:** the time at the top is a field. `1430`, `14:30`, `2:30 pm` and `9` all work, and so does any minute.
+- **Type it instead:** the time at the top is a field. `1430`, `14:30`, `2:30 pm` and `9` all work, and so does any minute, in your
+  language's digits and words too.
 - **An end before the start,** such as 01:00 for a party from 22:00, is on the next day. The picker says so, and how long the event then lasts.
 - **Done**, Return and a press outside take the time you chose. **Cancel**, Escape and Back leave it as it was.
 

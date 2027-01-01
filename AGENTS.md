@@ -102,7 +102,7 @@ calls and getters known to change nothing (`PURE_IN_LOGS`, `READ_IN_LOGS`: add o
 reading it), and on a logger imported or used under any name but `Logger`, whose calls would stay.
 
 **The dialogs' file.** What a press opens over the page is `dialogs.js`: the event popover, the Day
-Panel, search, the date picker, full size and their shell, and the card's messages. It is about 53 KB gzip -9 that no first
+Panel, search, the date and time pickers, full size and their shell, and the card's messages. It is about 58 KB gzip -9 that no first
 paint waits for. The card imports the types of those modules and never a value, and opens one through
 `_showDialog` or `_withDialogs`, which hold a press until the file is there. A dialog may import
 anything of the card's: the build turns such an import into the kit, so **add the name to `cardKit`

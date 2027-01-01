@@ -266,6 +266,7 @@ const cardKit = () => ({
   day: Zone.day,
   hours: Zone.hours,
   intl: Zone.intl,
+  minutes: Zone.minutes,
   month: Zone.month,
   onChange: Zone.onChange,
   parse: Zone.parse,

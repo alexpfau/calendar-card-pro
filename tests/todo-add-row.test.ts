@@ -775,6 +775,32 @@ describe('sending', () => {
     ]);
   });
 
+  it.each(['typed', 'pressed'])(
+    'keeps a %s time that is the suggested one with a press outside (backlog item 562)',
+    async (how) => {
+      const card = await onList(CHORES, home());
+      await open(card);
+      await type(card, field(card), 'Bins in');
+      await choose(card, 'date', 'Tomorrow');
+      await choose(card, 'time', 'Pick a Time…');
+      const time = await readTimePicker(card.shadowRoot!);
+      const suggested = time.shadowRoot!.querySelector<HTMLInputElement>('.typed')!.value;
+      if (how === 'typed') await typeInPicker(time, suggested);
+      else {
+        choicesOf(time, 'Hour')
+          .find((hour) => hour.getAttribute('aria-checked') === 'true')!
+          .click();
+      }
+      await vi.advanceTimersByTimeAsync(1000);
+      const dialog = time.shadowRoot!.querySelector('dialog')!;
+      dialog.dispatchEvent(new PointerEvent('pointerdown'));
+      dialog.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+      await vi.advanceTimersByTimeAsync(1000);
+      await settle([card]);
+      expect(pickers(card)).toEqual(['Tomorrow', suggested]);
+    },
+  );
+
   it('says the time in the card’s 12-hour clock where the card keeps one', async () => {
     const at = home();
     (at.hass as unknown as { locale: { time_format: string } }).locale.time_format = '12';

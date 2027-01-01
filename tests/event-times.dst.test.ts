@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  endAt,
   moveStart,
   restoreTimes,
   setAllDay,
@@ -63,6 +64,38 @@ describe('all-day spans across a clock change', () => {
       );
     },
   );
+});
+
+describe('an end in the hour that comes twice', () => {
+  /** The first reading of the first quarter hour the zone reads twice in 2026, and how long after it comes again. */
+  const repeated = () => {
+    for (const day of clockChanges()) {
+      for (let at = day.getTime() - 7200000; at < day.getTime() + 28800000; at += 900000) {
+        const again = new Date(at + 3600000);
+        if (timeValue(new Date(at)) === timeValue(again)) return [new Date(at), again] as const;
+      }
+    }
+    throw new Error('no hour comes twice');
+  };
+  const later = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60000);
+
+  it('is the second one where the first is before the start', () => {
+    const [first, second] = repeated();
+    const span = { allDay: false, start: later(first, 30), end: later(second, 45) };
+    expect(endAt(span, timeValue(later(second, 15)))).toEqual(later(second, 15));
+    // The start's own time: an hour later, rather than no time at all.
+    expect(endAt(span, timeValue(span.start))).toEqual(later(second, 30));
+  });
+
+  it('is the first one where that is after the start, and the next day where neither is', () => {
+    const [first, second] = repeated();
+    const before = { allDay: false, start: later(first, 15), end: later(second, 45) };
+    expect(endAt(before, timeValue(later(first, 30)))).toEqual(later(first, 30));
+    const after = { allDay: false, start: later(second, 30), end: later(second, 45) };
+    const end = endAt(after, timeValue(later(second, 15)))!;
+    expect([timeValue(end), end > after.start]).toEqual([timeValue(later(second, 15)), true]);
+    expect(getLocalDateKey(end) > getLocalDateKey(after.start)).toBe(true);
+  });
 });
 
 describe('timed spans across a clock change', () => {
