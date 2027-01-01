@@ -1,5 +1,5 @@
 /** A month opened out of Year: a visit with the way back an opened day has (`opened-month.ts`). */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type FakeHistory, fakeHistory } from './helpers/fake-history';
@@ -526,6 +526,37 @@ describe('a day opened out of Year', () => {
       expect(card.element.isLoading).toBe(false);
     },
   );
+
+  it('draws a page turned to from one drawn ahead as its calendars answer', async () => {
+    const [anna, ben] = ['calendar.anna', 'calendar.ben'];
+    const card = await cardWithDays({ ...YEAR, entities: [anna, ben] });
+    EventUtils.clearPageStore();
+    const out: Array<(events: unknown[]) => void> = [];
+    // Left out, they would hold the next test's same requests.
+    onTestFinished(() => out.forEach((end) => end([])));
+    card.element.hass.callApi = (_method: string, path: string) => {
+      const from = new URLSearchParams(path.split('?')[1]).get('start')!;
+      // June's page begins in May or June, and of it Anna alone answers.
+      if (path.includes(ben) || from < '2026-05-15') {
+        return new Promise((resolve) => out.push(resolve));
+      }
+      const at = (hour: number) => new Date(2026, 5, 10, hour).toISOString();
+      return Promise.resolve([
+        { uid: 'j', summary: 'Regatta', start: { dateTime: at(9) }, end: { dateTime: at(10) } },
+      ]);
+    };
+    card.element._visit.openMonth(new Date(2026, 3, 1), true);
+    await card.settle();
+    expect([heading(card), card.element._pageAhead]).toEqual(['April 2026', true]);
+    const next = '.date-navigation-segment[aria-label="Next"]';
+    await card.click(next);
+    await card.click(next);
+    await vi.advanceTimersByTimeAsync(100);
+    await card.settle();
+    expect(heading(card)).toBe('June 2026');
+    expect(card.element.isLoading).toBe(true);
+    expect(card.root.querySelector('.content-container')!.textContent).toContain('Regatta');
+  });
 
   it('takes back what the year held of a calendar that has nothing any more', async () => {
     const card = await cardWithDays({ ...YEAR, entities: ['calendar.anna', 'calendar.ben'] });

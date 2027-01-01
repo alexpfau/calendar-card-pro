@@ -12834,7 +12834,7 @@ class CalendarCardPro extends LitElement {
           this._failureCountHint,
           afterWrite,
           store,
-          cold || this._pageAhead
+          cold || this._isAhead(page, instanceId)
             ? (partial) =>
                 this._schedulePartialCommit(partial, instanceId, page, config, generation)
             : undefined,
@@ -13086,7 +13086,7 @@ class CalendarCardPro extends LitElement {
     // A request a newer one replaced must not take the newer one's place in the queue.
     if (generation !== this._eventRequestGeneration) return;
     // A calendar without events adds nothing, though it may take back what was drawn ahead of it.
-    if (!partial.raw?.length && !this._pageAhead) return;
+    if (!partial.raw?.length && !this._isAhead(page, instanceId)) return;
     const commit = { partial, instanceId, page, loaded, generation };
     this._partialCommit = commit;
     if (this._partialTimer !== null) return;
@@ -13107,7 +13107,9 @@ class CalendarCardPro extends LitElement {
       if (!pending || pending.generation !== this._eventRequestGeneration || !this.isConnected) {
         return;
       }
-      if (this._pageAhead) return this._drawPart(this._withDrawnAhead(pending));
+      if (this._isAhead(pending.page, pending.instanceId)) {
+        return this._drawPart(this._withDrawnAhead(pending));
+      }
       if (!this._partialDrawsAnEvent(pending.partial.events, pending.page)) return;
       this._drawPart(pending);
       // A wider load from the same first day keeps the days drawn until every calendar has
@@ -13132,11 +13134,18 @@ class CalendarCardPro extends LitElement {
     return this._day.dayLoads || this._pageAhead ? this._relay.settled : null;
   }
 
+  /** Whether what is drawn is this page, for these calendars, ahead of its own events (`_drawAhead`). */
+  private _isAhead(page: string | null, instanceId: string): boolean {
+    return (
+      this._pageAhead && page === this._pages.pageShown && instanceId === this._eventsInstanceId
+    );
+  }
+
   /** A part of a page's events, with what was drawn ahead of it for the calendars still to answer. */
   private _withDrawnAhead(part: PagePart & { readonly loaded: Types.Config }): PagePart {
-    const { partial, instanceId, loaded } = part;
+    const { partial, loaded } = part;
     const hass = this.safeHass;
-    if (!hass || this._eventsInstanceId !== instanceId) return part;
+    if (!hass) return part;
     const answered = partial.lastSuccess ?? {};
     const ahead = this._drawnRaw.filter(({ _entityId: id }) => id && !(id in answered));
     return { ...part, partial: EventUtils.withAddedEvents(hass, loaded, partial, ahead, {}) };
