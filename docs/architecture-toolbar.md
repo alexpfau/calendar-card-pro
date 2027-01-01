@@ -362,7 +362,10 @@ controller's.
   the card's height. Unfolding needs `UI.LEGEND_UNFOLD_MARGIN` of room past
   whichever form comes back first, so the two cannot alternate. The plan reasons from the room
   chips that fit have (`fitRoomFromStrip` converts a strip's), so drawing the strip, with its
-  wider gaps, never changes the answer. The fold and the strip are judged by `Legend.legendItems`,
+  wider gaps, never changes the answer. The month's name always stands in full beside them. Month and a
+  day draw theirs in a grid (`.shared-title-row`), whose first column is never narrower than the name;
+  beside a strip it keeps the widest month's room, and the picker's arrow after the name counts as the
+  name's. The fold and the strip are judged by `Legend.legendItems`,
   in `filterLegend()` and `syncLegendFit` alike: two readings of the chips that disagreed would fold
   and unfold them on every render.
 - **The strip is the chips' own box.** `.toolbar-legend.scrolls` scrolls, so a card moving between

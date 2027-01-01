@@ -390,6 +390,27 @@ describe('Grid’s own day in the heading', () => {
 });
 
 describe('the way back from a month opened out of Year', () => {
+  it('draws the chips only where the month stands in full beside them', async () => {
+    const card = await open({
+      ...YEAR,
+      entities: people(6),
+      toolbar: { show: true, navigation: true, view_switcher: true, legend: 'chips' },
+    });
+    // The widest month, its picker's arrow, the chips, the way back and the arrows, with their gaps.
+    const needed = 176 + 24 + (6 * (CHIP + CHIP_GAP) - CHIP_GAP) + (4 * 8 + 41) + NAVIGATION + 24;
+    let first = 0;
+    for (let width = 1000; width >= needed - 40; width -= 4) {
+      await resize(card, width);
+      card.element._calendarFilter.scheduleLegendFit();
+      await vi.advanceTimersByTimeAsync(50);
+      await card.settle();
+      const { classList } = card.root.querySelector('.toolbar-heading')!;
+      if (classList.contains('chips-shown') && !classList.contains('chips-scroll')) first = width;
+    }
+    expect(first).toBeGreaterThanOrEqual(needed);
+    expect(first).toBeLessThan(needed + 40);
+  });
+
   it('follows the same rule in the same place', async () => {
     const card = await open(YEAR);
     const forms = new Set<string>();

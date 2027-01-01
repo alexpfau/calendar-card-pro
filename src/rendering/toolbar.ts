@@ -1784,7 +1784,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         </span>
         ${picker}
       </span>
-      ${measure}${renderTitleModes(heading.titleModes ?? [])}${dates}
+      ${heading.reserve.length > 0 && !heading.after ? html`${reserve}${measure}` : measure}${renderTitleModes(heading.titleModes ?? [])}${dates}
     </div>`;
   }
 
