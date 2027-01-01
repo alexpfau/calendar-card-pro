@@ -291,7 +291,8 @@ export class MonthDays {
 
   /** Whether a day is drawn without its events, which are still to come. */
   waitsFor(day: string): boolean {
-    return this._laid?.waits.has(day) === true;
+    const { box } = this;
+    return !!box?.querySelector(`[data-day="${day}"][data-waits]`);
   }
 
   /**

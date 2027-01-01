@@ -170,6 +170,8 @@ export interface MonthHost {
   pageShown(): string | null;
   /** Whether that page is drawn before its own events are in. */
   pageAhead(): boolean;
+  /** Whether that page is drawn before its own events are in. */
+  pageAhead(): boolean;
   writtenConfig(): Readonly<Record<string, unknown>>;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
@@ -2450,19 +2452,22 @@ export class MonthController {
     return this._said.day && { start: this._said.day, days: this._daysSaid };
   }
 
-  /** Has the toolbar name the weeks a reader's scroll came to rest on, without announcing them. */
-  private _sayWeeks(): void {
+  /**
+   * Has the toolbar name the weeks the list came to rest on, and announces them after a turn alone.
+   *
+   * @returns Whether those are others
+   */
+  private _sayWeeks(): boolean {
     const weeks = this._run.weeksInView;
-    if (!this._runsOn || !weeks) return;
+    if (!this._runsOn || !weeks) return false;
     const same = weeks.start.getTime() === this._said.day?.getTime();
-    if (same && weeks.days === this._daysSaid) return;
+    if (same && weeks.days === this._daysSaid) return false;
     this._say(weeks);
-    if (!this._tells) {
-      this._host.leaveDatesUnsaid();
-      return;
-    }
-    this._host.sayDates();
-    this._host.requestUpdate();
+    if (this._tells) {
+      this._host.sayDates();
+      this._host.requestUpdate();
+    } else this._host.leaveDatesUnsaid();
+    return true;
   }
 
   private _say({ start, days }: Paging.PageRange): void {
@@ -2563,8 +2568,13 @@ export class MonthController {
    * @param put - Where the month was put, by identity
    */
   private _tellDay(selection: unknown, put: unknown): void {
-    // The dates name the page asked for at once, the list goes there with its events.
+    // The dates name the page asked for at once, the list goes there, and its day is said with its events.
     if (this._host.pageRequested() !== this._host.pageShown()) return;
+    if (this._host.pageAhead()) {
+      // Focus is there before them, and says its own day.
+      if (this.monthFocusPending) this._host.takeTurn();
+      return;
+    }
     const told = this._told;
     this._told = { selection, put };
     const turned = this._host.takeTurn();
@@ -2585,7 +2595,8 @@ export class MonthController {
     const day = this.monthSelectedDay();
     if (!this._tells || this._days.scrolls || this._days.turns) return;
     if (this._days.waitsFor(FormatUtils.getLocalDateKey(day))) return;
-    this._sayWeeks();
+    // The dates first, which are drawn next.
+    if (this._sayWeeks()) return;
     this._tells = false;
     const cell = this.monthCellFor(day) as MonthCell | undefined;
     if (this.monthFocusPending || (cell && cell === this._host.focusedInCard())) return;
