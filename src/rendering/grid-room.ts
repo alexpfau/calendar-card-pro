@@ -36,6 +36,13 @@ const BACK_AT = 4;
 /** One row of the all-day band, and what is around it, in pixels: what the hours leave room for. */
 const BAND_ROW = 24;
 
+/**
+ * How tall the dates over the hours are. An empty day says so under its date, in the place of the all-day
+ * row it then has none of.
+ */
+const datesPx = (head: HTMLElement): number =>
+  head.offsetHeight - (head.querySelector<HTMLElement>('.day-empty')?.offsetHeight ?? 0);
+
 /** How much more than the set hours can be in view, with no all-day row over them, in minutes. */
 const BEFORE = 60;
 
@@ -748,7 +755,7 @@ export class GridRoom {
     const head = area.querySelector<HTMLElement>('.grid-head');
     if (!head || area.clientHeight <= 0) return null;
     const { startMin, endMin } = whole.set;
-    const room = area.clientHeight - head.offsetHeight - BAND_ROW - (startMin > 0 ? LEAD_ROOM : 0);
+    const room = area.clientHeight - datesPx(head) - BAND_ROW - (startMin > 0 ? LEAD_ROOM : 0);
     return `${Math.max(0, (room * 60) / (endMin - startMin)).toFixed(3)}px`;
   }
 
@@ -936,8 +943,10 @@ export class GridRoom {
     const { set, opensAt } = this._host.wholeDay() ?? {};
     // The first set hour, under what is pinned, or where one all-day row would have it: a day with none
     // has its hours stand where a day with one does.
-    const head = this._area?.querySelector<HTMLElement>('.grid-head')?.offsetHeight ?? 0;
-    const over = this._host.heightGiven() ? Math.max(pinned, head + BAND_ROW) : pinned;
+    const head = this._area?.querySelector<HTMLElement>('.grid-head');
+    const over = this._host.heightGiven()
+      ? Math.max(pinned, (head ? datesPx(head) : 0) + BAND_ROW)
+      : pinned;
     const minute = set ? (opensAt ?? set.startMin) : 0;
     const opens = minute > 0 ? seen.from + minute * seen.perMinute - over - LEAD_ROOM : 0;
     if (set && from === undefined && !(alone && this._isTall(seen, pinned, height))) return opens;
