@@ -914,7 +914,7 @@ opens the to-do, and a click on its circle still checks it off.
   [`allow_edit: false`](/features/todos#locking-a-wall-tablet) no to-do can be dragged.
 - Checked-off to-dos, today's count of overdue ones, and to-dos gathered as **+1 more** stay where
   they are. Open one of those from there and change its date in its details.
-- If someone else changes its due date while you drag, or Home Assistant refuses the new one, the
+- If someone else changes its due date or checks it off while you drag, or Home Assistant refuses the new one, the
   to-do goes back and the message says why.
   :::
 

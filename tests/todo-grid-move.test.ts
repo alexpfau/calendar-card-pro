@@ -329,10 +329,13 @@ describe('a to-do with a time', () => {
     expect(placeOf('parcel')).toEqual(before);
   });
 
-  it('sends nothing where its due date was changed elsewhere while it was carried', async () => {
+  it.each([
+    ['its due date was changed', { due: '2026-06-18T15:10:00+00:00' }],
+    ['it was checked off', { status: 'completed' }],
+  ])('sends nothing where %s elsewhere while it was carried', async (_what, change) => {
     await mount();
     await lift('parcel', [X(1), Y(14, 15)], [X(1), Y(17)]);
-    fake.push(CHORES, [{ ...PARCEL, due: '2026-06-18T15:10:00+00:00' }, PLANTS, BIKE]);
+    fake.push(CHORES, [{ ...PARCEL, ...change }, PLANTS, BIKE]);
     await settle([card]);
     await letGo([X(1), Y(17)]);
     expect(sent()).toEqual([]);
@@ -340,6 +343,24 @@ describe('a to-do with a time', () => {
       'Pick up the parcel: Not saved: It was changed somewhere else in the meantime.',
     ]);
   });
+});
+
+it('sends nothing where its list stopped allowing it while it was carried', async () => {
+  for (const features of [127 & ~4, 127 & ~32]) {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 15)], [X(1), Y(17)]);
+    const list = card.hass!.states[CHORES];
+    const attributes = { ...list.attributes, supported_features: features };
+    card.hass = {
+      ...card.hass!,
+      states: { ...card.hass!.states, [CHORES]: { ...list, attributes } },
+    } as Types.Hass;
+    await settle([card]);
+    await letGo([X(1), Y(17)]);
+    expect(sent()).toEqual([]);
+    expect(messages()).toHaveLength(1);
+    card.remove();
+  }
 });
 
 describe('a to-do without a time', () => {

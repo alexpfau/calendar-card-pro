@@ -72,7 +72,9 @@ export function dueAt(allDay: boolean, at: Date): Due {
 
 /**
  * Sends a to-do's new due date and nothing else, so a title or notes changed elsewhere meanwhile
- * are kept, and nothing at all where its due date was. Every surface shows the new one until Home
+ * are kept, and nothing at all where its due date was, or where it was checked off: those move no
+ * more (`canDrag`). What else may have changed, the list's features and the card's lock, every write
+ * asks again before it goes. Every surface shows the new one until Home
  * Assistant has answered (`WriteRequest.due`).
  *
  * @param session - The host's session
@@ -102,7 +104,7 @@ export function sendDue(
   const gate = session.gate(listId, 'allow_edit');
   const asFound = () => {
     const now = session.consumer.list(listId)?.items.find((each) => each.uid === uid);
-    return !now || sameDue(now.due, from);
+    return !now || (now.state === 'open' && sameDue(now.due, from));
   };
   let saved = false;
   return ops.start({
