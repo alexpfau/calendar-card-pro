@@ -1120,6 +1120,27 @@ export class ListRun {
   }
 
   /**
+   * Brings a day further on into view that isn't drawn, by as few columns as it takes.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   * @returns Whether that asked for another draw; not for a day there is nothing of
+   */
+  bringDay(day: string): boolean {
+    if (!this._size || !this._at.has(day) || day < this.dayRead) return false;
+    const holds = (number: number) =>
+      this._columns.get(number)?.parts.some(({ key }) => key === day) === true;
+    let number = this._top;
+    while (!holds(number)) {
+      number += 1;
+      if (number > this._high) this._fill(this._low, number);
+      if (number > this._high) return false;
+    }
+    const was = this._top;
+    this.goTo(number - this._size.inView + 1, false);
+    return this._top !== was;
+  }
+
+  /**
    * Turns by the columns in view, as far as there are days, and by what is left once those come.
    *
    * @param direction - `-1` for back, `1` for forward

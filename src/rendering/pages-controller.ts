@@ -609,6 +609,19 @@ export class PagesController {
     return inView ?? this._ownRange(page, now);
   }
 
+  /**
+   * Whether the page asked for holds a day: in view now, or among the days List's columns have as a page.
+   *
+   * @param day - Any moment of the day
+   * @returns True where it does
+   */
+  holds(day: Date): boolean {
+    const page = this.pageRequested;
+    const ranges = [this.pageRange(page)];
+    if (this._host.columnsRun()) ranges.push(this._ownRange(page));
+    return ranges.some((range) => Paging.rangeContains(range, day));
+  }
+
   /** The days a page is made of, wherever a hand has them. */
   private _ownRange(page: string | null, now: Date = new Date()): Paging.PageRange {
     if (page === null) return this.homePageRange(now);

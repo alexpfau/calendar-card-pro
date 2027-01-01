@@ -881,6 +881,153 @@ describe('a day opened from its date', () => {
     expect(track(card)).toEqual(all);
   });
 
+  /** Presses the date of a day in some column from the first in view, as a browser does: with focus. */
+  const pressDate = async (card: Card, column: number): Promise<HTMLElement> => {
+    const list = area(card).querySelector<HTMLElement>('.list-columns')!;
+    const first = Math.round(Math.abs(area(card).scrollLeft) / STEP);
+    let at = Math.round((parseFloat(list.style.marginInlineStart) || 0) / STEP);
+    let date: HTMLElement | null = null;
+    for (const each of list.children) {
+      if (each.matches('.list-break')) at += 1;
+      else if (at === first + column) date ??= each.querySelector<HTMLElement>('.day-add-button');
+    }
+    const press = { bubbles: true, composed: true, button: 0, pointerId: 1, isPrimary: true };
+    date!.dispatchEvent(new PointerEvent('pointerdown', { ...press, buttons: 1 }));
+    date!.dispatchEvent(new MouseEvent('mousedown', press));
+    date!.focus();
+    date!.dispatchEvent(new PointerEvent('pointerup', press));
+    await vi.waitFor(() => expect(day(card).dayDrawn).toBeTruthy());
+    await settle(card, 40);
+    return date!;
+  };
+  const focusedDay = (card: Card) =>
+    card
+      .shadowRoot!.activeElement?.closest('.list-part')
+      ?.querySelector('.day')
+      ?.textContent?.trim();
+
+  it.each([
+    ['where the card opens', 0, {}, false],
+    ['scrolled on', 2, {}, false],
+    ['past the days of its page', 0, { days_to_show: 2 }, false],
+    ['from right to left', 0, {}, true],
+  ])(
+    'leads back to the columns as they stood, one cut off pressed: %s',
+    async (_name, by, more, rtl) => {
+      onDay = each(9);
+      const card = await mount({}, { day_tap_action: { action: 'open-day' }, ...more });
+      if (rtl) {
+        card.shadowRoot!.querySelector<HTMLElement>('ha-card')!.style.direction = 'rtl';
+        area(card).scrollLeft *= -1;
+      }
+      if (by) await scroll(card, by);
+      /** Where they stand, and what the two in view and the one cut off hold. */
+      const columns = () => {
+        const first = Math.round(Math.abs(area(card).scrollLeft) / STEP);
+        return [area(card).scrollLeft, ...[0, 1, 2].map((at) => track(card).get(first + at))];
+      };
+      const stood = columns();
+      for (let round = 0; round < 2; round += 1) {
+        const date = await pressDate(card, 2);
+        const pressed = date.closest('.list-part')!.querySelector('.day')!.textContent!.trim();
+        expect(day(card).dayDrawn?.getDate()).toBe(Number(pressed));
+        const { draws } = watchDraws(card);
+        // A key shows where focus goes, which brings its column into view anywhere else.
+        const matches = Element.prototype.matches;
+        const ring = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+          this: Element,
+          of,
+        ) {
+          return of === ':focus-visible' || matches.call(this, of);
+        });
+        day(card).leaveDay(true);
+        const comeIn = holdView(card);
+        await settle(card, 40);
+        expect([draws(), area(card).scrollLeft, focusedDay(card)]).toEqual([1, stood[0], pressed]);
+        ring.mockRestore();
+        comeIn();
+        // As long as what the press still sends is kept from what it uncovered.
+        await settle(card, 320);
+        expect(columns()).toEqual(stood);
+        expect(focusedDay(card)).toBe(pressed);
+        expect((card.shadowRoot!.activeElement as HTMLElement).tabIndex).toBe(0);
+      }
+    },
+  );
+
+  /** The date of the day in the column cut off. */
+  const dateCutOff = (card: Card) => {
+    const cut = [...area(card).querySelectorAll('.list-part')].filter(
+      (part) => !part.hasAttribute('aria-hidden'),
+    )[2];
+    return cut.querySelector<HTMLElement>('.day-add-button')!;
+  };
+
+  it.each(['alone', 'after a press that gave none', 'after another date was pressed'])(
+    'shows a date in the column cut off once focus is given to it %s',
+    async (when) => {
+      onDay = each(9);
+      const card = await mount({}, { day_tap_action: { action: 'open-day' } });
+      const left = area(card).scrollLeft;
+      const date = dateCutOff(card);
+      const down = () => new MouseEvent('mousedown', { bubbles: true, composed: true });
+      if (when === 'after a press that gave none') {
+        date.dispatchEvent(down());
+        await settle(card, 5);
+      } else if (when !== 'alone') {
+        area(card)
+          .querySelector('.list-part:not([aria-hidden]) .day-add-button')!
+          .dispatchEvent(down());
+      }
+      date.focus();
+      await settle(card, 400);
+      expect(area(card).scrollLeft).toBe(left + STEP);
+    },
+  );
+
+  it.each([
+    ['in the next column', 960, 2],
+    ['further on than what is drawn by then', 1860, 4],
+  ])(
+    'brings its date back into view on a card made narrower, %s',
+    async (_where, width, column) => {
+      onDay = each(9);
+      size.width = width;
+      const card = await mount({}, { day_tap_action: { action: 'open-day' } });
+      const date = await pressDate(card, column);
+      const pressed = date.closest('.list-part')!.querySelector('.day')!.textContent!.trim();
+      size.width = 600;
+      card.requestUpdate();
+      await settle(card, 40);
+      day(card).leaveDay();
+      await settle(card, 400);
+      const cut = [...area(card).querySelectorAll('.list-part')].filter(
+        (part) => !part.hasAttribute('aria-hidden'),
+      );
+      expect(focusedDay(card)).toBe(pressed);
+      expect(cut.map((part) => part.querySelector('.day')!.textContent!.trim())).toContain(pressed);
+      expect((card.shadowRoot!.activeElement as HTMLElement).tabIndex).toBe(0);
+    },
+  );
+
+  it('brings a day turned to meanwhile into view by no more than its column', async () => {
+    onDay = each(9);
+    const card = await mount({}, { day_tap_action: { action: 'open-day' } });
+    const left = area(card).scrollLeft;
+    const all = track(card);
+    const first = Math.round(left / STEP);
+    const [last, next] = [first + 1, first + 2].map((at) => parseInt(all.get(at)!, 10));
+    await pressDate(card, 1);
+    expect(day(card).dayDrawn?.getDate()).toBe(last);
+    await turn(card, 2);
+    expect(day(card).dayDrawn?.getDate()).toBe(next);
+    day(card).leaveDay();
+    await settle(card, 400);
+    expect(area(card).scrollLeft).toBe(left + STEP);
+    expect(inView(card)).toEqual([all.get(first + 1), all.get(first + 2)]);
+    expect(focusedDay(card)).toBe(String(next));
+  });
+
   it('closes with one draw again where another day was opened before the last had come to rest', async () => {
     onDay = each(4);
     const card = await mount();
