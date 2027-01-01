@@ -208,7 +208,7 @@ import { isNoted } from './utils/open-dialogs';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import { refuseStalePresses } from './utils/press-focus';
-import { hasBoxes, watchSizes } from './utils/rests';
+import { hasBoxes, measureSoon, watchSizes } from './utils/rests';
 import * as RowFit from './utils/row-fit';
 import { hearOnlyBoxes } from './utils/scrolls-heard';
 import * as Search from './utils/search';
@@ -4145,7 +4145,7 @@ class CalendarCardPro extends LitElement {
   /** The open day panel, while one is (`_openDayPanel`). */
   private _dayPanel: DayPanel.DayPanelHandle | null = null;
 
-  private _gridScaleRaf: number | null = null;
+  private _gridScaleRaf: (() => void) | null = null;
 
   private _resizeObserver: ResizeObserver | null = null;
 
@@ -4264,7 +4264,7 @@ class CalendarCardPro extends LitElement {
   private _titleScrollObserver: ResizeObserver | null = null;
   private _titleScrollIntersectionObserver: IntersectionObserver | null = null;
   private _titleScrollMutations: MutationObserver | null = null;
-  private _titleScrollRaf: number | null = null;
+  private _titleScrollRaf: (() => void) | null = null;
   private _titleScrollFontsCleanup: (() => void) | null = null;
   private _titleMotion: TitleMotionController | null = null;
 
@@ -4274,7 +4274,7 @@ class CalendarCardPro extends LitElement {
    */
   private _titleFitObserver: ResizeObserver | null = null;
   private _titleFitMutations: MutationObserver | null = null;
-  private _titleFitRaf: number | null = null;
+  private _titleFitRaf: (() => void) | null = null;
   private _titleFitFontsCleanup: (() => void) | null = null;
 
   //-----------------------------------------------------------------------------
@@ -7721,10 +7721,8 @@ class CalendarCardPro extends LitElement {
       this._widthSettleTimerId = null;
     }
 
-    if (this._gridScaleRaf !== null) {
-      cancelAnimationFrame(this._gridScaleRaf);
-      this._gridScaleRaf = null;
-    }
+    this._gridScaleRaf?.();
+    this._gridScaleRaf = null;
   }
 
   //-----------------------------------------------------------------------------
@@ -7743,7 +7741,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
-    this._gridScaleRaf = requestAnimationFrame(() => {
+    this._gridScaleRaf = measureSoon(this.renderRoot, () => {
       this._gridScaleRaf = null;
       this._readGridTimeFont();
       this._grid.syncScales();
@@ -8864,6 +8862,7 @@ class CalendarCardPro extends LitElement {
   }
 
   updated(changedProps: PropertyValues) {
+    this._far.draws();
     TextDirection.markCardLanguage(this, this.effectiveLanguage);
     if (this._futureConfig) return;
     this._syncStartWatch();
@@ -9465,10 +9464,8 @@ class CalendarCardPro extends LitElement {
    * Measures on the next frame, so layout has settled and reads are batched.
    */
   private _scheduleTitleScrollMeasure(): void {
-    if (this._titleScrollRaf !== null) {
-      cancelAnimationFrame(this._titleScrollRaf);
-    }
-    this._titleScrollRaf = requestAnimationFrame(() => {
+    this._titleScrollRaf?.();
+    this._titleScrollRaf = measureSoon(this.renderRoot, () => {
       this._titleScrollRaf = null;
       if (!this.isConnected || !Helpers.titlesOnOneLine(this._rowsConfig, this.effectiveView)) {
         return;
@@ -9590,10 +9587,8 @@ class CalendarCardPro extends LitElement {
     this._titleScrollFontsCleanup?.();
     this._titleScrollFontsCleanup = null;
 
-    if (this._titleScrollRaf !== null) {
-      cancelAnimationFrame(this._titleScrollRaf);
-      this._titleScrollRaf = null;
-    }
+    this._titleScrollRaf?.();
+    this._titleScrollRaf = null;
 
     if (clearPause) {
       this._stopTitleMotion();
@@ -9723,8 +9718,8 @@ class CalendarCardPro extends LitElement {
 
   /** Measures again on the next frame, once a resize or a font load has settled. */
   private _scheduleTitleFits(): void {
-    if (this._titleFitRaf !== null) cancelAnimationFrame(this._titleFitRaf);
-    this._titleFitRaf = requestAnimationFrame(() => {
+    this._titleFitRaf?.();
+    this._titleFitRaf = measureSoon(this.renderRoot, () => {
       this._titleFitRaf = null;
       if (this.isConnected) this._measureTitleFits();
     });
@@ -9738,10 +9733,8 @@ class CalendarCardPro extends LitElement {
     this._titleFitMutations = null;
     this._titleFitFontsCleanup?.();
     this._titleFitFontsCleanup = null;
-    if (this._titleFitRaf !== null) {
-      cancelAnimationFrame(this._titleFitRaf);
-      this._titleFitRaf = null;
-    }
+    this._titleFitRaf?.();
+    this._titleFitRaf = null;
   }
 
   /**

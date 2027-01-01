@@ -39,7 +39,7 @@ import * as MonthDay from '../utils/month-day';
 import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
-import { watchSizes } from '../utils/rests';
+import { onceBoxed, watchSizes } from '../utils/rests';
 import * as Search from '../utils/search';
 import { weekdayForms } from '../utils/weekday-forms';
 import * as WideLine from '../utils/wide-line';
@@ -1018,7 +1018,9 @@ export class MonthController {
   private _monthFormFocus: 'form' | 'page' | null = null;
 
   /** Fits a growing narrow month's list again when the viewport resizes. */
-  private readonly _onMonthListViewport = (): void => this.syncMonthListFit();
+  private readonly _onMonthListViewport = (): void => {
+    if (!onceBoxed(this._host.renderRoot(), this._onMonthListViewport)) this.syncMonthListFit();
+  };
 
   /**
    * The first day of a month page's rows: at home the weeks of Month's home month
@@ -1837,7 +1839,8 @@ export class MonthController {
       this._weekdayFont = true;
       void document.fonts.ready.then(() => {
         this._weekdayFont = false;
-        this.fitWeekdays();
+        const fit = () => this.fitWeekdays();
+        if (!onceBoxed(this._host.renderRoot(), fit)) fit();
       });
     }
     // A browser rounds both to a fraction of a pixel.

@@ -277,7 +277,9 @@ describe('what stays clear', () => {
     expect(root(card).querySelectorAll('.month-weekday.weekend')).toHaveLength(2);
     // The list sits after the month rather than in it, so the month's properties never reach it.
     expect(root(card).querySelector('.month-container .month-day-list')).toBeNull();
-    expect(root(card).querySelector('.month-container + .month-pane .month-day-list')).not.toBeNull();
+    expect(
+      root(card).querySelector('.month-container + .month-pane .month-day-list'),
+    ).not.toBeNull();
   });
 
   it('leaves the panel clear: none of its rows is a cell, and it is handed neither tint', async () => {

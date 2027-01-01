@@ -24,7 +24,7 @@ import { type DirectiveResult, type ElementPart, directive } from 'lit/directive
 import { cardGround, setSurfaceColor } from './surface';
 import * as Localize from '../translations/localize';
 import { boxesIn } from '../utils/content-box';
-import { watchSizes } from '../utils/rests';
+import { onceBoxed, watchSizes } from '../utils/rests';
 
 /** How long a fade is where content scrolls, in CSS pixels. */
 export const FADE = 32;
@@ -501,10 +501,11 @@ class Region {
   }
 
   /** Draws it again as it stands, for a change of what stands in for the fade. */
-  redraw(): void {
+  readonly redraw = (): void => {
+    if (onceBoxed(this._element.getRootNode() as ShadowRoot, this.redraw)) return;
     this._drawn = '';
     this._draw();
-  }
+  };
 
   /** Draws no fade while something is held over the region, and the fades again after. */
   hold(held: boolean): void {

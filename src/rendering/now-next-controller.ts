@@ -7,7 +7,7 @@ import { type NowNextContent, SIDE_BY_SIDE } from './now-next';
 import { computedPx } from '../utils/content-box';
 import { SCROLL_ROOM_LINE, hasRoom } from '../utils/events-room';
 import { focusOn } from '../utils/press-focus';
-import { watchSizes } from '../utils/rests';
+import { measureSoon, watchSizes } from '../utils/rests';
 
 /** How much more room than they take the two lines need to become one, so an edge doesn't flicker. */
 const ONE_LINE_SPARE = 8;
@@ -35,7 +35,7 @@ export class NowNextController {
   private _content: NowNextContent | null | undefined;
   private _observer: ResizeObserver | null = null;
   private _observed: Element | null = null;
-  private _frame: number | null = null;
+  private _frame: (() => void) | null = null;
 
   /** Whether one event in progress is named, and the others are counted. */
   get namesOne(): boolean {
@@ -123,7 +123,7 @@ export class NowNextController {
     this._observer?.disconnect();
     if (!tile) return;
     this._observer ??= watchSizes(() => {
-      this._frame ??= requestAnimationFrame(() => {
+      this._frame ??= measureSoon(this._host.renderRoot(), () => {
         this._frame = null;
         if (this._observed?.isConnected) this.fit(this._content);
       });
