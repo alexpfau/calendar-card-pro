@@ -173,8 +173,8 @@ describe('a finger that comes down while they are on their way', () => {
     await card.settle(6 * FRAME);
     const { _track: track } = card.card._gridRun;
     expect(track.glides).toBe(true);
-    expect(track._shift / track._step).toBeGreaterThan(0.3);
-    expect(track._shift / track._step).toBeLessThan(1);
+    expect(track.span[0]).toBeGreaterThan(0.3);
+    expect(track.span[0]).toBeLessThan(1);
     return { card, body, track };
   };
 
@@ -485,6 +485,7 @@ function onTrack(isRtl = false, tells: Partial<GridTrackHost> = {}) {
     held: () => {},
     pressHeld: () => false,
     startOf: (day) => -100 * day,
+    reach: () => [-1e3, 1e3],
     swiped: (from, _down, _at, speed) => {
       speeds.push(speed);
       return from;

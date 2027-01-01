@@ -122,6 +122,7 @@ export class GridRun {
   private readonly _days: GridDays;
   private readonly _track = new GridTrack({
     moved: (at) => this._moved(at),
+    reach: () => this._reach,
     comes: (day) => this._cameTo(day),
     rests: () => this._stood(),
     startOf: (day) => this._startOf(day),
@@ -150,7 +151,9 @@ export class GridRun {
   /** The first day in view at rest, by its number, and how many are in view. */
   private _rests = 0;
   private _count = 0;
+  /** The days to be drawn, as last asked for, and those on the page by now. */
   private _drawn: Span | null = null;
+  private _there: Span | null = null;
   /** The day in the grid's first column. */
   private _from = 0;
   private _onward: -1 | 1 = 1;
@@ -320,6 +323,7 @@ export class GridRun {
     if (!this._isOut || !this._room) return null;
 
     const [from, until] = (this._drawn = this._toDraw());
+    if (this._leads !== null) this._track.put(this._leads);
     if (from < this._from || until > this._from + this._columns) {
       this._from = from - Math.floor((this._columns - (until - from)) / 2);
     }
@@ -344,7 +348,9 @@ export class GridRun {
     this._said = new Map(says.map((said, at) => [from + at, said]));
     const { axis, gap } = this._room;
     const step = this._step;
-    this._track.rebase(this._count);
+    // The axis is held by the strip, and would go with its first column were that laid after the area's start.
+    const { base } = this._track;
+    this._track.rebase(base < from || base + this._count > until ? 1 : this._count);
     this._rows.comes = this._track.glides;
     this._strip = {
       isRtl: this._host.cardRightToLeft(),
@@ -420,11 +426,14 @@ export class GridRun {
       const rests: Span = [this._rests, this._rests + count];
       return this._track.glides ? joined(rests, this._wayTo(this._rests)) : rests;
     }
-    const { at, held } = this._track;
+    const { held, span } = this._track;
+    const { _leads: leads } = this;
+    if (leads !== null) return [Math.min(leads, this._due!), Math.max(leads, this._due!) + count];
     if (!held) return this._wayTo(this._due ?? this._track.goal);
     const more = Math.min(MORE, this._count + 1);
     const [before, after] = this._onward < 0 ? [more, 0] : [0, more];
-    return [Math.floor(at) - before, Math.ceil(at) + count + after];
+    // And all that is still in view on the way there.
+    return [Math.floor(span[0]) - before, Math.ceil(span[1]) + count + after];
   }
 
   private get _area(): HTMLElement | null {
@@ -433,12 +442,30 @@ export class GridRun {
 
   /** The days that come by from where they are to another. */
   private _wayTo(day: number): Span {
-    const { at } = this._track;
-    return [Math.min(Math.floor(at), day), Math.max(Math.ceil(at), day) + this._count];
+    const [from, to] = this._track.span;
+    return [Math.min(Math.floor(from), day), Math.max(Math.ceil(to), day) + this._count];
   }
 
+  /** The days that may come first in view with what is drawn. */
+  private get _reach(): Span {
+    const [from, until] = this._there ?? [this._rests, this._rests + this._count];
+    return [from, Math.max(from, until - this._count)];
+  }
+
+  /**
+   * From where the days set off to one that is due and farther away than is drawn beside them: what comes
+   * arrives over the page before it alone, where they stand as that is drawn. Until then they are where they
+   * were. Null for one that is not.
+   */
+  private get _leads(): number | null {
+    const { _due: day, _count: count } = this;
+    if (day === null || Math.abs(day - this._track.at) <= Math.max(2 * count, WEEK)) return null;
+    return day - this._onward * count;
+  }
+
+  /** Whether the page has those days by now. */
   private _hasDrawn([from, until]: Span): boolean {
-    return this._drawn !== null && from >= this._drawn[0] && until <= this._drawn[1];
+    return this._there !== null && from >= this._there[0] && until <= this._there[1];
   }
 
   private _toDraw(): Span {
@@ -448,10 +475,10 @@ export class GridRun {
     // Those in between would be drawn for nobody.
     if (seen[0] > until + 1 || seen[1] < from - 1) return seen;
     const all = joined([from, until], seen);
-    return [
-      Math.max(all[0], seen[0] - Math.ceil(1.5 * count)),
-      Math.min(all[1], seen[1] + Math.ceil(1.5 * count)),
-    ];
+    const beside = Math.ceil(1.5 * count);
+    // Nor more than there are columns for.
+    const first = Math.max(all[0], seen[0] - beside, seen[1] - this._columns);
+    return [first, Math.min(all[1], seen[1] + beside, first + this._columns)];
   }
 
   /** Another page was asked for than the one the days came to: it is there at once. */
@@ -513,6 +540,7 @@ export class GridRun {
       this._host.requestUpdate();
       return;
     }
+    this._there = this._drawn;
     this._track.lay(area, this._step, this._host.cardRightToLeft());
     this._setOff();
     this._veil(area);
@@ -648,7 +676,8 @@ export class GridRun {
     this._waits = null;
     if (!this._page || !this._room || !this._isResting) return;
     if (this._isAwaited) return;
-    if (this._isOut && this._hasDrawn(this._around)) return;
+    const { _around: around, _drawn: drawn } = this;
+    if (this._isOut && drawn && around[0] >= drawn[0] && around[1] <= drawn[1]) return;
     this._waits = afterPaint(() => {
       this._waits = null;
       if (!this._host.isConnected() || !this._isResting) return;
@@ -785,10 +814,6 @@ export class GridRun {
     this._onward = day < this._track.at ? -1 : 1;
     this._waits?.();
     this._waits = null;
-    // From farther away than is drawn beside them, what comes arrives over the last page alone.
-    if (Math.abs(day - this._track.at) > Math.max(2 * this._count, WEEK)) {
-      this._track.put(day - this._onward * this._count);
-    }
     if (this._hasDrawn(this._wayTo(day))) {
       this._due = null;
       this._set(day, slide);
@@ -924,7 +949,7 @@ export class GridRun {
     this._watched = [];
     this._days.rest();
     this._isOut = false;
-    this._strip = this._drawn = this._room = this._due = null;
+    this._strip = this._drawn = this._there = this._room = this._due = null;
     this._isOther = false;
     this._isLast = false;
     this._page = '';
