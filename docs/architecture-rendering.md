@@ -515,7 +515,7 @@ measured for it, and it is written by a move of the card's alone, never under a 
   laid some columns past the last one for that, as long as more may come. What says where it is (`.list-reach`) stands
   beside the columns: in them it would slide along as they come to rest, and take the end with it.
 - **Heights are kept by the day,** and only a part that was never read, or draws something else, is measured. The
-  columns around those in view are drawn once the browser has painted.
+  columns around those in view are drawn once the browser has painted, and a view on its way has come in.
 - **The days** (`rendering/list-days.ts` › `ListDays`) are the card's page and loads on either side
   (`months-held.ts` › `MonthsHeld`), grouped together. What is known is asked per calendar: a day has what the load
   that heard from it last says, so an event another load failed for is never lost, and a page read before never
@@ -1061,6 +1061,9 @@ state on the card and nowhere else.
     only rest without boxes (`MonthDays.restFar`) once it was laid out and its height is known, which is what this
     first draw has no time for, so the two follow one another. Grid's hours
     out of sight and the days beside those in view wait as well (`CalendarCardPro._drawUnseen`).
+    So do Agenda's days and columns beside those in view, unless a reader goes on before that, and what Dates
+    says of itself once more (`CalendarCardPro._onceIn`). Column List keeps its size and the heights it
+    measured under a day opened over it, and is drawn once as that closes (`ListColumnsController.release`).
   - **A card drawn at a scale** shows what it draws at once (`Relay._staysStill`): what is taken out of it is laid out in the
     card's pixels and measured in the screen's.
   - **Ending it.** A configuration, an edit, another width, a hidden page, less motion asked for, the card leaving or a view nobody

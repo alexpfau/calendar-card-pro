@@ -58,6 +58,8 @@ export interface DatesHost {
   root(): ShadowRoot | null;
   /** Runs what measures with everything in its place, however far it is on its way in. */
   atRest(run: () => void): void;
+  /** Runs something at once, or once a view on its way has come in. */
+  onceIn(run: () => void): void;
   requestUpdate(): void;
 }
 
@@ -1064,7 +1066,7 @@ export class YearDates {
   /** Somebody scrolled on from there: ‹ and › may lead elsewhere now. */
   private _leftSteps(): void {
     this._said = undefined;
-    this._host.requestUpdate();
+    this._host.onceIn(() => this._host.requestUpdate());
   }
 
   /** Whether all of the year asked for is drawn. */

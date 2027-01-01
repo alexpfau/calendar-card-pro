@@ -11,6 +11,7 @@ import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { recordArrivals } from './helpers/arrivals';
 import { watchDraws } from './helpers/draws';
 import { mixedGroups } from './helpers/logical-groups';
+import { holdView } from './helpers/relay-held';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
@@ -3614,6 +3615,31 @@ describe('a press in the Planner', () => {
       await year.settle();
       expect(cell(year, 'August 3, 2027').getAttribute('aria-label')).toContain('No events');
     });
+  });
+});
+
+describe('a day closed over Dates', () => {
+  it('has what the arrows lead to drawn once the list has come in', async () => {
+    const year = await mount({ year: { mode: 'dates' } });
+    const { card } = year;
+    card._day.openDay(new Date(2026, 11, 24));
+    await year.settle();
+    card._day.leaveDay();
+    const comeIn = holdView(card);
+    await year.settle();
+    const area = year.one('.content-container')!;
+    const rows = () => year.all('.year-item').map(({ textContent }) => textContent);
+    const was = [rows(), area.scrollTop];
+    expect(rows().length).toBeGreaterThan(0);
+    const { draws } = watchDraws(card);
+    // As its place is put back, the list hears a scroll that came to rest.
+    card._year._view._dates._steps._left();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(draws()).toBe(0);
+    comeIn();
+    await vi.advanceTimersByTimeAsync(400);
+    await year.settle();
+    expect([draws(), [rows(), area.scrollTop]]).toEqual([1, was]);
   });
 });
 
