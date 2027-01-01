@@ -684,6 +684,8 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   both hidden and measured with the rest. Every pass works the days out from those widths alone,
   whichever day an event is drawn on. Where one is given another, the card groups once more before
   anything is painted, and the next pass finds the same. One from another day takes only room left there.
+  A day that isn't drawn has nothing on it. Only where days scroll on may it be one further out than those
+  drawn by now, which is taken for as full as it was when it last was (`_stood`).
 - **Every snippet is rendered, and the width hides some.** `SummaryController` lays the days out
   after a render and before anything is painted, once more for a new width and once fonts have
   loaded. A snippet is measured once for as long as what it says and the card's fonts stay the same,
