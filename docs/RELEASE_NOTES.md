@@ -2,6 +2,146 @@
 title: Release Notes
 ---
 
+# Calendar Card Pro v7.3.0
+
+**With v7.3 you can read one whole to-do list right beside your calendar.** On a tablet or computer, Calendar Card Pro can show your to-do lists in a sidebar, a panel beside the days. With several lists, each often gets only a row or two there. Now you can turn on the _List Switcher_, a row of small round pictures above the lists. Press **Shopping** before you leave for the store and the sidebar shows everything you still have to buy. Press **All** and every list is back.
+
+Also new: the card opens a calendar of its own when you choose a date, with days large enough for a finger. In Grid, the hour-by-hour layout, you can add a to-do by pressing an hour. When you change a repeating event, one wrong press no longer changes all the later ones too. And the visual editor lets you pick more things you had to type before.
+
+**Coming from v7.2.0? Update as usual; there is nothing to prepare.** A few things [look or work a little differently](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES#what-is-different-after-the-update), and there are [two notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES#if-you-installed-by-hand-or-use-card-mod) for anyone who copied the card's files by hand or styles it with card-mod. **Coming from v7.1 or earlier? Copy your whole dashboard before you edit a card.** The steps are in v7.2.0's notes, under [Updating & Editing a Card](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES#updating-editing-a-card).
+
+New to the card? Start with [Your First Card](https://calendar-card-pro.alexpfau.com/guide/usage#your-first-card).
+
+<a href="https://calendar-card-pro.alexpfau.com/features/todos#the-list-switcher"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_list_switcher.webp" alt="A family's card with the to-do sidebar beside three days. Above the lists is a row of round pictures: All, Anna, Ben, Household and Shopping. Shopping is pressed and its five to-dos show alone while the other pictures turn gray. A swipe brings Household's five, and All brings every list back" width="600"></a><br>
+
+A press on **Shopping** shows that list alone, a swipe goes back to Household, and **All** brings every list back.
+
+## 🎉 New Features
+
+### ☑️ One To-do List at a Time
+
+- **Press a List to See All of It** - In the visual editor, open **To-dos** under **Layouts** and turn on **List Switcher**. In the sidebar, under **Lists**, you then have a row of round pictures, one for each list or for each person who has several. At each picture's top right is the number of to-dos still open, with an orange dot before it if one is overdue. Press a picture to see all open to-dos on that list, and press it again, or **All**, to see every list. The tablet or computer remembers what you chose. It works in List, Columns, Grid and Month. You need at least two lists, standing beside the days: if yours don't, press the sidebar button at the card's top left. On a phone or in a narrow column there is no room for them. See [The List Switcher](https://calendar-card-pro.alexpfau.com/features/todos#the-list-switcher) (Idea and first version by @jaburges, #1516)
+
+If you write your cards in YAML, this does the same:
+
+```yaml
+todos:
+  sidebar_list_switcher: true
+```
+
+- **Swipe Through the Lists** - On a touchscreen, swipe across the sidebar to go from **Today** to **All** and on through the row, one picture at a time. Swipe the other way to go back. Without the List Switcher, a swipe still goes between **Today** and **Lists**.
+- **Anna's Two Lists, One Below the Other** - A _profile_ is a name you can put calendars and lists under in the editor: a person's, or one like Shopping. If Anna's holds a list for errands and one for school, and another profile has a list too, her two share one picture. (If only one profile on the card has lists, each list has a picture of its own.) Press it and you see both lists, each under a small title. If the school list is further down and something on it is overdue, a line at the bottom says so: **School ⊙ 1 ↓**. Press it to go there. See [Each List on Its Own](https://calendar-card-pro.alexpfau.com/features/todos#each-list-on-its-own)
+
+### 📅 A Calendar for Choosing Dates
+
+- **Jump to Any Day** - Press the month at the top of the card, such as **October 2026**, and a calendar opens. Choose a day and the card goes to it. In Month, that day is then marked. To go further, press the month or the year inside the calendar. Until now, your browser's own date picker opened there, and on some wall tablets its days are too small to hit with a finger. If you don't see the month at the top, turn on **Show Toolbar** and **Date Navigation** in the editor, on the page **Card & Header**. See [Paging Through Dates](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates) (Thanks @gorden-hacks, #1463)
+- **The Same Calendar in Every Form** - It also opens when you choose a date for an event or a to-do. You can't type a date there anymore, only choose it; times you can still type.
+
+### ➕ To-dos in Grid
+
+- **Press an Hour, Add a To-do** - If a press on an empty hour in Grid already starts a new event, and that card has a to-do list, you can now choose **To-do** at the top of the form instead, as you could after pressing a day in the other layouts. Press Thursday at 16:00, choose **To-do**, and it is due then, or just that day if its list stores no times. If you drag to set how long something takes, the choice is there as well, and the to-do is due where you started. If nothing happens when you press an empty hour, go to **Taps & Refresh** in the editor and set **Day Tap Action** to **Add Event**. Despite its name, it covers the hours too. See [Adding Events & To-dos](https://calendar-card-pro.alexpfau.com/features/todos#adding-events-to-dos) (Thanks @Altmann-ta, #1532)
+- **See It on Its Day While You Type** - The new to-do already stands in the grid, and moves when you change its day or time in the form. New events already did this when you pressed an hour. Now they also do it when you press the date above the hours.
+
+### 🔁 Changing a Repeating Event
+
+- **Choose First, Then Save** - When you change or delete a repeating event, the card asks whether you mean **Only this event** or **This and all future events**. Either button used to act the moment you pressed it, so one wrong press could change or delete every later event. Now you choose one, and nothing happens until you press **Save** or **Delete**. If you drag a repeating event in Grid, the same question comes up. See [Saving & Discarding](https://calendar-card-pro.alexpfau.com/features/actions#saving-discarding) (Thanks @Altmann-ta, #1532)
+
+### ⚙️ The Visual Editor
+
+- **Words, One per Line** - On a calendar's page, **Label & Color by Words** gives events an icon or a color by the words in their titles. You now type each word on a line of its own instead of putting `|` between them. What you have already set up keeps working. See [Label & Color by Words](https://calendar-card-pro.alexpfau.com/features/editor#label-color-by-words)
+- **Pick a Rule's Color & Label** - The color for those words is now a row of colors to press instead of a text field. For the label, besides a word, an emoji or an icon, you can now pick a person to use their picture, or give the path of an image, such as `/local/bus.png`.
+- **Time Fields for Grid's Hours** - Under **Grid** → **Which Events** → **Hours**, choose when the day starts and ends in a time field instead of typing `07:00`. For midnight, press **End of Day (24:00)**.
+- **Type a Profile's Color** - If you know the exact color you want for a profile, press **Custom…** below the colors on its page and type a color code such as `#e91e63`, or a color from your theme, such as `var(--accent-color)`.
+- **Labels When You Split a Calendar** - **Split This Calendar** gives, say, a calendar's all-day events a look of their own. For each part's label, you now have the same choices as on a calendar's own page, such as picking an icon or a person.
+- **Calendar or List?** - When a calendar and a to-do list are both called Anna, the suggestions under **Add** now say **Add calendar: Anna** and **Add to-do list: Anna**. Both used to say **Add Anna**.
+- **Point at a Part, in a Stack Too** - **Pick From Preview** lets you press a part of the card in the preview to open its settings. It now also works if your card is inside a Home Assistant stack, grid or conditional card. See [Pick From Preview](https://calendar-card-pro.alexpfau.com/features/editor#pick-from-preview)
+- **More of the Editor in Spanish & Basque** - Five more texts each, such as the names of the grays in the row of colors and the explanation of **Second Calendar**. (Thanks @jokinzengotita, #1811, #1812)
+
+## ⚠️ Changes to Existing Cards
+
+### Updating & Going Back From v7.3
+
+**Update** as usual, in Home Assistant's Marketplace, or in HACS if you still use that instead. Then reload the page on every tablet and phone that shows the card. If a device still shows the old version, close the browser or app and open it again. If that doesn't help, clear its cache.
+
+**To go back to v7.2.0,** install it again:
+
+- **In the Marketplace,** part of Home Assistant since 2026.11: **Settings → Marketplace → Calendar Card Pro → ⋮ → Install another version → v7.2.0**
+- **In HACS,** if you still use that instead: **HACS → Calendar Card Pro → ⋮ → Redownload → Need a different version? → v7.2.0**
+
+Then reload the page on each device. What you saved in v7.3 works in v7.2.0 too, the colors, labels and words you picked included, only without the List Switcher. Everything else is as it was before, so take care with repeating events: **This and all future events** acts the moment you press it again.
+
+### What Is Different After the Update
+
+These also change on cards you never edit.
+
+- **The Current Time in Grid** - The line that marks the time now is a little thinner and runs over your events. It used to pass behind their text. On the other days, where it is only faint, it runs over the events too and is a little stronger.
+- **"Tomorrow" Instead of a Date** - Tap an event and its time now reads "Tomorrow, 13:00 – 14:00", or "Sat, Dec 26, 9:00 – 10:00". Before, it was "Dec 26, 2026 09:00 – 10:00". It is written in the card's language. If you prefer `09:00`, search for **Pad Hours To Two Digits** in the editor and turn it on. Open a to-do and its due date is written the same way, on one bold line. Press that line to change it.
+- **The Month & the Date Fields** - They open the card's calendar instead of your browser's date picker. The dates in the forms look the way you set them in your Home Assistant user settings.
+- **Repeating Events** - The card waits for your choice, as described above.
+- **To-dos in Grid** - If pressing a spot in Grid adds an event and your card has to-do lists, the form now has **To-do** at the top too. If you have set tapping or holding anywhere on the card to add an event, the form offers it in every layout. It still opens on **Event**, or right on the to-do if none of your calendars takes new events.
+- **Deleting an Event With the Keyboard** - When the card asks whether to delete a one-time event, **Cancel** is now selected first, so pressing Return twice no longer deletes it.
+- **What the Card Stores on Each Device** - Your browser now also stores how the cards on a dashboard are set up, so that after a later update a device can keep what you chose on it, such as the view. You won't see it, there is nothing to do, and it never leaves the browser. It holds which calendars and profiles are on a card, but not its titles or what its buttons do.
+- **List Names** - In the sidebar and the To-dos view, a list's name beside a picture now lines up with the to-dos below it. It was a little further to the right.
+
+### If You Installed by Hand or Use Card-mod
+
+If neither is you, skip this part.
+
+- **Installed by Hand** - Replace all the card's files, `todos.js` and the language files among them. There is no new file. See [Manual Installation](https://calendar-card-pro.alexpfau.com/guide/installation#manual-installation)
+- **Styled With Card-mod** - The line for the current time, `.grid-now-line`, is now drawn as a border, so a `background` you set on it does nothing. To change its color, use [`now_color`](https://calendar-card-pro.alexpfau.com/features/grid-view#coloring-the-now-line).
+
+## 🐛 Bug Fixes
+
+### To-dos
+
+- **Long To-do Titles Didn't Scroll** - With **Scroll Long Titles** on, a long event title stays on one line and scrolls, but a to-do on the same day wrapped onto more lines or was cut off. To-dos on your calendar days now scroll too, in List, in Columns and in the list under the month on a phone. In the panel that **+N more** opens in Month and Grid, they stay on one line and end in "…", as events do there. Nothing changes in the squares of Month, in Grid, in the sidebar or in the To-dos view. (Thanks @adam-kosik, #1766)
+- **A To-do Could Be Checked Off by Accident** - On a touchscreen, if you were editing a to-do in its row in the To-dos view and tapped something along the card's left edge, such as the first button at the top, that to-do was checked off, and the button did nothing. Now the button works, and the to-do stays as it was.
+- **Typing Could Break an Emoji in a To-do** - In Safari, if you pressed the right half of an emoji in the To-dos view to edit a to-do's title or notes and then typed, the emoji could turn into broken characters. Now the cursor always lands before or after it.
+- **Links in a To-do's Notes Did Nothing** - A web address in a to-do's notes, such as a map link, was only text when you opened the to-do. Now you can press it, and it opens in a new tab. Press anywhere beside it to edit the notes. (Thanks @Altmann-ta, #1532)
+
+### Repeating Events
+
+- **Dates Could Disappear From a Series** - In Home Assistant's Local Calendar, saving a change to **This and all future events** could erase dates you wanted to keep. It happened if you had changed the same series from a later date on before, or had edited one of its dates on its own. Now nothing is saved, and the card asks you to choose **Only this event**. In a few rare cases dates can still be lost, such as one you edited on its own more than a year away.
+- **Dates Could Double** - If someone changed the later dates of a series elsewhere while you had it open, saving could put those dates in the calendar twice. Now nothing is saved, and the card tells you that the series was changed elsewhere.
+
+### Grid & To-dos
+
+- **A Dragged Event Could Land at the Wrong Time** - If something new, such as an all-day event, arrived in Grid while you were dragging an event, the hours moved under your finger, and letting go could save a time or day you hadn't chosen. A new event you were drawing could start or end at the wrong time the same way. Now the event goes back to where it was, a new one disappears, and nothing is saved. Just drag again.
+- **The Current Time Was Hard to Follow** - On other days, the faint line for the time now disappeared behind events that overlap. On today, it could jump a little up or down at the edge of an event. It is now one unbroken line.
+- **Add Looked Ready Before It Was** - If a new to-do still needed a list or a date, **Add** looked ready, but pressing it did nothing. It is now faded until it works.
+- **All-Day Events Over the Dates on Older iPads** - On iPadOS 15, in Safari or Chrome, Grid drew its all-day events on top of the dates, and the days could slide out of line with their columns. The all-day events now appear below the dates, in line with their days. On those iPads the dates and all-day events scroll with the hours instead of staying at the top.
+
+### Lists & Low Cards
+
+- **Events Cut Off Beside the Sidebar** - With the to-do sidebar open on a card lower than about 400 pixels, the last events were cut off and you couldn't scroll to them. Now you can scroll both sides to the end.
+- **A Card That Kept Loading** - If you had turned on a marker for today, such as a dot, and left `today_indicator_position:` empty in YAML, List only ever said "Loading calendar events…". The empty line now counts as not set.
+
+### The Visual Editor
+
+- **Ready for Home Assistant 2027.1** - In the coming Home Assistant version, the card's own actions, such as **Open Full Size** and **Add Event**, would have lost their names in the dropdowns for taps, and **Who Sees It** would have become a YAML box. Both now work as before.
+- **A Preview Could End Up in Your Card** - If your card was inside a stack or grid card, **Quick Setup** and **Split This Calendar** changed it while they were only showing a preview, and **Save** kept that. Now nothing changes until you press **Apply**, or **Split** in Split This Calendar.
+- **The Preview Showed Another Layout** - In a stack, the editor said "Preview shows Grid" while the preview still showed, say, Month. It now shows Grid.
+- **Conditions That Did Nothing** - If you wrote `visibility` on a calendar inside a profile in YAML, the editor said **Shown under conditions**, though the card ignores it there and shows the calendar. The editor no longer says so, and your browser's console tells you to put the conditions on the profile. See [Who Sees a Profile](https://calendar-card-pro.alexpfau.com/features/people#who-sees-a-profile).
+- **Days Squeezed Together While Editing** - While you edited a dashboard, a card too narrow for Columns or Grid drew all its days on top of each other instead of turning into List. It now shows List, as it does when you're not editing.
+- **Escape Closed the Whole Editor** - If you pressed Escape to stop **Pick From Preview**, all of Home Assistant's card editor could close. Now only the picking ends.
+
+### Full Size & Visibility
+
+- **Layouts Folded for No Reason** - At full size on an iPhone or iPad, the row of layouts could fold into one button, and stay so until you closed it, though there was room for it. The names in the calendar filter could fold away the same way, and on a narrow phone the month's name could be too long for its row. Each now takes the form that fits.
+- **Details of a Hidden Event Stayed Open** - If a profile shows only under conditions, such as at certain times, and they ended while you were reading one of its events, the details stayed open. They now close.
+
+## Related Issues
+
+- [#1516](https://github.com/alexpfau/calendar-card-pro/issues/1516) - Show one to-do list at a time in the sidebar, an idea by @jaburges, answered by the **List Switcher**
+- [#1463](https://github.com/alexpfau/calendar-card-pro/issues/1463) - A touch-friendly date picker for wall-mounted dashboards by @gorden-hacks, answered by the card's own calendar
+- [#1532](https://github.com/alexpfau/calendar-card-pro/issues/1532) - A to-do from a press in Grid, links in a to-do's notes, and protection from changing all future events by mistake, by @Altmann-ta, answered. The card asks you to choose and then save, where the request suggested holding the button for 3 seconds
+- [#1766](https://github.com/alexpfau/calendar-card-pro/issues/1766) - Scroll Long Titles for to-do titles by @adam-kosik, answered for to-dos on calendar days, without a setting of their own
+- [#1826](https://github.com/alexpfau/calendar-card-pro/issues/1826) - All-day events over the dates in Grid on iPadOS 15 by @Hirschi181, fixed
+
+**Full Changelog**: https://github.com/alexpfau/calendar-card-pro/compare/v7.2.0...v7.3.0
+
+---
+
 # Calendar Card Pro v7.2.0
 
 **v7.2 puts everything that belongs to one person in one place.** Calendar Card Pro shows your calendars and to-do lists together on one dashboard card. Now you can put Anna's calendars and her to-do list under her name, in a _profile_: they share one color, one picture and one button that shows or hides them all. To-dos can be assigned to one or several people and given a priority. And on a shared tablet you can look at just one person's things: press the calendar filter, the button with a calendar and a small funnel at the card's top left, then **Only** beside their name.

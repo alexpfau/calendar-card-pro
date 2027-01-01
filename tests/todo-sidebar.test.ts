@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
+import { cssPixels } from './helpers/css-length';
 import { CHOICES_KEY, storedChoices } from './helpers/device-choice';
 import { fakeTodoHass, listState, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -2910,16 +2911,22 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     // ring stays where the 44px cell centered it and the title starts 4px sooner.
     for (const row of view) {
       const check = row.querySelector('.todo-check')!;
-      expect([winning(check, 'inline-size'), winning(check, 'padding-inline-start')]).toEqual([
-        '36px',
-        '4px',
-      ]);
+      expect([
+        winning(check, 'inline-size'),
+        winning(check.closest('.todo-view-surface')!, '--todo-check-slot'),
+        winning(check, 'padding-inline-start'),
+      ]).toEqual(['var(--todo-check-slot)', '36px', 'var(--todo-check-inset)']);
     }
     // The sidebar's cell spans its density's title column, the ring centered on the rings' axis
     // after its inset (backlog item 605): 2px and 32px of 34 in Default, its axis at 18.
     for (const row of sidebar) {
       const check = row.querySelector('.todo-check')!;
-      expect([winning(check, 'inline-size'), winning(check, 'padding-inline-start')]).toEqual([
+      expect([
+        winning(check, 'inline-size'),
+        winning(check.closest('.todo-sb')!, '--todo-check-slot'),
+        winning(check, 'padding-inline-start'),
+      ]).toEqual([
+        'var(--todo-check-slot)',
         'calc(var(--todo-lead) - var(--todo-sb-check-inset))',
         'var(--todo-sb-check-inset)',
       ]);
@@ -2942,6 +2949,98 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
       '.todo-sb .todo-check',
       '.todo-view-surface .todo-check',
     ]);
+  });
+
+  it('reserves room after a scaled ring in sidebar and To-dos rows', async () => {
+    const card = await mount({ ...CARD, event_font_size: '40px' }, home());
+    const { sidebar, view } = await rowsIn(card);
+    expect(view.some((row) => row.matches('.todo-add-row'))).toBe(true);
+    // No layout here, so each row is worked out from the rules that reach it, its custom
+    // properties from the nearest element declaring them. The ring is an inline box centered in
+    // its slot, from the slot's start once it is wider; positions are from the row's start.
+    const up = (at: Element): Element | null =>
+      at.parentElement ?? ((at.getRootNode() as ShadowRoot).host as Element | undefined) ?? null;
+    const varsOf = (element: Element) => {
+      const seen = new Map<string, string | undefined>();
+      return new Proxy({} as Record<string, string>, {
+        get: (_target, name) => {
+          const key = String(name);
+          if (!seen.has(key)) {
+            let found: string | undefined;
+            for (let at: Element | null = element; at && found === undefined; at = up(at)) {
+              found = winning(at, key);
+            }
+            seen.set(key, found);
+          }
+          return seen.get(key);
+        },
+      });
+    };
+    const sheet = [...rulesIn()].reverse();
+    const pseudo = (selector: string, property: string) => {
+      const body = sheet.find((rule) => rule.selector === selector)?.body ?? '';
+      const found = new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`).exec(body)?.[1].trim();
+      expect(found, `${selector} { ${property} }`).toBeDefined();
+      return found!;
+    };
+    const fonts = [...Array.from({ length: 77 }, (_, at) => 10 + at / 2), 14 * 2.15];
+    for (const [surface, rows] of [
+      ['.todo-sb', sidebar],
+      ['.todo-view-surface', view],
+    ] as const) {
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        const check = row.querySelector('.todo-check')!;
+        const vars = varsOf(check);
+        const adds = row.matches('.todo-add-row');
+        const title = row.querySelector('.todo-body .todo-title');
+        const strip = `${surface} .todo-row > .todo-body:not(.todo-body-whole)::after`;
+        const written = adds
+          ? { field: winning(check, 'padding-inline-end') }
+          : {
+              target: pseudo(`${surface} .todo-row > label.todo-check::before`, 'inline-size'),
+              margin: winning(check, 'margin-inline-end'),
+              titleMargin: winning(title!, 'margin-inline-start'),
+              ...(surface === '.todo-sb'
+                ? {
+                    stripStart: pseudo(strip, 'inset-inline-start'),
+                    stripSize: pseudo(strip, 'inline-size'),
+                  }
+                : {}),
+            };
+        if (!adds) {
+          if (surface === '.todo-sb') expect(pseudo(strip, 'position')).toBe('absolute');
+          // The ring answers presses itself, so all of it checks the item.
+          expect(winning(check.querySelector('input')!, 'pointer-events')).toBeUndefined();
+        }
+        for (const font of fonts) {
+          const px = (value: string | undefined) => cssPixels(value ?? '0px', vars, font);
+          const slot = px('var(--todo-check-slot)');
+          const inset = px('var(--todo-check-inset, 0px)');
+          const ring = px('var(--todo-row-ring-size)');
+          const ringEnd = inset + (ring <= slot ? (slot + ring) / 2 : ring);
+          const at = `${surface} ${row.className} at ${font}px, a ${ring}px ring in a ${slot}px slot`;
+          if ('field' in written) {
+            expect(inset + slot + px(written.field) - ringEnd, at).toBeGreaterThanOrEqual(4 - 1e-9);
+            continue;
+          }
+          const checkEnd = px(written.target);
+          const buttonStart = inset + slot + px(written.margin);
+          let detailsStart = buttonStart;
+          let titleStart = buttonStart + px(written.titleMargin);
+          if ('stripStart' in written) {
+            detailsStart = px(written.stripStart);
+            expect(detailsStart + px(written.stripSize), at).toBeCloseTo(buttonStart, 9);
+            titleStart = buttonStart;
+          }
+          expect(titleStart - ringEnd, at).toBeGreaterThanOrEqual(4 - 1e-9);
+          // Every visible part of the ring checks the item, and details start just past it.
+          expect(Math.max(checkEnd, inset + slot), at).toBeGreaterThanOrEqual(ringEnd - 1e-9);
+          expect(detailsStart, at).toBeCloseTo(Math.max(ringEnd, inset + slot), 9);
+          expect(detailsStart, at).toBeLessThanOrEqual(Math.max(checkEnd, inset + slot) + 1e-9);
+        }
+      }
+    }
   });
 
   it('washes and rings as a List view event does, the ring’s cell left alone', async () => {
