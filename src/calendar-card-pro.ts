@@ -15306,8 +15306,32 @@ class CalendarCardPro extends LitElement {
       return { ...HeadingFit.TITLE_STEPS[0], budget: undefined, tight: false, wraps: false };
     }
     const step = HeadingFit.titleStep(width - room.inset, room.months, room.modes, room.fixed);
-    return { ...step, tight: step.mode === 'icon', wraps: false };
+    const mode = this._dayMode(width, step) ?? step.mode;
+    const budget = Math.max(0, width - room.inset - room.modes[mode] - room.fixed);
+    return { ...step, mode, budget, tight: mode === 'icon', wraps: false };
   }
+
+  /** The form an opened day's mode button takes beside its title, once the row is measured. */
+  private _dayMode(
+    width: number,
+    { month, mode }: HeadingFit.HeadingStep,
+  ): HeadingFit.HeadingStep['mode'] | undefined {
+    const [back, row] = [this._wayBackRoom, this._openedRow];
+    if (!this._day.dayIsOpen || !this._modeWord || !back || !row) return undefined;
+    const spare = (form: typeof mode) =>
+      this._titleEnd(width, form) - row.months[month] + (form === 'icon' ? row.tight : 0);
+    return HeadingFit.dayMode(mode, spare, back.arrow);
+  }
+
+  /**
+   * How far an opened day's title may go as drawn, or it is cut: what the row leaves beside the mode
+   * button and the arrows. What the browser lays out on whole pixels of the device may take one more.
+   */
+  private _titleEnd(width: number, mode: HeadingFit.HeadingStep['mode']): number {
+    const { rest, modes } = this._openedRow!;
+    return width - rest - (this._modeWord ? modes[mode] : 0) - TITLE_ARROW - 1;
+  }
+
   /**
    * What the width the month fits in full from depends on, other than the card's width.
    *
@@ -15399,12 +15423,12 @@ class CalendarCardPro extends LitElement {
     if (this._showsTodos) return undefined;
     const headed = Config.resolveToolbar(this.config).show;
     const crowds = !headed && this._titleCrowds;
-    const { alone, brief, short } = (headed ? this._openedStep() : undefined) ?? {
+    const { alone, brief, short, unlined } = (headed ? this._openedStep() : undefined) ?? {
       alone: !headed,
       brief: crowds === true,
       short: crowds === 'short',
     };
-    const form = { alone, brief, short };
+    const form = { alone, brief, short, unlined };
     this._wayBackShort = short === true;
     return this._day.wayBack(form, headed) ?? this._visit.wayBack(form);
   }
@@ -15419,7 +15443,8 @@ class CalendarCardPro extends LitElement {
   private _openedStep(
     headingPx = this._calendarBodyWidth(this._toolbarWidthPx ?? 0),
   ):
-    | (HeadingFit.OpenedStep & { mode?: HeadingFit.HeadingStep['mode']; short?: boolean })
+    | (HeadingFit.OpenedStep &
+        Partial<HeadingFit.BesideTitle> & { mode?: HeadingFit.HeadingStep['mode'] })
     | undefined {
     const [room, row, fit] = [this._wayBackRoom, this._openedRow, this._monthFit];
     if (!room || !row || headingPx <= 0 || room.name !== this._wayBackName) return undefined;
@@ -15432,20 +15457,10 @@ class CalendarCardPro extends LitElement {
       const alone = this._modeWord === '' && headingPx < WAY_BACK_LINED;
       const as = (back: HeadingFit.WayBackWidths): HeadingFit.WayBackWidths =>
         alone ? { ...back, lined: back.words } : back;
-      // Beside a mode in full whatever is drawn: one the title shortens gives a day's own no room.
-      const { modes } = this._sharedTitleRoom!;
-      const planned = budget + modes[mode] - modes.full;
-      // And no more than is there as drawn, or the month is cut. What the browser lays out on whole
-      // pixels of the device may take one more.
-      const drawn = headingPx - row.rest - (alone ? 0 : row.mode) - TITLE_ARROW - 1;
-      const spare = Math.min(planned, drawn) - row.months[month];
-      const extra = HeadingFit.besideTitle(spare, as(room), room.short && as(room.short));
-      // Its arrow has the line after it too.
-      const least = row.months[month] + room.arrow + (alone ? 0 : WAY_BACK_LINE);
-      const wraps = extra.wraps || drawn < least;
-      // What stands beside the month has no more than that leaves either.
-      const over = Math.min(extra.over, Math.max(0, drawn - least));
-      return { ...extra, wraps, over, month, mode, tight, alone };
+      const spare = this._titleEnd(headingPx, mode) - row.months[month];
+      const line = alone ? 0 : WAY_BACK_LINE;
+      const extra = HeadingFit.besideTitle(spare, as(room), line, room.short && as(room.short));
+      return { ...extra, month, mode, tight, alone };
     }
     // On a phone no line, whether or not a mode button was there before it.
     const lined = this._modeWord !== '' || headingPx >= WAY_BACK_LINED;
@@ -15489,8 +15504,10 @@ class CalendarCardPro extends LitElement {
       // the widest mode there is and not for all of the arrows.
       const back = (step.short && room.short) || room;
       const form = step.brief ? 'arrow' : step.alone ? 'words' : 'lined';
-      const width = this._calendarBodyWidth(this._toolbarWidthPx ?? 0) - row.rest - row.mode;
-      return width - months[step.month] - TITLE_ARROW - back[form] - facts - gap;
+      const line = step.brief && !step.alone && !step.unlined ? WAY_BACK_LINE : 0;
+      const modePx = row.modes[step.mode ?? 'full'];
+      const width = this._calendarBodyWidth(this._toolbarWidthPx ?? 0) - row.rest - modePx;
+      return width - months[step.month] - TITLE_ARROW - back[form] - line - facts - gap;
     }
     // An opened month stands in the form its title takes, and its picker's arrow is not in `over`.
     const date = months[this._sharedTitleStep().month] - months.short + TITLE_ARROW;
@@ -15693,7 +15710,10 @@ class CalendarCardPro extends LitElement {
         // The most a day may say, so one without a forecast beside one with it moves no chip.
         facts: this._factsRoom.px,
         // Left out, or gone with a narrow month's only mode, it takes what it took.
-        mode: kept || !word ? (before?.mode ?? 0) : word + between,
+        modes:
+          kept || !word
+            ? (before?.modes ?? { full: 0, brief: 0, icon: 0 })
+            : { full: word + between, brief: brief + between, icon: icon + between },
         rest,
         nav: navigationRoom,
         // Folded, they need what they did as they were drawn.

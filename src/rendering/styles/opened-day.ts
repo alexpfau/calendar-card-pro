@@ -72,8 +72,8 @@ export const openedDayStyles: CSSResult = css`
   }
 
   /* Without room for both it takes the mode button's place, as far from ‹ ⌂ › as that stands: nothing
-     beside it belongs to the view it leaves but them. */
-  .day-way-back.alone {
+     beside it belongs to the view it leaves but them. As close to that button without the line. */
+  .day-way-back:is(.alone, .unlined) {
     margin-inline-end: 8px;
   }
 
@@ -107,7 +107,7 @@ export const openedDayStyles: CSSResult = css`
     margin-inline-end: 0;
   }
 
-  .day-way-back:is(.alone, :last-child)::after {
+  .day-way-back:is(.alone, .unlined, :last-child)::after {
     content: none;
   }
 
