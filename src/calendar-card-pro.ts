@@ -12371,7 +12371,7 @@ class CalendarCardPro extends LitElement {
         day.band.endMin,
       ),
     };
-    const times = GridMove.movedTimes(move.times, move.grab, at);
+    const times = GridMove.movedTimes(move.times, move.grab, at, day.band);
     move.under = day.element;
     move.blocked = times === undefined;
     if (!times) {

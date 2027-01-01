@@ -111,6 +111,41 @@ describe('movedTimes', () => {
     const untilMidnight = timed(JUNE(17, 22), JUNE(18, 0));
     expect(GridMove.movedTimes(untilMidnight, at(17, 1330), at(17, 1400))).toEqual(untilMidnight);
   });
+
+  describe('within the hours drawn', () => {
+    // Grabbed by its foot, a pointer at the first hour takes it before that, and by its head past the last.
+    const HOURS = { startMin: 8 * 60, endMin: 18 * 60 };
+    const top = (times: ReturnType<typeof timed>, grab: number) =>
+      GridMove.movedTimes(times, at(17, grab), at(17, HOURS.startMin), HOURS)!;
+    const foot = (times: ReturnType<typeof timed>, grab: number) =>
+      GridMove.movedTimes(times, at(17, grab), at(17, HOURS.endMin), HOURS)!;
+
+    it('a to-do, which has no length, falls due in them', () => {
+      const todo = timed(JUNE(17, 11, 30), JUNE(17, 11, 30));
+      expect(top(todo, 725).start).toEqual(JUNE(17, 8));
+      expect(foot(todo, 690).start).toEqual(JUNE(17, 17, 45));
+      const odd = timed(JUNE(17, 12, 10), JUNE(17, 12, 10));
+      expect(top(odd, 760).start).toEqual(JUNE(17, 8, 10));
+      expect(foot(odd, 730).start).toEqual(JUNE(17, 17, 55));
+    });
+
+    it('a quarter hour of an event stays in them, or all of a shorter one', () => {
+      const gym = timed(JUNE(17, 16), JUNE(17, 17, 30));
+      expect(top(gym, 1050)).toEqual(timed(JUNE(17, 6, 45), JUNE(17, 8, 15)));
+      expect(foot(gym, 960)).toEqual(timed(JUNE(17, 17, 45), JUNE(17, 19, 15)));
+      const call = timed(JUNE(17, 12), JUNE(17, 12, 10));
+      expect(top(call, 745)).toEqual(timed(JUNE(17, 8), JUNE(17, 8, 10)));
+      expect(foot(call, 720)).toEqual(timed(JUNE(17, 17, 45), JUNE(17, 17, 55)));
+    });
+
+    it('but one that shows less of itself stays where it is until it is moved', () => {
+      const early = timed(JUNE(17, 7), JUNE(17, 8, 5));
+      expect(GridMove.movedTimes(early, at(17, 482), at(17, 483), HOURS)).toEqual(early);
+      expect(GridMove.movedTimes(early, at(17, 482), at(18, 483), HOURS)).toEqual(
+        timed(JUNE(18, 7), JUNE(18, 8, 5)),
+      );
+    });
+  });
 });
 
 describe('moveWrite', () => {
