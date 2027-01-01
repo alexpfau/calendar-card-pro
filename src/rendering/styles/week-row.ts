@@ -26,6 +26,12 @@ export const weekRowStyles: CSSResult = css`
     flex: none;
   }
 
+  /* Each over its date, which stands in the middle here whatever form of Month they come from. */
+  .week-band > .month-weekday {
+    padding-inline: 0;
+    text-align: center;
+  }
+
   .week-row.with-week-numbers > :first-child {
     grid-column: 2;
   }
