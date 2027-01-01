@@ -489,6 +489,9 @@ const EVERY_PART: ReadonlySet<IdleReturn.ReturnPart> = new Set(IdleReturn.RETURN
 /** How long after it was put on the page a card looks at the dashboard around it, once drawn. */
 const SETTLE_DELAY = 1000;
 
+/** No scroll bar of a page is wider, in pixels. */
+const SCROLL_BAR_PX = 20;
+
 /** A card's configuration as another card on its dashboard brings it up to date. */
 const upgradeWritten = (raw: Readonly<Record<string, unknown>>): DeviceChoices.ChoosingCard => {
   const written = Config.withoutReading(raw);
@@ -2506,26 +2509,19 @@ class CalendarCardPro extends LitElement {
       },
       yearNameOf: (first) => this._year.yearNameOf(first),
       pinHead: () => this._scroll.pinNow(),
-      weekShown: () => this._week.shown,
       yearDrawsAgain: () => this._year.yearDrawsAgain,
       yearSize: () => this._year.yearSize,
       yearLoadsDates: () => this._year.yearLoadsDates,
       yearFromMonth: (first) => this._year.yearFromMonth(first),
-      playStep: (into, at, stood, claim) => this._swipe.playStep(into, at, stood, claim),
-      claimStep: (into, gap) => this._swipe.claimStep(into, gap),
-      dropStep: (claim) => this._swipe.dropStep(claim),
       drawAhead: () => this._drawAhead(),
       pageAhead: () => this._pageAhead,
-      stepPlace: (element) => this._swipe.stepPlace(element),
-      measureAgain: () => this.requestUpdate(),
-      atRest: (run) => this._swipe.atRest(() => this._relay.atRest(run)),
+      atRest: (run) => this._relay.atRest(run),
       cardDayKey: (now) => this._dayKey(now),
       cardDrawn: () => this.updateComplete,
       choosing: () => this._choosing,
       kept: (stored) => this._kept(stored),
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
-      standsNow: () => this._swipe.standsNow(),
       viewArrives: () => this._swipe.moves || this._relay.runs,
       momentForDays: (now) => this._nextDay.momentForDays(now),
       momentInMode: (now, config) => this._nextDay.momentInMode(now, config),
@@ -2791,7 +2787,6 @@ class CalendarCardPro extends LitElement {
       }),
       pageMoved: (on) => this._pageMoved(on),
       openStand: (on, day) => this._openStand(on, day),
-      placedLate: () => this._swipe.checkGap(),
       goBackToPlace: () => this._reading.standAgain(),
       aimPlace: () => this._reading.aim(),
       holdPlace: (opened) => this._reading.hold(opened),
@@ -2894,7 +2889,7 @@ class CalendarCardPro extends LitElement {
       previewCanSwitch: () => this._previewCanSwitch,
       previewLayout: () => this._previewLayout,
       queueBodyArrival: (side) => this._swipe.queueBodyArrival(side),
-      startColumns: (into) => this._swipe.startColumns(into),
+      startColumns: (into) => this._startColumns(into),
       reconcileDock: (switchingView) => this._reconcileDock(switchingView),
       refitPage: () => this._refitPage(),
       writtenConfig: () => this._rawConfig,
@@ -3207,8 +3202,26 @@ class CalendarCardPro extends LitElement {
   private readonly _relay = new Relay({
     root: () => this.shadowRoot ?? undefined,
     isBeingEdited: () => this._isBeingEdited,
-    weekShown: () => this._week.shown,
   });
+
+  /** The hour one day of Grid was left at by its mode menu, for the several ones to stand at. */
+  private _hourLeft: number | null = null;
+
+  /** Has Grid's several days and its one give way to one another, as a mode picked does. */
+  private _startColumns(into: boolean): boolean {
+    const day = this.renderRoot.querySelector('.grid-day-body:not([aria-hidden])');
+    const slot = Activation.daySlotOn(day);
+    const date = into
+      ? this._pages.pageRange(this._pages.pageRequested).start
+      : slot?.kind === 'time' && new Date(slot.timestamp);
+    if (!date) return false;
+    this._swipe.retire();
+    if (into) this._gridRoom.keepHour(Paging.pageKey(date));
+    else this._hourLeft = this._gridRoom.readMinute();
+    this._relay.begin({ over: 'days', under: 'day', into, date });
+    return this._relay.runs;
+  }
+
   /** A new event drawn into Grid, and one dragged to another time. */
   private readonly _edits = new GridEditsController(this._viewHost, this._grid);
   /** The page shown, the one asked for, and the days each holds. */
@@ -6465,12 +6478,8 @@ class CalendarCardPro extends LitElement {
   protected override performUpdate(): void {
     this._relay.drawing();
     try {
-      this._swipe.draw(() => {
-        this._swipe.atRest(() => this._relay.atRest(() => super.performUpdate()));
-        this._swipe.syncGap();
-        this._day.playStep();
-        this._swipe.syncPieces();
-      });
+      this._relay.atRest(() => super.performUpdate());
+      this._swipe.syncPieces();
     } catch (error) {
       // What was taken out of the card for this draw is all it has left to show.
       this._relay.stop();
@@ -6493,7 +6502,7 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
-    const parting = this._relay.held ?? this._swipe.gapHeld;
+    const parting = this._relay.held;
     if (parting) return parting.then(() => this.scheduleUpdate());
     const settled = this._relay.settled;
     if (settled && this._bringsNews()) {
@@ -6765,7 +6774,7 @@ class CalendarCardPro extends LitElement {
     this._derivedClick = null;
     this._spaceArmedOn = null;
     this._swipe.swipeArrival = null;
-    this._swipe.stopMotion('disconnect');
+    this._swipe.stopMotion();
     this._relay.stop();
     this._swipe.bodyArrival = undefined;
 
@@ -6810,8 +6819,11 @@ class CalendarCardPro extends LitElement {
     }
 
     this._resizeObserver = new ResizeObserver((entries) => {
-      this._swipe.checkGap();
       const width = entries[0]?.contentRect?.width;
+      // What moves was measured at another width. Not for a scroll bar that comes or goes with a day.
+      if (width && Math.abs(width - (this._toolbarWidthPx ?? width)) > SCROLL_BAR_PX) {
+        this._relay.stop();
+      }
 
       if (typeof width === 'number' && width > 0) {
         this._boxPx = Math.round(entries[0].borderBoxSize?.[0]?.inlineSize ?? this.offsetWidth);
@@ -7501,6 +7513,13 @@ class CalendarCardPro extends LitElement {
       );
     }
     return true;
+  }
+
+  /** Draws what Grid left out at first: its hours out of sight, and then the days beside those in view. */
+  private _drawUnseen(): void {
+    if (!this.isConnected || this.effectiveView !== 'grid') return;
+    this._gridRoom.drawRest();
+    if (!this._gridRoom.isBegun) this._gridRun.fill();
   }
 
   /** Runs what the clock asks for, once a view on its way has come in: half a second at most. */
@@ -8826,7 +8845,7 @@ class CalendarCardPro extends LitElement {
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
       this._leaveDashboard();
       this._swipe.bodyArrival = undefined;
-      this._swipe.stopMotion('edit');
+      this._swipe.stopMotion();
       this._relay.stop();
       this._pages.carriedDay = null;
       if (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) {
@@ -8913,8 +8932,8 @@ class CalendarCardPro extends LitElement {
     }
     if (calendarShown && this.effectiveView === 'grid') {
       this._gridPast.measure();
-      this._gridRoom.drawRest();
-      if (!this._gridRoom.isBegun) this._gridRun.fill();
+      // What nobody sees yet waits for a view on its way: each draw of it would be one more in the way.
+      this._whenSettled(() => this._drawUnseen());
       this._lanes.settleNotes();
     } else this._gridPast.release();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
@@ -8933,6 +8952,8 @@ class CalendarCardPro extends LitElement {
       this._month.syncMonthRoom();
       this._month.syncWeeksOverflow();
       if (!this._listColumns?.unsettled) this._reading.give();
+      if (this._hourLeft !== null) this._gridRoom.standAt(this._hourLeft);
+      this._hourLeft = null;
       if (this._listColumns?.beside || daysRunOn) this._steps.forget();
       else this._steps.sync();
       // Before the height is judged, which opens Day Cards on the day in view.
@@ -11577,7 +11598,7 @@ class CalendarCardPro extends LitElement {
     }
     this._futureConfig = undefined;
     this._swipe.bodyArrival = undefined;
-    this._swipe.stopMotion('layout');
+    this._swipe.stopMotion();
     this._relay.stop();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
@@ -11758,7 +11779,6 @@ class CalendarCardPro extends LitElement {
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
     if (replaced) {
-      this._swipe.forgetStep();
       this._day.dropDay();
       this._visit.forgetMonth();
     }
@@ -11934,7 +11954,7 @@ class CalendarCardPro extends LitElement {
     // A page's query names its own first day, so only home's moves with the form.
     if (!moved) return this._pages.pageRequested === null ? 'reload' : 'none';
     // The view any motion was drawing to is gone.
-    this._swipe.stopMotion('layout');
+    this._swipe.stopMotion();
     this._relay.stop();
     this._day.dropDay();
     if (this._pages.pageRequested !== null) this._pages.requestPage(null);
@@ -13475,7 +13495,7 @@ class CalendarCardPro extends LitElement {
         const drawn = slid?.days ?? days;
         const inTurn = slid ? this._gridRun.first(drawn) : drawn;
         const dayDateAlone = this._dayDateAlone();
-        return Render.renderGridGroupedEvents(
+        const grid = Render.renderGridGroupedEvents(
           drawn,
           slid?.config ?? this.effectiveConfig,
           this.effectiveLanguage,
@@ -13506,6 +13526,8 @@ class CalendarCardPro extends LitElement {
           ),
           slid?.strip,
         );
+        // Not in what the relay took for the days it leaves.
+        return keyed(this._relay.lifted, grid) as TemplateResult;
       }
 
       if (this.effectiveView === 'month') {

@@ -128,6 +128,11 @@ export class Motions {
     return this._effects.get(el)?.[property] !== undefined;
   }
 
+  /** Tells what the browser has not begun yet when it did. */
+  begin(start: number): void {
+    for (const animation of this.all) animation.startTime ??= start;
+  }
+
   /** Ends what plays on an element. */
   drop(el: HTMLElement): void {
     const { transform, opacity } = this._effects.get(el) ?? {};

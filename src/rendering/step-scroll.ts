@@ -287,6 +287,8 @@ export class StepScroll {
     const area = this._area;
     if (!area || !this._goal || area.clientHeight <= 0) return;
     const read = this._measure(area);
+    // Another view is drawn there by now, which is not this one's to scroll.
+    if (read.days.length === 0) return this.letGo();
     const at = this._placeOf(this._goal, area, read);
     // A browser that anchors its scrolls may have put it there itself, which no write takes over from.
     const isThere = Math.abs(at - area.scrollTop) < 1;

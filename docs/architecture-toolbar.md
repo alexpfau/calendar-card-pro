@@ -135,10 +135,10 @@ the configuration.
   (`MonthDays.atOnce`, `MonthRun.jumpRun`, `StepScroll.step` for more of the same page or year, which `PageSteps.takePut`
   reports, since no page changes). Search and a return to the start slide nothing.
 - **A step deeper or back out.** What is opened inside the card, a day over any view or a month out of
-  Year, grows out of what was pressed, and what is behind it settles back around that
-  (`SwipeController.playStep`; see [The step](/architecture-rendering#an-opened-day)). Every pair of a
+  Year, comes up in the opening the view behind it parts for at what was pressed, and that closes over it on the
+  way back (`Relay`; see [An Opened Day](/architecture-rendering#an-opened-day)). Every pair of a
   mode of Year and one of Month is walked beside the switcher's (`tests/helpers/view-motion.ts`).
-- **From the first painted frame.** Every arrival, and every step, is held at its first frame until
+- **From the first painted frame.** Every arrival is held at its first frame until
   that has been painted and counts from there (`switch-motion.ts` › `fromFirstFrame`). In WebKit a
   motion's clock runs while its view is still laid out and painted, so a view that takes 130 ms for that
   spent most of its 220 ms unseen, and a slower one appeared at rest. Give a new motion over a fresh draw the same start.

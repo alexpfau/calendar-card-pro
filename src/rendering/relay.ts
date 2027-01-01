@@ -1,12 +1,12 @@
 /**
- * How Year, Month and Day give way to one another: a relay. The view one goes deeper from lies over the
- * one it opens: a month's weeks part and uncover the day, a year's months part and uncover the month. On
- * the way back they close over it.
+ * How a view and what opens under it give way to one another: a relay. A year and its month, and any view
+ * and its day. The view one goes deeper from lies over the one it opens and parts at what was pressed,
+ * rows up and down and columns to the sides (`relay-parts.ts`). On the way back it closes over it.
  *
  * All of it goes by one progress, on one curve and one clock (`relay-motions.ts`). Only how far each part
- * goes differs. What lies underneath is one sheet, never faded: it rises by the whole opening as that
- * grows. What parts above it has the card's own ground and fades on the way in. On the way back it covers
- * the sheet from the first frame on.
+ * goes differs. What lies underneath is one sheet, never faded: under rows it rises by the whole opening as
+ * that grows, under columns it stands still. What parts above it has the card's own ground and fades on the
+ * way in. On the way back it covers the sheet from the first frame on.
  *
  * - **Leave.** `begin` runs before the card draws. The pieces in sight set out in the next frame, and
  *   the draw waits for no more than that (`held`): the browser moves `transform` and `opacity` by itself
@@ -27,36 +27,52 @@
  */
 
 import * as Activation from './activation';
-import { type Stand, datesIn, gapGround, standOf, wayTo } from './gap-motion';
 import {
   type Box,
   type Cut,
   type Group,
   LeavingLayer,
   type Plan,
+  groundOf,
   planOf,
   showsIn,
 } from './relay-layer';
 import { type Clock, LASTS, Motions, type Way, clockFor, fades, paced } from './relay-motions';
+import {
+  type Hours,
+  type Opening,
+  type Stand,
+  VIEWS,
+  type View,
+  clamp,
+  datesIn,
+  hoursIn,
+  openingOf,
+  portOf,
+  standOf,
+  wayTo,
+  weekIn,
+  within,
+} from './relay-parts';
 import { TIMING } from '../config/constants';
 import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
 import { pageKey } from '../utils/paging';
-import * as Zone from '../utils/zone';
-
-/** Where a month opens out of a year, or a day out of a month. */
-export type Leg = 'year' | 'day';
-type View = 'year' | 'month' | 'day';
+import { isScaled } from '../utils/row-fit';
 
 /** A move from one view to the next. */
 export interface Move {
-  readonly leg: Leg;
+  /** The view that parts, and the one that opens under it: a month out of a year, a day out of any. */
+  readonly over: Exclude<View, 'day'>;
+  readonly under: 'month' | 'day';
   /** Whether the card goes deeper: to the month, or to the day. */
   readonly into: boolean;
   /** The day opened or left, or any of the month. */
   readonly date: Date;
-  /** Whether the heading names another month afterwards. A year's always does. */
+  /** Whether the heading says something else afterwards. A year's always does. */
   readonly renames?: boolean;
+  /** What was pressed for the day. */
+  readonly pressed?: Element;
 }
 
 /** What the relay asks of the card. */
@@ -64,22 +80,15 @@ export interface RelayHost {
   /** The card's shadow root, once it is on the page. */
   root(): HTMLElement | DocumentFragment | undefined;
   isBeingEdited(): boolean;
-  /** Whether the week over a day has room there (`WeekRow.shown`). */
-  weekShown(): boolean;
 }
-
-/** What a view is known by in the events area. */
-const VIEWS: ReadonlyArray<readonly [View, string]> = [
-  ['year', '.year'],
-  ['day', '.grid-container'],
-  ['month', '.month-container'],
-];
 
 const AREA = '.content-container';
 /** The heading's words, in every view. */
 const TITLE = '.toolbar-month-slot';
 /** What in the heading belongs to one view: its way back, its mode and what is said of a day. */
 const OWN = '.day-way-back, .mode-button:not(.mode-measure *), .toolbar-facts';
+/** What stands at an edge while the days come in under it. */
+const AT_EDGE = '.month-weekdays, .grid-axis, .with-lanes > .lane-header';
 /** A day's events without an hour. */
 const ALL_DAY_ROW = '.grid-allday-row';
 /** What both views draw, though not in the same place where the heading wraps in one of them. */
@@ -120,14 +129,21 @@ interface By {
 /** What of a view goes one way while the view is away. */
 interface Side extends Group {
   readonly goes?: By;
-  /** Whether it fades with that, or shows with it, whichever way the move goes. */
-  readonly fades?: boolean;
+  /**
+   * How it fades as it goes: all the way `along`, solid from the first on its way back, or `early`, where
+   * something else takes its place at once.
+   */
+  readonly fades?: 'along' | 'early';
+  /** Whether it is all of a view, which nothing parts. */
+  readonly isAll?: boolean;
+  /** Whether it closes over the sheet with the ground under it (`_closeGround`). */
+  readonly closes?: boolean;
 }
 
-/** A view that has left, with the one that comes. */
+/** A view that has left for another, with the one that comes. */
 interface Left {
   readonly view: View;
-  readonly leg: Leg;
+  readonly to: View;
   readonly layer: LeavingLayer<Side>;
 }
 
@@ -135,16 +151,10 @@ interface Left {
 interface Arrival {
   readonly el: HTMLElement;
   readonly comes: Way;
+  /** The day of a date. */
+  readonly day?: string;
   /** How it fades with that, if it does. */
   readonly fades?: Way;
-}
-
-/** A week as a view draws it. */
-interface Week {
-  readonly el: HTMLElement;
-  readonly dates: ReadonlyMap<string, HTMLElement>;
-  /** The date of the day the move is about. */
-  readonly day: HTMLElement;
 }
 
 /** Something as it is painted: how far from its place, and how strongly. */
@@ -159,7 +169,7 @@ interface Closing {
   readonly card: HTMLElement;
   readonly ground: string;
   /** Where the sheet is, in the card. */
-  readonly frame: DOMRect;
+  readonly frame: Box;
   readonly isSideways?: boolean;
   readonly strips: ReadonlyArray<{
     readonly from: number;
@@ -176,23 +186,25 @@ interface Carried {
   /** The parts of the heading and the weekdays, by selector. */
   readonly shared: ReadonlyMap<string, DOMRect>;
   readonly title: string;
+  /** Where the card stood on the screen, which may move for the day it opens. */
+  readonly top: number;
+  /** Where the hours stood. */
+  readonly hours?: Hours;
 }
 
-/** Where a view parted, or will: under the week or the month pressed, from the top of the card. */
-interface Split {
-  readonly at: number;
-  /** How far up the week pressed goes, to where the week over its day stands. */
+/** Where a view parted, or will, on the card. */
+interface Split extends Pick<Opening, 'isSideways' | 'clip' | 'from' | 'to'> {
+  /** How far up what was pressed goes, where that goes on in what comes. */
   readonly up: number;
-  /** Whether it parts to the sides, and what lies under it stands still. */
-  readonly isSideways?: boolean;
+  /** How far the dashboard moved the card for what opened, and moves it back. */
+  moved?: number;
+  /** How far the hours underneath are from where the days over them have the same ones. */
+  by?: number;
 }
 
 /** The way something goes, or a share of it. */
 const wayOf = ({ x, y = 0 }: By, share = 1): string =>
   x === undefined ? `translateY(${y * share}px)` : `translateX(${x * share}px)`;
-
-const clamp = (value: number, { least, most }: { least: number; most: number }): number =>
-  Math.min(Math.max(value, least), most);
 
 /** All of a way out, from how much of it is behind already. */
 const out = (goes: By, from = 0): Way => ({ at: (gone) => wayOf(goes, from + (1 - from) * gone) });
@@ -221,6 +233,10 @@ export class Relay {
   /** The one of them that comes home, for the card to draw anew, and how far away it was. */
   private _back: { readonly left: Left; readonly share: number } | null = null;
   private _carried: Carried | null = null;
+  /** The dates of the view that leaves, by day, which others may take the place of. */
+  private _sources: ReadonlyMap<string, HTMLElement> = new Map();
+  /** Those another has taken the place of. */
+  private _handed: HTMLElement[] = [];
   /** How far from its place what leaves was as it began to, and how strongly what of the heading leaves. */
   private _from = 0;
   private _headed = new Map<HTMLElement, number>();
@@ -228,8 +244,8 @@ export class Relay {
   private readonly _motions = new Motions();
   /** The card's ground, closing over the sheet that leaves. */
   private _ground: HTMLElement | null = null;
-  /** What that sheet is seen through. */
-  private _port: DOMRect | null = null;
+  /** What that sheet is seen through, on the card. */
+  private _port: Box | null = null;
   private readonly _closing = new Motions();
   /** Gives back what was written on elements as their view left. */
   private _restores: Array<() => void> = [];
@@ -246,7 +262,9 @@ export class Relay {
   private _longest = 0;
   /** How long the frame takes that first paints each view, as it did last time. */
   private readonly _paints: Partial<Record<View, number>> = {};
-  /** Where the month last drawn parts, by its days, and the year, by its months. */
+  /** Where the view just read parts, if anywhere. */
+  private _opens: Opening | undefined;
+  /** Where each view last drawn parts, by what opens there (`_keyOf`). */
   private _splits = new Map<string, Split>();
 
   /**
@@ -255,6 +273,9 @@ export class Relay {
    */
   held: Promise<void> | null = null;
   private _release: (() => void) | null = null;
+
+  /** How often a grid was taken out for another, which is then drawn anew rather than in what is left. */
+  lifted = 0;
 
   /** Resolves once nothing moves, for what can wait until then. */
   settled: Promise<void> | null = null;
@@ -273,11 +294,6 @@ export class Relay {
 
   private get _area(): HTMLElement | null {
     return this._host.root()?.querySelector<HTMLElement>(AREA) ?? null;
-  }
-
-  /** The view on the card as it is drawn now. */
-  private _viewIn(area: HTMLElement): View | undefined {
-    return VIEWS.find(([, selector]) => area.querySelector(selector))?.[0];
   }
 
   private _all(selector: string): HTMLElement[] {
@@ -301,49 +317,64 @@ export class Relay {
   /** Runs a step of a move. One that fails ends it with what the card draws, and takes no draw with it. */
   private _safely(run: () => void): void {
     try {
-      run();
+      this._inPlace(run);
     } catch (error) {
       this.stop();
       Logger.error(error, 'A change of view could not be played');
     }
   }
 
+  /**
+   * Runs what puts something in the card or takes it out, with the days scrolled to where they were.
+   * Whenever WebKit lays out a card of a height of its own, it takes the days for taller on the way, by what
+   * else the card holds, and scrolls them back that far from their end.
+   */
+  private _inPlace(run: () => void): void {
+    const area = this._area;
+    const top = area?.scrollTop ?? 0;
+    const others = top > 0 ? this._cardBox.height - area!.clientHeight : 0;
+    const isNear = top > 0 && area!.scrollHeight - area!.clientHeight - top < others;
+    run();
+    // Read right away, the browser lays it all out now, and no frame shows it elsewhere.
+    if (isNear && area === this._area && area!.scrollTop !== top) area!.scrollTop = top;
+  }
+
   private _begin(move: Move): void {
     const area = this._area;
     if (!area || this._staysStill(area)) return this.stop();
-    const view = this._viewIn(area) ?? (move.into ? undefined : 'day');
-    if (!view) return this.stop();
     const was = this._move;
-    if (this._phase === 'leaving' && was?.leg === move.leg && was.into !== move.into) {
-      this._turnBack();
-      return;
-    }
+    if (this._phase === 'leaving' && was && isWayBack(was, move)) return this._turnBack();
+    const [view, target] = [sourceOf(move), targetOf(move)];
+    // A day may have no hours yet.
+    if (view !== 'day' && !area.querySelector(VIEWS[view])) return this.stop();
     this._cancelWaits();
     this._move = move;
     this._phase = 'leaving';
-    const target = this._target(move);
     const took = this._took[target] ?? 1.5 * this._longest + 120;
     this._setOut = performance.now();
-    this._clock = clockFor(null, took, move.into ? OPENS_BY : CLOSES_BY);
+    // A narrow strip of ground coming in from the side is less to see than one over the whole width.
+    const isSideways = this._splits.get(keyOf(move))?.isSideways;
+    this._clock = clockFor(null, took, move.into || isSideways ? OPENS_BY : CLOSES_BY);
     // At rest: a view that is still coming in leaves from its place, though not from where it is seen.
     this.atRest(() => {
       this._going = this._away(area, view, move);
       this._carried = this._carry(area, view, move);
       this._plan = this._planOf(area);
-      this._port = area.getBoundingClientRect();
+      const { left, top } = this._cardBox;
+      this._port = moved(portOf(area), -left, -top);
     });
     this._from = this._shareOf(this._going);
-    const left = this._left.find((each) => each.view === target && each.leg === move.leg);
+    const left = this._left.find((each) => each.view === target && each.to === view);
     this._back = left ? { left, share: 1 - this._from } : null;
     this._headed = new Map(this._headingGoes.map((el) => [el, this._shown(el)]));
     const painted = left && this._paintedOf(left);
-    const closes = !left && !move.into ? this._closingOf(move) : null;
+    const closes = !left && !move.into ? this._closingOf(move, this._port) : null;
     // All of it is read by now: what is read after something is written has the browser lay the card out anew.
     this._leave();
     this._openGround();
     if (left) this._comeHome(left, painted!);
     if (closes) this._closeGround(closes);
-    if (move.leg === 'day' && move.into) this._markDay(area, move.date);
+    if (move.over === 'month' && move.into) this._markDay(area, move.date);
     this._hold();
     this._watch();
   }
@@ -356,8 +387,10 @@ export class Relay {
 
   /** What of the heading is the view's that leaves, its words too where they name something else after. */
   private get _headingGoes(): HTMLElement[] {
-    const { leg, renames } = this._move!;
-    return [OWN, ...(leg === 'year' || renames ? [TITLE] : [])].flatMap((each) => this._all(each));
+    const { under, renames } = this._move!;
+    return [OWN, ...(under === 'month' || renames ? [TITLE] : [])].flatMap((each) =>
+      this._all(each),
+    );
   }
 
   /** Notes that the card begins to draw. */
@@ -375,17 +408,20 @@ export class Relay {
     const root = this._host.root();
     if (this._phase !== 'leaving') return;
     this._clock = { ...this._clock, start: this._began };
+    // What comes home and is not begun yet would do so a frame late, beside what is drawn in its place.
+    for (const { layer } of this._left) layer.motions.begin(this._began);
     if (!plan || !root) return;
     this._plan = null;
     const move = this._move!;
-    const ahead = this._paints[this._target(move)] ?? 0;
+    if (move.over === 'days') this.lifted += 1;
+    const ahead = this._paints[targetOf(move)] ?? 0;
     this._clock = { ...this._clock, start: this._began - ahead };
-    const ground = gapGround(plan.card);
+    const ground = groundOf(plan.card);
     this._clear();
     const allDay = this._all(ALL_DAY_ROW);
     const layer = new LeavingLayer(plan, root as ShadowRoot, ground, !move.into);
     // Before anything plays there: from here on what ends the move finds the card's elements in it.
-    this._fresh = { view: this._viewLeft(move), leg: move.leg, layer };
+    this._fresh = { view: sourceOf(move), to: targetOf(move), layer };
     this._left.push(this._fresh);
     for (const { el, group } of layer.movers) {
       const { goes } = group;
@@ -396,7 +432,7 @@ export class Relay {
       // Under the view that comes it is still seen over what that covers it with.
       if (group.fades) {
         el.style.zIndex = '1';
-        const ends = group.covers ? 1 : CROSSED;
+        const ends = group.fades === 'along' ? 1 : CROSSED;
         layer.motions.play(el, 'opacity', fades(1, 0, { ends }), this._clock);
       }
     }
@@ -431,9 +467,11 @@ export class Relay {
     const area = this._area;
     const move = this._move;
     if (this._phase === 'leaving') {
-      const view = area && this._viewIn(area);
-      // Another way out of this than was asked for shows what it drew, with what it still has of it.
-      if (!area || !move || (view && view !== this._target(move))) return this.stop();
+      const shows = (view: View) => area?.querySelector(VIEWS[view]) !== null;
+      // Another way out of this than was asked for shows what it drew, with what it still has of it: that
+      // may be all of the view, which is then not in the card to be found.
+      const stays = ANY.some(shows) || this._fresh?.layer.isMissed;
+      if (!area || !move || (stays && !shows(targetOf(move)))) return this.stop();
       this._fresh = null;
       this._phase = 'waiting';
       this._comeIn();
@@ -442,13 +480,14 @@ export class Relay {
     this._clear();
     if (again) {
       this._veil = area!.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'both' });
+      this._veil.finished?.catch(() => undefined);
       this._veil.pause();
     } else this._entering(area!, move!);
   }
 
   /** Notes when the new view is painted, and ends with all that plays. */
   private _comeIn(): void {
-    const target = this._target(this._move!);
+    const target = targetOf(this._move!);
     this._limit();
     this._inFrame(() => {
       const paints = performance.now();
@@ -473,6 +512,10 @@ export class Relay {
    * what was taken out for it goes back to wherever it is still wanted.
    */
   stop(): void {
+    this._inPlace(() => this._end());
+  }
+
+  private _end(): void {
     clearTimeout(this._limited);
     this._cancelWaits();
     this._clear();
@@ -483,6 +526,10 @@ export class Relay {
     this._move = this._carried = this._plan = this._back = this._fresh = null;
     this._going = [];
     this._left = [];
+    // Nothing of a view that is gone is kept.
+    this._handed = [];
+    this._sources = new Map();
+    this._opens = undefined;
     this._letGo();
     this._settle?.();
     this.settled = this._settle = null;
@@ -512,22 +559,16 @@ export class Relay {
   }
 
   private _staysStill(area: HTMLElement): boolean {
+    const card = area.closest<HTMLElement>('ha-card');
     return (
+      // What is taken out is laid out in the card's own pixels, and measured in the screen's.
+      (card !== null && isScaled(card)) ||
       document.hidden ||
       typeof area.animate !== 'function' ||
       area.clientHeight <= 0 ||
       this._host.isBeingEdited() ||
       prefersReducedMotion()
     );
-  }
-
-  private _target({ leg, into }: Move): View {
-    if (leg === 'year') return into ? 'month' : 'year';
-    return into ? 'day' : 'month';
-  }
-
-  private _viewLeft(move: Move): View {
-    return this._target({ ...move, into: !move.into });
   }
 
   //---------------------------------------------------------------------------
@@ -538,40 +579,34 @@ export class Relay {
    * What of a view is where while another view of the move is there: the sheet underneath as one, what
    * lies over it by the way it goes.
    */
-  private _away(area: HTMLElement, view: View, { leg, date, into }: Move): Side[] {
-    const port = area.getBoundingClientRect();
-    if (view === 'year') return this._yearApart(area, port, date);
-    if (view === 'month' && leg === 'day') return this._monthApart(area, port, date);
-    // The sheet: it begins where the other parts, as far as that is known.
-    const split = this._splitOf(leg, date);
-    const y = split ? split.at + this._cardTop - port.top : 0.6 * port.height;
+  private _away(area: HTMLElement, view: View, move: Move): Side[] {
+    const port = portOf(area);
+    if (view === move.over) return this._apart(area, port, move);
+    // The sheet: it begins where the other parts, and stands still where that is to the sides or unknown.
+    const split = this._splits.get(keyOf(move));
+    const y = split && (split.isSideways ? split.by : split.to + this._topOf(split) - port.top);
     const sheet = {
       els: childrenIn(area, port),
       clip: port,
       ...(split && { cuts: this._cutsAt(split, port) }),
-      ...(!split?.isSideways && { goes: { y: Math.round(y) } }),
+      ...(y && { goes: { y: Math.round(y) } }),
     };
-    if (view !== 'day' || into) return [sheet];
-    const row = this._all('.week-row');
-    // Out of a day to its year, the week over the day goes with it.
-    const goes = leg === 'day' && split ? { y: -split.up } : undefined;
-    return [sheet, { els: row, goes, fades: true }];
-  }
-
-  /** Where the view around a day or a month parts, as far as that is known. */
-  private _splitOf(leg: Leg, date: Date): Split | undefined {
-    return this._splits.get(leg === 'day' ? pageKey(date) : monthKey(date));
+    if (view !== 'day' || move.into) return [sheet];
+    // Out of a day to its month, the week over the day goes with it.
+    const goes = split?.up ? { y: -split.up } : undefined;
+    return [sheet, { els: this._all('.week-row'), goes, fades: 'early' }];
   }
 
   /** The edges of what closes over a sheet, from where they are while it is all there to where they meet. */
-  private _cutsAt({ at, isSideways }: Split, port: DOMRect): Cut[] {
-    const shows = edgesOf(port);
-    if (isSideways) {
-      const x = at + this._cardBox.left;
-      return [port.left, port.right].map((edge) => ({ shows, x: x - edge }));
-    }
-    const y = at + this._cardTop;
-    return [port.top, port.bottom].map((edge) => ({ shows, y: y - edge }));
+  private _cutsAt(split: Split, shows: Box): Cut[] {
+    const { from, to, isSideways } = split;
+    const [left, top] = [this._cardBox.left, this._topOf(split)];
+    return isSideways
+      ? [
+          { shows, x: from + left - shows.left },
+          { shows, x: to + left - shows.right },
+        ]
+      : [shows.top, shows.bottom].map((edge) => ({ shows, y: to + top - edge }));
   }
 
   private get _cardBox(): DOMRect {
@@ -582,155 +617,160 @@ export class Relay {
     return this._cardBox.top;
   }
 
-  /**
-   * A year open under a month: the months up to it, itself last, gone up under what stays at the top,
-   * those after it gone down; to the sides where they stand beside one another.
-   */
-  private _yearApart(area: HTMLElement, port: DOMRect, date: Date): Side[] {
-    const year = area.querySelector<HTMLElement>('.year')!;
-    const all = (selector: string) => [...year.querySelectorAll<HTMLElement>(selector)];
-    const name = monthNameIn(year, date);
-    // Where its days scroll sideways, the Planner's names stand in a column of their own beside them.
-    const lines = ['.year-month', '.year-head', '.columns-month', '.year-dates-month'].map(all);
-    const months = name && lines.find((each) => each.some((month) => month.contains(name)));
-    if (!name || !months) return [{ els: [year], clip: port, covers: port, fades: true }];
-    const at = months.findIndex((month) => month.contains(name));
-    const boxes = months.map((el) => el.getBoundingClientRect());
-    const side = (from: number, to: number) =>
-      lines.flatMap((line) => (line.length === months.length ? line.slice(from, to) : []));
-    if (months[at].matches('.columns-month')) {
-      return this._columnsApart(year, port, boxes, at, date, side);
-    }
-    const names = all('.year-dates').filter((el) => showsIn(port, el.getBoundingClientRect()));
-    const top = Math.max(port.top, ...names.map((el) => el.getBoundingClientRect().bottom));
-    const clip = { ...edgesOf(port), top };
-    const split = clamp(boxes[at + 1]?.top ?? boxes[at].bottom, { least: top, most: port.bottom });
-    this._splits.set(monthKey(date), { at: split - this._cardTop, up: top - split });
-    return [
-      {
-        els: side(0, at + 1),
-        goes: { y: Math.round(top - split) },
-        clip,
-        covers: { ...clip, bottom: split },
-        fades: true,
-      },
-      {
-        els: side(at + 1, months.length),
-        goes: { y: Math.round(port.bottom - split) },
-        clip,
-        covers: { ...clip, top: split },
-        fades: true,
-      },
-      { els: names, clip: port, covers: { ...edgesOf(port), bottom: top }, fades: true },
-    ];
-  }
-
-  /** The months of a year beside one another: they part at the month pressed, on its nearer side. */
-  private _columnsApart(
-    year: HTMLElement,
-    port: DOMRect,
-    boxes: readonly DOMRect[],
-    at: number,
-    date: Date,
-    side: (from: number, to: number) => HTMLElement[],
-  ): Side[] {
-    const isRtl = getComputedStyle(year).direction === 'rtl';
-    const { left, right } = boxes[at];
-    const goesLeft = left + right < port.left + port.right;
-    const split = clamp(goesLeft ? right : left, { least: port.left, most: port.right });
-    this._splits.set(monthKey(date), { at: split - this._cardBox.left, up: 0, isSideways: true });
-    // Those on the left come first, but where a line is read from the right.
-    const first = goesLeft === !isRtl ? at + 1 : at;
-    const [before, after] = [side(0, first), side(first, boxes.length)];
-    const [onLeft, onRight] = isRtl ? [after, before] : [before, after];
-    const clip = edgesOf(port);
-    return [
-      {
-        els: onLeft,
-        goes: { x: Math.round(port.left - split) },
-        clip,
-        covers: { ...clip, right: split },
-        fades: true,
-      },
-      {
-        els: onRight,
-        goes: { x: Math.round(port.right - split) },
-        clip,
-        covers: { ...clip, left: split },
-        fades: true,
-      },
-    ];
+  /** Where the card stood on the screen as a view parted, or stands as that closes. */
+  private _topOf({ moved = 0 }: Split): number {
+    return this._cardTop - moved;
   }
 
   /**
-   * A month open under a day: the week where the week over the day stands, right under the weekdays, the
-   * weeks before it up with it, those after it down, and a list under them with those.
+   * A view open around a day or a month: what comes before that gone one way, what comes after it the
+   * other, each over the ground it covers. In rows what was pressed goes up with those before it, to where
+   * the week over its day stands if it is a week.
    */
-  private _monthApart(area: HTMLElement, port: DOMRect, date: Date): Side[] {
-    const month = area.querySelector<HTMLElement>('.month-container')!;
-    const frame = month.getBoundingClientRect();
-    const seen = within(port, frame);
-    const weeks = [...month.querySelectorAll<HTMLElement>('.month-week')]
-      .map((el) => ({ el, box: el.getBoundingClientRect() }))
-      .filter(({ box }) => showsIn(seen, box));
-    const names = month.querySelector('.month-weekdays')?.getBoundingClientRect();
-    const clip = { ...edgesOf(port), top: names?.bottom ?? frame.top };
-    const under = [
-      ...area.querySelectorAll<HTMLElement>('.month-foot, .month-side, .month-day-list'),
-    ]
-      .filter((el) => !el.parentElement?.closest('.month-side, .month-day-list'))
-      .filter((el) => showsIn(port, el.getBoundingClientRect()));
-    const week = this._weekOf('month', date);
-    const at = weeks.findIndex(({ el }) => el === week?.el);
-    if (at < 0) {
-      const els = [...weeks.map(({ el }) => el), ...under];
-      return [{ els, clip: port, covers: clip, fades: true }];
+  private _apart(area: HTMLElement, port: Box, move: Move): Side[] {
+    const { over, under, date, pressed } = move;
+    const opens = openingOf(area, port, over, date, under === 'month', pressed);
+    this._opens = opens;
+    if (!opens) {
+      // Nor is it known from before, when something stood there.
+      this._splits.delete(keyOf(move));
+      return [
+        { els: childrenIn(area, port), clip: port, covers: port, fades: 'along', isAll: true },
+      ];
     }
-    const cardTop = this._cardTop;
-    for (const { el, box } of weeks) {
-      const split = { at: box.bottom - cardTop, up: Math.round(clip.top - box.top) };
-      for (const day of datesIn(el).keys()) this._splits.set(day, split);
-    }
-    const { box } = weeks[at];
-    const isBeside = (el: HTMLElement) => {
-      const { left, top } = el.getBoundingClientRect();
-      return top < box.bottom && left >= frame.right - 1;
+    const { isSideways, clip, from, to, before, after, goesOn, names, beside } = opens;
+    const up = over === 'month' ? Math.round(clip.top - from) : 0;
+    this._keep(move, opens, up);
+    if (over === 'month') this._keepWeeks(area, port, move, opens);
+    const [there, back]: [By, By] = isSideways
+      ? [{ x: Math.round(clip.left - from) }, { x: Math.round(clip.right - to) }]
+      : [
+          { y: over === 'month' ? up : Math.round(clip.top - to) },
+          { y: Math.round(clip.bottom - to) },
+        ];
+    const covers = isSideways
+      ? [
+          { ...clip, right: from },
+          { ...clip, left: to },
+        ]
+      : [
+          { ...clip, bottom: to },
+          { ...clip, top: to },
+        ];
+    // What stands still gives way to what the day has there, by itself; what has nothing there goes along.
+    const own: Side = {
+      els: opens.within,
+      goes: isSideways ? undefined : there,
+      clip,
+      covers: isSideways ? { ...clip, left: from, right: to } : undefined,
+      fades: 'early',
     };
-    const beside = under.filter(isBeside);
-    const up = Math.round(clip.top - box.top);
-    // A list beside the weeks has the ground under it to itself.
-    const right = beside.length > 0 ? frame.right : clip.right;
-    const cut = { ...clip, right };
-    return [
+    const sides: Side[] = [
       {
-        els: weeks.slice(0, at).map(({ el }) => el),
-        goes: { y: up },
-        clip: cut,
-        covers: { ...cut, bottom: box.bottom },
-        fades: true,
+        els: goesOn ? before : [...before, ...opens.within],
+        goes: there,
+        clip,
+        covers: covers[0],
+        fades: 'along',
+        closes: true,
       },
-      { els: [weeks[at].el], goes: { y: up }, clip: cut, fades: true },
-      {
-        els: [...weeks.slice(at + 1).map(({ el }) => el), ...under.filter((el) => !isBeside(el))],
-        goes: { y: Math.round(port.bottom - box.bottom) },
-        clip: cut,
-        covers: { ...cut, top: box.bottom },
-        fades: true,
-      },
-      ...(beside.length > 0
-        ? [{ els: beside, clip: port, covers: { ...edgesOf(port), left: right }, fades: true }]
-        : []),
+      ...(goesOn ? [own] : []),
+      { els: after, goes: back, clip, covers: covers[1], fades: 'along', closes: true },
     ];
+    if (opens.across.length > 0) {
+      // Over the ground, and under what goes.
+      const grounds = sides.filter((side) => side.covers).map((side) => ({ ...side, els: [] }));
+      const bare = sides.map((side) => ({ ...side, covers: undefined }));
+      sides.splice(
+        0,
+        sides.length,
+        ...grounds,
+        { els: opens.across, clip, fades: 'early' },
+        ...bare,
+      );
+    }
+    if (names.length > 0) {
+      const at = isSideways
+        ? {
+            ...port,
+            [clip.left > port.left ? 'right' : 'left']:
+              clip.left > port.left ? clip.left : clip.right,
+          }
+        : { ...port, bottom: clip.top };
+      sides.push({ els: names, clip: port, covers: at, fades: 'along' });
+    }
+    if (opens.heads.length > 0) sides.push({ els: opens.heads, clip: port, fades: 'early' });
+    if (beside.length > 0) {
+      const isAfter = clip.right < port.right - 1;
+      const at = isAfter ? { ...port, left: clip.right } : { ...port, right: clip.left };
+      // Out at its own side: up or down its rows would pass over the weekdays and the day.
+      const goes = { x: isAfter ? port.right - clip.right : port.left - clip.left };
+      sides.push({ els: beside, goes, clip: port, covers: at, fades: 'along' });
+    }
+    return sides;
   }
 
-  /** The week a day is in, as a view draws it, with its dates. */
-  private _weekOf(view: View, date: Date): Week | undefined {
-    const key = pageKey(date);
-    for (const el of this._all(view === 'day' ? '.week-row' : '.month-week')) {
-      const dates = datesIn(el);
-      if (dates.has(key)) return { el, dates, day: dates.get(key)! };
+  /** Keeps where a view parts, for the sheet underneath to know. */
+  private _keep(
+    move: Move,
+    { isSideways, clip, from, to }: Opening,
+    up: number,
+    day?: string,
+  ): void {
+    const { left, top } = this._cardBox;
+    const by = isSideways ? left : top;
+    const at = { left: clip.left - left, right: clip.right - left };
+    const on = { ...at, top: clip.top - top, bottom: clip.bottom - top };
+    const key = keyOf(move, day);
+    const { by: hours, moved } = (!move.into && this._splits.get(key)) || {};
+    this._splits.set(key, {
+      isSideways,
+      clip: on,
+      from: from - by,
+      to: to - by,
+      up,
+      by: hours,
+      moved,
+    });
+  }
+
+  /** The same for each week of a month in sight, as the day may turn to one of another. */
+  private _keepWeeks(area: HTMLElement, port: Box, move: Move, opens: Opening): void {
+    for (const week of area.querySelectorAll<HTMLElement>('.month-week')) {
+      const { top: from, bottom: to } = week.getBoundingClientRect();
+      if (to <= port.top || from >= port.bottom) continue;
+      const up = Math.round(opens.clip.top - from);
+      for (const day of datesIn(week).keys()) this._keep(move, { ...opens, from, to }, up, day);
     }
-    return undefined;
+  }
+
+  /** The dates that go on in the next view, or come from the one before. */
+  private _dates(area: HTMLElement, view: View, move: Move): Map<string, HTMLElement> {
+    const { over, under, date } = move;
+    const key = pageKey(date);
+    if (under === 'month' || over === 'year') return new Map();
+    if (view === 'day') {
+      const row = this._all('.week-row')[0];
+      const dates = row ? datesIn(row) : new Map<string, HTMLElement>();
+      return dates.has(key) ? dates : new Map();
+    }
+    const port = portOf(area);
+    if (view === 'month') {
+      const week = weekIn(area, key);
+      return week && showsIn(port, week.getBoundingClientRect()) ? datesIn(week) : new Map();
+    }
+    if (!this._opens) return new Map();
+    const { clip, heads, block } = this._opens;
+    const on = heads.length > 0 ? heads : [block];
+    return new Map(
+      on.flatMap((each) =>
+        [...datesIn(each)].filter(([, el]) => {
+          const { left, right, top, bottom } = el.getBoundingClientRect();
+          const isBetween = left >= clip.left - 1 && right <= clip.right + 1;
+          return isBetween && top >= port.top - 1 && bottom <= port.bottom + 1;
+        }),
+      ),
+    );
   }
 
   /** The heading's words. */
@@ -741,17 +781,18 @@ export class Relay {
   /** What the next view goes on with, and where it stands. */
   private _carry(area: HTMLElement, view: View, move: Move): Carried {
     const dates = new Map<string, Stand>();
-    const week = move.leg === 'day' ? this._weekOf(view, move.date) : undefined;
-    const port = area.getBoundingClientRect();
-    if (week && (view === 'day' || showsIn(port, week.el.getBoundingClientRect()))) {
-      for (const [day, el] of week.dates) dates.set(day, standOf(el));
-    }
+    const found = this._dates(area, view, move);
+    for (const [day, el] of found) dates.set(day, standOf(el));
+    this._sources = found;
     const shared = new Map<string, DOMRect>();
     for (const selector of SHARED) {
       const el = this._all(selector)[0];
-      if (el) shared.set(selector, el.getBoundingClientRect());
+      const box = el?.getBoundingClientRect();
+      // Not from out of sight, where the card is moved for what comes.
+      if (box && box.bottom > 0) shared.set(selector, box);
     }
-    return { dates, shared, title: this._words };
+    const hours = move.over === 'days' ? hoursIn(area) : undefined;
+    return { dates, shared, title: this._words, top: this._cardTop, hours };
   }
 
   /** Has the day pressed marked at once, on the month it leaves, as the week over the day marks it. */
@@ -825,32 +866,35 @@ export class Relay {
     return 0;
   }
 
-  /** Reads where the card's ground closes in, if it has one and it is known where. */
-  private _closingOf({ leg, date }: Move): Closing | null {
+  /**
+   * Reads where the card's ground closes in, if it has one and it is known where.
+   *
+   * @param port - What the sheet is seen through, on the card
+   * @param isDrawn - Whether the view that closes over it is drawn
+   */
+  private _closingOf(move: Move, port: Box | null, isDrawn = false): Closing | null {
     const card = this._all('ha-card')[0];
-    const split = this._splitOf(leg, date);
-    const port = this._port;
-    const ground = card && split ? gapGround(card) : '';
+    const split = this._splits.get(keyOf(move));
+    const ground = card && split ? groundOf(card) : '';
     if (!card || !port || !split || !ground) return null;
-    const on = card.getBoundingClientRect();
     const { isSideways } = split;
-    const [whole, edge] = isSideways
-      ? [port.width, on.left - port.left]
-      : [port.height, on.top - port.top];
-    const at = clamp(split.at + edge, { least: 0, most: whole });
+    // Until the draw the card stands where it was moved to for what had opened.
+    const down = isDrawn ? 0 : this._topOf(split) - this._cardTop;
+    const { left, top, right, bottom } = within(moved(split.clip, 0, down), port);
+    if (right <= left || bottom <= top) return null;
+    const most = isSideways ? right - left : bottom - top;
+    const [first, last] = (
+      isSideways ? [split.from - left, split.to - left] : [split.to + down - top]
+    ).map((edge) => clamp(edge, { least: 0, most }));
+    const rest = most - (last ?? first);
     return {
       card,
       ground,
       isSideways,
-      frame: new DOMRect(
-        port.left - on.left - card.clientLeft,
-        port.top - on.top - card.clientTop,
-        port.width,
-        port.height,
-      ),
+      frame: moved({ left, top, right, bottom }, -card.clientLeft, -card.clientTop),
       strips: [
-        { from: 0, size: at, goes: -at },
-        { from: at, size: whole - at, goes: whole - at },
+        { from: 0, size: first, goes: -first },
+        { from: most - rest, size: rest, goes: rest },
       ],
     };
   }
@@ -862,8 +906,10 @@ export class Relay {
    */
   private _closeGround({ card, ground, frame, strips, isSideways }: Closing): void {
     const pane = document.createElement('div');
-    const { left, top, width, height } = frame;
-    pane.style.cssText = `position:absolute;overflow:hidden;pointer-events:none;z-index:1;left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+    const { left, top, right, bottom } = frame;
+    pane.style.cssText = `position:absolute;overflow:hidden;pointer-events:none;z-index:1;left:${left}px;top:${top}px;width:${
+      right - left
+    }px;height:${bottom - top}px`;
     for (const { from, size, goes } of strips) {
       const strip = document.createElement('div');
       strip.style.cssText = `position:absolute;background:${ground};${
@@ -880,8 +926,8 @@ export class Relay {
       );
     }
     // Over the sheet, where that is a layer of its own by now.
-    const first = card.firstElementChild;
-    if (first?.classList.contains('gap-copies')) first.after(pane);
+    const layer = card.firstElementChild;
+    if (layer?.classList.contains('relay-layer')) layer.after(pane);
     else card.prepend(pane);
     this._ground = pane;
   }
@@ -922,6 +968,7 @@ export class Relay {
     const { copies, motions } = layer;
     // What was closing over it is what leaves now, with ground of its own.
     layer.uncover();
+    for (const source of this._handed.splice(0)) source.style.visibility = '';
     for (const { el, at, shows } of painted) {
       if (motions.has(el, 'transform')) {
         motions.play(el, 'transform', homeFrom(at), this._clock);
@@ -970,39 +1017,57 @@ export class Relay {
 
   /** Has the view just drawn join in where the clock is. */
   private _entering(area: HTMLElement, move: Move): void {
-    const view = this._viewIn(area) ?? this._target(move);
+    const view = targetOf(move);
     const carried = this._carried!;
     const back = this._back;
     const share = back?.share ?? 1;
+    const split = this._splits.get(keyOf(move));
+    const by = this._cardTop - carried.top;
+    if (!near(by) && move.into && split) split.moved = by;
+    if (split) this._alignHours(area, move, split, carried.hours);
     const sides = this._away(area, view, move);
     const goesOn = this._goOn(area, view, move, carried, sides);
-    const heading = this._all(OWN).concat(this._words !== carried.title ? this._all(TITLE) : []);
-    const row = move.into && move.leg === 'day' ? this._all('.week-row') : [];
-    const allDay = view === 'day' && !back ? this._all(ALL_DAY_ROW) : [];
-    const strengths = new Map(
-      [...heading, ...row, ...allDay, ...sides.flatMap(({ els }) => els)].map((el) => [
-        el,
-        Number(getComputedStyle(el).opacity || 1),
-      ]),
-    );
-    const shows = (el: HTMLElement, within?: Omit<Way, 'at'>) =>
-      this._motions.play(el, 'opacity', fades(0, strengths.get(el) ?? 1, within), this._clock);
+    // A week is the same in both. Any other date goes over at once, and what is around it fades.
+    const taken =
+      move.over === 'month' || back ? [] : goesOn.flatMap(({ el, day }) => (day ? [el] : []));
+    const fading: Array<readonly [HTMLElement, Omit<Way, 'at'>?]> = [];
+    const fade = (els: readonly HTMLElement[], within?: Omit<Way, 'at'>) =>
+      els.forEach((el) => around(el, taken).forEach((each) => fading.push([each, within])));
+    fade(this._all(OWN), HEADING_COMES);
+    if (this._words !== carried.title) fade(this._all(TITLE), HEADING_COMES);
+    if (!back) {
+      // What closes over the sheet does so at full strength, but for what is new in its place.
+      for (const { els, fades, isAll } of sides) if (fades === 'early' || isAll) fade(els);
+      const settles = move.over === 'month' ? { ends: CROSSED } : { starts: ALL_DAY };
+      if (move.into && view === 'day') fade(this._all('.week-row'), settles);
+      if (view === 'day') fade(this._all(ALL_DAY_ROW), { starts: ALL_DAY });
+    }
+    const strengths = fading.map(([el]) => Number(getComputedStyle(el).opacity || 1));
     const card = area.closest<HTMLElement>('ha-card');
-    const ground = card ? gapGround(card) : '';
+    const ground = card ? groundOf(card) : '';
     const layer = this._left[this._left.length - 1]?.layer;
     const closes = !move.into && !back;
-    // What comes over the sheet takes the ground with it: two layers are never quite in step.
+    // What comes over the sheet takes the ground with it: two layers are never quite in step. Not Grid's
+    // days, which have their hours drawn under them.
     const solid = new Set(
-      !move.into && ground
+      !move.into && ground && move.over !== 'days'
         ? sides
             .filter(({ goes, covers }) => goes && covers)
             .flatMap(({ els }) => els)
             .filter((el) => BARE_COLOR.test(getComputedStyle(el).backgroundColor))
         : [],
     );
-    const closing = closes ? this._closingOf(move) : null;
+    const closing = closes
+      ? this._closingOf(move, this._port && moved(this._port, 0, -by), true)
+      : null;
+    const edges = (move.into ? [] : this._all(AT_EDGE)).map((el) => ({
+      el,
+      isStatic: getComputedStyle(el).position === 'static',
+    }));
     // All of it is read by now, so nothing written below is measured again.
     this._openGround();
+    // The dashboard moved the card for what comes. What leaves stays where it is on the screen.
+    if (!near(by)) for (const each of this._left) each.layer.shift(-by);
     if (closing) this._closeGround(closing);
     layer?.uncover();
     if (closes && layer && !ground && layer.cuts.length === 0) this._fadeSheet(layer);
@@ -1011,20 +1076,29 @@ export class Relay {
       for (const el of side.els) {
         if (comes) this._motions.play(el, 'transform', comes, this._clock);
         if (solid.has(el)) this._write(el, 'background-color', ground);
-        // What closes over the sheet does so at full strength, but for what is new in its place.
-        if (side.fades && !side.covers && !back) shows(el);
       }
       // What moves has the ground that closes under it, and what was on its way out its own, as it went.
-      if (move.into || !side.covers || !layer || (closes && comes)) continue;
+      if (move.into || !side.covers || !layer || (closes && side.closes)) continue;
       const cover = layer.cover(side);
       if (comes) layer.motions.play(cover, 'transform', comes, this._clock);
+      if (side.isAll || side.fades === 'early') {
+        layer.motions.play(cover, 'opacity', fades(0, 1), this._clock);
+      }
     }
-    for (const el of heading) shows(el, HEADING_COMES);
-    for (const el of back ? [] : row) shows(el, { ends: CROSSED });
-    for (const el of allDay) shows(el, { starts: ALL_DAY });
-    for (const { el, comes, fades: fading } of goesOn) {
+    fading.forEach(([el, within], at) =>
+      this._motions.play(el, 'opacity', fades(0, strengths[at], within), this._clock),
+    );
+    if (taken.length > 0) {
+      for (const { day } of goesOn) if (day) this._hand(day);
+      // They pass over what still leaves.
+      for (const el of move.into ? this._all('.week-row') : []) {
+        this._write(el, 'position', 'relative');
+        this._write(el, 'z-index', '2');
+      }
+    }
+    for (const { el, comes, fades: own } of goesOn) {
       this._motions.play(el, 'transform', comes, this._clock);
-      if (fading) this._motions.play(el, 'opacity', fading, this._clock);
+      if (own) this._motions.play(el, 'opacity', own, this._clock);
     }
     // What came home is the card's own again, drawn just where that is.
     if (back) this._drop(back.left);
@@ -1032,11 +1106,13 @@ export class Relay {
     // Over the ground, and the sheet that leaves, which lie first in the card.
     if (this._ground) this._ground.style.zIndex = '0';
     this._write(area, 'isolation', 'isolate');
-    const names = view === 'month' ? area.querySelector<HTMLElement>('.month-weekdays') : null;
-    if (!names) return;
-    this._write(names, 'position', 'relative');
-    this._write(names, 'z-index', '1');
-    this._write(names, 'background', ground);
+    // What stands at an edge stays over what comes in under it.
+    for (const { el, isStatic } of edges) {
+      if (isStatic) this._write(el, 'position', 'relative');
+      if (!el.matches('.grid-axis')) this._write(el, 'z-index', '1');
+      if (el.matches('.lane-header')) this._write(el, 'align-self', 'stretch');
+      this._write(el, 'background', ground);
+    }
   }
 
   /**
@@ -1053,42 +1129,52 @@ export class Relay {
     sides: readonly Side[],
   ): Arrival[] {
     const goes: Arrival[] = [];
-    const week = move.leg === 'day' ? this._weekOf(view, move.date) : undefined;
+    const dates = this._dates(area, view, move);
     // Turned around, it is drawn just where it is on its way home.
-    if (week && !this._back && carried.dates.size > 0) {
-      // The day's tile, which a month draws only where it has the day selected, shrinks away.
-      const mark = view === 'month' && week.day.querySelector<HTMLElement>('.day-tile');
+    if (!this._back && carried.dates.size > 0) {
+      const day = dates.get(pageKey(move.date));
+      // The day's tile, which a month draws only where it has the day selected, shrinks away, and grows
+      // where the day comes from had none.
+      const mark = day?.querySelector<HTMLElement>('.day-tile');
       if (mark) {
         const { transform, opacity } = getComputedStyle(mark);
         const rests = Number(/matrix\((-?[\d.e-]+),/.exec(transform)?.[1] ?? 1);
-        if (rests !== 1) {
-          const at = (gone: number) => `translate(-50%, -50%) scale(${1 + (rests - 1) * gone})`;
+        const from = move.over === 'month' ? 1 : 0;
+        if (rests !== from) {
+          const within = move.into ? { ends: CROSSED } : TILE_GOES;
+          const at = (gone: number) =>
+            `translate(-50%, -50%) scale(${from + (rests - from) * gone})`;
           goes.push({
             el: mark,
-            comes: { at, ...TILE_GOES },
-            fades: fades(1, Number(opacity), TILE_GOES),
+            comes: { at, ...within },
+            fades: fades(from, Number(opacity), within),
           });
         }
       }
-      const y = sides.find(({ els }) => els.includes(week.el))?.goes?.y ?? 0;
-      for (const [day, el] of week.dates) {
+      for (const [day, el] of dates) {
         // What one of the two views alone marks a day with comes with its date.
         const [of] = day.split(' ');
         const own = carried.dates.get(day);
         const was = own ?? carried.dates.get(of);
-        const now = was && standOf(own ? el : week.dates.get(of)!);
+        const now = was && standOf(own ? el : dates.get(of)!);
         if (!was || !now) continue;
-        // Within its week, which is that far away.
-        const stands = { ...now, y: now.y + y };
+        // Within what it stands in, which is that far away.
+        const { x = 0, y = 0 } =
+          sides.find(({ els }) => els.some((each) => each.contains(el)))?.goes ?? {};
+        const stands = { ...now, x: now.x + x, y: now.y + y };
         if (isAt(was, stands)) continue;
-        goes.push({ el, comes: { at: (gone) => wayTo(between(was, stands, gone), stands) } });
+        goes.push({
+          el,
+          day: own && day,
+          comes: { at: (gone) => wayTo(between(was, stands, gone), stands) },
+        });
       }
     }
     for (const [selector, was] of carried.shared) {
       const el = this._all(selector)[0];
       if (!el || (selector === TITLE && this._words !== carried.title)) continue;
       // Within a month that comes in as one, its weekdays come with it.
-      if (view === 'month' && move.leg === 'year' && area.contains(el)) continue;
+      if (move.under === 'month' && area.contains(el)) continue;
       const now = el.getBoundingClientRect();
       const [x, y] = [was.left - now.left, was.top - now.top];
       const holds = selector === TITLE || selector === '.month-weekdays';
@@ -1096,6 +1182,29 @@ export class Relay {
       if (!near(at.x) || !near(at.y)) goes.push({ el, comes: homeFrom(at) });
     }
     return goes;
+  }
+
+  /** Has a date that is in what comes no longer drawn in what leaves, or each would be seen twice. */
+  private _hand(day: string): void {
+    const source = this._sources.get(day);
+    if (!source) return;
+    // The tile of the day selected is the week's alone and fades with that.
+    const number = source.matches('.today-tile')
+      ? null
+      : source.querySelector<HTMLElement>('.day-n');
+    this._handed.push(number ?? source);
+    (number ?? source).style.visibility = 'hidden';
+  }
+
+  /**
+   * How far a day's hours are from where the days over them have the same ones: none of it is to jump, so
+   * they go that way with the rest.
+   */
+  private _alignHours(area: HTMLElement, { over, into }: Move, split: Split, was?: Hours): void {
+    const now = was && over === 'days' && into ? hoursIn(area) : undefined;
+    if (!was || !now) return;
+    const minute = Math.max(was.minuteAt, now.minuteAt);
+    split.by = yOf(was, minute) - yOf(now, minute);
   }
 
   /** Writes a style on an element for as long as its view is away. */
@@ -1116,7 +1225,7 @@ export class Relay {
     this._limit();
     void Promise.allSettled(animations.map(({ finished }) => finished)).then(() => {
       if (signal.aborted) return;
-      for (const left of this._left) this._drop(left);
+      this._inPlace(() => this._left.forEach((left) => this._drop(left)));
       this._inFrame(() => this.stop());
     });
   }
@@ -1127,7 +1236,7 @@ export class Relay {
    */
   private _limit(): void {
     clearTimeout(this._limited);
-    this._limited = setTimeout(() => this.stop(), 2 * TIMING.GAP_LOST);
+    this._limited = setTimeout(() => this.stop(), 2 * TIMING.RELAY_LOST);
   }
 
   //---------------------------------------------------------------------------
@@ -1214,22 +1323,42 @@ export class Relay {
 }
 
 /** What of an area shows, which moves as one. */
-const childrenIn = (area: HTMLElement, port: DOMRect): HTMLElement[] =>
+const childrenIn = (area: HTMLElement, port: Box): HTMLElement[] =>
   [...(area.children as HTMLCollectionOf<HTMLElement>)].filter((el) =>
     showsIn(port, el.getBoundingClientRect()),
   );
 
-const edgesOf = ({ left, top, right, bottom }: Box): Box => ({ left, top, right, bottom });
+/** Everything of an element but what goes by itself, in as few pieces as hold none of that. */
+const around = (el: HTMLElement, without: readonly HTMLElement[]): HTMLElement[] => {
+  if (without.includes(el)) return [];
+  if (!without.some((each) => el.contains(each))) return [el];
+  return [...(el.children as HTMLCollectionOf<HTMLElement>)].flatMap((each) =>
+    around(each, without),
+  );
+};
 
-const within = (a: Box, b: Box): Box => ({
-  left: Math.max(a.left, b.left),
-  top: Math.max(a.top, b.top),
-  right: Math.min(a.right, b.right),
-  bottom: Math.min(a.bottom, b.bottom),
+const moved = ({ left, top, right, bottom }: Box, x: number, y: number): Box => ({
+  left: left + x,
+  top: top + y,
+  right: right + x,
+  bottom: bottom + y,
 });
 
-/** A month by its first day. */
-const monthKey = (date: Date): string => pageKey(date).slice(0, 7);
+const ANY = Object.keys(VIEWS) as View[];
+
+/** The view a move leads to, and the one it leaves. */
+const targetOf = ({ into, over, under }: Move): View => (into ? under : over);
+const sourceOf = ({ into, over, under }: Move): View => (into ? over : under);
+
+const isWayBack = (one: Move, other: Move): boolean =>
+  one.over === other.over && one.under === other.under && one.into !== other.into;
+
+/** What a view parts for: a day, or a month by its first. */
+const keyOf = ({ over, under, date }: Move, day = pageKey(date)): string =>
+  `${over} ${under === 'month' ? day.slice(0, 7) : day}`;
+
+const yOf = ({ top, perMinute, from }: Hours, minute: number): number =>
+  top + (minute - from) * perMinute;
 
 /** Less than a pixel says nothing. */
 const near = (px: number): boolean => Math.abs(px) < 0.5;
@@ -1248,16 +1377,3 @@ const between = (from: Stand, to: Stand, gone: number): Stand => ({
 
 const isAt = (one: Stand, other: Stand): boolean =>
   near(one.x - other.x) && near(one.y - other.y) && Math.abs(one.size / other.size - 1) < 0.01;
-
-/** The name of a month as a year draws it, on the month or in a column beside them. */
-export function monthNameIn(year: HTMLElement, date: Date): HTMLElement | undefined {
-  const first = Zone.at(Zone.year(date), Zone.month(date), 1).getTime();
-  // As a list of dates names its months (`dates-rows.ts` › `monthKey`), in a file of its own.
-  const key = `${Zone.year(date)}-${Zone.month(date) + 1}`;
-  type Named = HTMLElement & { calendarCardYearMonth?: number | string };
-  for (const each of year.querySelectorAll<Named>('.year-month-name, .year-dates-month')) {
-    if (each.calendarCardYearMonth === first) return each;
-    if (each.calendarCardYearMonth === key) return each.querySelector<HTMLElement>('h3') ?? each;
-  }
-  return undefined;
-}

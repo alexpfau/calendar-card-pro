@@ -129,8 +129,10 @@ export function startDays(): void {
   document.addEventListener('show-dialog', onDialog);
 }
 
-export function stopDays(): void {
+/** Takes the page's cards away, and lets a draw one of them had waiting for a frame run while there is a page. */
+export async function stopDays(): Promise<void> {
   document.body.replaceChildren();
+  await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
   document.removeEventListener('hass-action', onAction);
   document.removeEventListener('show-dialog', onDialog);
   globalThis.ResizeObserver = original;
@@ -161,8 +163,8 @@ export async function cardWithDays(
   const settle = async () => {
     for (let pass = 0; pass < 4; pass += 1) {
       await vi.advanceTimersByTimeAsync(0);
-      // A month that parts, or closes, has its next draw wait for a frame.
-      while (element._swipe.gapHeld) await vi.advanceTimersByTimeAsync(TIMING.FRAME);
+      // A view that parts, or closes, has its next draw wait for a frame.
+      while (element._relay.held) await vi.advanceTimersByTimeAsync(TIMING.FRAME);
       await element.updateComplete;
     }
   };
@@ -224,9 +226,9 @@ export async function cardWithDays(
       await settle();
     },
     /** Tells what watches an element that its size changed. */
-    resized: (target: Element) => {
+    resized: (target: Element, to = width) => {
       for (const { watched, callback } of ReportingResizeObserver.instances) {
-        if (watched.includes(target)) callback([{ target, contentRect: { width, height: 0 } }]);
+        if (watched.includes(target)) callback([{ target, contentRect: { width: to, height: 0 } }]);
       }
     },
     day: (): string | null => element._day._drawn,

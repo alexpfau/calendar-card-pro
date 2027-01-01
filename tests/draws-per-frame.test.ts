@@ -28,11 +28,11 @@ beforeEach(() => {
   Object.defineProperty(document.timeline, 'currentTime', { get: () => frame, configurable: true });
   vi.mocked(Logger.warn).mockClear();
 });
-afterEach(() => {
+afterEach(async () => {
   // A spy a failed test left in place would reach the next test.
   vi.restoreAllMocks();
   Object.defineProperty(document.timeline, 'currentTime', timeline);
-  stopDays();
+  await stopDays();
 });
 
 /** Lets every draw the card can make without a frame run. */

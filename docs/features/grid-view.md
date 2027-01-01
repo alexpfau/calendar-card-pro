@@ -181,6 +181,7 @@ card_height: 600px
 - **All-day events take a third of the room at most,** or two rows.
 - **One day whose hours are much taller than the card** opens where it is worth reading: today an hour before now, moving
   on with the time, and any other day at its first event. Any other card opens at `start_time`.
+- **The hour you scrolled to stays** when you open one of several days, and when you go back to them.
 - **All-day events never change how tall an hour is** on a card that scrolls through the day. There is room for one row of
   them; with more, the last hour is a short scroll away.
 - **A low card keeps two hours in view.** Its dates then take one line, and a count beside each stands for its all-day

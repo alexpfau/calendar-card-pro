@@ -80,9 +80,9 @@ beforeEach(() => {
   const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
   setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]);
 });
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-  stopDays();
+  await stopDays();
 });
 
 const LAYOUTS = { views: ['agenda', 'grid', 'month', 'year'] };

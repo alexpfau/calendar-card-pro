@@ -469,7 +469,7 @@ describe('a press on a day', () => {
         expect(heard).toEqual([false]);
         link.remove();
         card.dialogs().length = 0;
-        stopDays();
+        await stopDays();
         startDays();
       }
     },
