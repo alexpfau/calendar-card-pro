@@ -8,7 +8,7 @@
 import * as Activation from './activation';
 import { keepEdges } from './edge-fade';
 import type { EmptyDays } from './month';
-import { DOWN, MonthTrack, WEEK, WeekCount, veilWeeks } from './month-track';
+import { DOWN, MonthTrack, WEEK, WeekCount, stillSeen, veilWeeks } from './month-track';
 import { type HeldSpan, type HeldWeeks, MonthsHeld, type MonthsHeldHost } from './months-held';
 import type { Arrival } from './swipe-controller';
 import * as Types from '../config/types';
@@ -76,7 +76,7 @@ export class WeeksRun {
   private readonly _count = new WeekCount(
     () => this._host.cardFirstWeekday(),
     () => {
-      this._from = null;
+      this._from = this._keeps = null;
       this._track.leaveTrack();
       this._part = 0;
     },
@@ -274,10 +274,14 @@ export class WeeksRun {
   /** Whether a turn goes through all that lies between, which then is drawn. */
   private _keepsTurn(from: Date | null, to: Date): boolean {
     if (!from) return false;
-    this._keeps ??= this._count.weekOutside(from);
-    if (Math.abs(this._count.weekOutside(to) - this._keeps) <= FOLLOW.turns) return true;
-    this._keeps = null;
-    return false;
+    if (this._keeps !== null) {
+      this._keeps = stillSeen(this._keeps, this._track.passes);
+      return true;
+    }
+    const [was, goal] = [from, to].map((day) => this._count.weekOutside(day));
+    if (Math.abs(goal - was) > FOLLOW.turns) return false;
+    this._keeps = was;
+    return true;
   }
 
   /** A turn is over: what it went through is drawn no longer. */
@@ -328,8 +332,8 @@ export class WeeksRun {
         const was = this._top.day;
         this._top.day = start;
         this._part = 0;
-        const turns = this._host.arrival()?.down === true && this._keepsTurn(was, start);
-        this._track.jump(turns);
+        const slides = this._host.arrival()?.down === true;
+        this._track.jump(slides, slides && this._keepsTurn(was, start));
       }
       this._page.day = page.start;
     }
@@ -529,7 +533,7 @@ export class WeeksRun {
   restWeeks(): void {
     this._track.leaveTrack();
     this._held.dropMonths();
-    this._from = this._drawn = null;
+    this._from = this._drawn = this._keeps = null;
     this._part = 0;
   }
 

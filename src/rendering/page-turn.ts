@@ -9,18 +9,20 @@
  */
 
 import { SheetSlide } from './sheet-slide';
-import { computedPx } from '../utils/content-box';
+import { ownSize } from '../utils/content-box';
 
 /** What holds what turns: it is cut where that ends. */
 const PANE = '.month-pane';
 const SHEET = '.month-sheet';
+
+/** How many pages that went are kept for turns in quick succession: those before have long left the pane. */
+const KEPT = 3;
 
 /** Set on a pane for as long as it turns. */
 const TURNS = 'data-turns';
 
 interface Box {
   readonly top: number;
-  readonly left: number;
   readonly width: number;
   readonly height: number;
 }
@@ -30,7 +32,6 @@ interface Gone {
   readonly holder: HTMLElement;
   /** How far under the sheet's start as of when the turn began. */
   top: number;
-  readonly height: number;
 }
 
 /** What was taken out for the draw under way. */
@@ -87,14 +88,15 @@ export class PageTurn {
   take(stays: ReadonlySet<string>): (() => void) | undefined {
     const pane = this._find();
     if (!pane) return undefined;
-    const items = this._items(pane).map((el) => ({ el, key: this._keyOf(el), box: boxOf(el) }));
+    const drawn = this._items(pane);
+    const boxes = boxesOf(drawn);
+    const items = drawn.map((el, at) => ({ el, key: this._keyOf(el), box: boxes[at] }));
     const [first, last] = [items[0], items[items.length - 1]];
     if (!first || first.box.height === 0) return undefined;
-    const from = first.box.top;
     this._taken = {
       items: items.filter(({ key }) => key === null || !stays.has(key)),
-      tops: new Map(items.flatMap(({ key, box }) => (key ? [[key, box.top - from]] : []))),
-      height: last.box.top + last.box.height - from,
+      tops: new Map(items.flatMap(({ key, box }) => (key ? [[key, box.top]] : []))),
+      height: last.box.top + last.box.height,
     };
     const taken = this._taken;
     return () => {
@@ -104,7 +106,7 @@ export class PageTurn {
           position: 'absolute',
           boxSizing: 'border-box',
           insetInlineStart: '0',
-          top: `${box.top - from}px`,
+          top: `${box.top}px`,
           width: '100%',
           height: `${box.height}px`,
         });
@@ -136,13 +138,13 @@ export class PageTurn {
     this._pane = pane;
     // Laid out as at rest before its first turn, and as then for another on top: what moves would stop for
     // a moment without a box of its own.
-    if (!this._slide.runs) this._boxes = items.map(boxOf);
+    if (!this._slide.runs) this._boxes = boxesOf(items);
     const boxes = this._boxes;
-    const height = boxes[boxes.length - 1].top + boxes[boxes.length - 1].height - boxes[0].top;
+    const height = boxes[boxes.length - 1].top + boxes[boxes.length - 1].height;
     const shared = items.findIndex((item) => taken.tops.has(this._keyOf(item)));
     const by =
       shared >= 0
-        ? taken.tops.get(this._keyOf(items[shared]))! - (boxes[shared].top - boxes[0].top)
+        ? taken.tops.get(this._keyOf(items[shared]))! - boxes[shared].top
         : way > 0
           ? taken.height
           : -height;
@@ -152,7 +154,8 @@ export class PageTurn {
     else this._slide.add(sheet, by);
     // The sheet begins where the page drawn does, and each that goes stands where it did from there.
     for (const gone of this._gone) gone.top -= by;
-    this._gone.push({ holder, top: -by, height: taken.height });
+    this._gone.push({ holder, top: -by });
+    while (this._gone.length > KEPT) this._gone.shift()!.holder.remove();
     sheet.append(holder);
     dress(holder, sheet.getRootNode() as ShadowRoot);
     Object.assign(pane.style, { height: `${height}px`, width: `${boxes[0].width}px` });
@@ -192,16 +195,12 @@ export class PageTurn {
 export const WEEKS_PANE = `:is(.month-container, .month-weeks) > ${PANE}`;
 export const DAY_PANE = `:is(.content-container, .month-side) > ${PANE}`;
 
-/** Where something is laid out, whatever moves it: from what it is positioned in. */
-function boxOf(el: HTMLElement): Box {
-  const { width, height } = getComputedStyle(el);
-  const px = (size: string, whole: number) => (size.endsWith('px') ? computedPx(size) : whole);
-  return {
-    top: el.offsetTop,
-    left: el.offsetLeft,
-    width: px(width, el.offsetWidth),
-    height: px(height, el.offsetHeight),
-  };
+/** Where things one under another are laid out, from the first one's top, to the part of a pixel and unscaled. */
+function boxesOf(items: ReadonlyArray<HTMLElement>): Box[] {
+  const rects = items.map((el) => el.getBoundingClientRect());
+  const sizes = items.map(ownSize);
+  const scale = sizes[0]?.height > 0 ? rects[0].height / sizes[0].height : 1;
+  return sizes.map((size, at) => ({ ...size, top: (rects[at].top - rects[0].top) / scale }));
 }
 
 /**
@@ -268,5 +267,6 @@ function holderOf(inner: HTMLElement, width: number, height: number): HTMLElemen
 function dress(holder: HTMLElement, root: ShadowRoot): void {
   const own = holder.shadowRoot!;
   for (const style of root.querySelectorAll('style')) own.append(style.cloneNode(true));
-  own.adoptedStyleSheets = [...root.adoptedStyleSheets];
+  // Safari before 16.4 has none, and its stylesheets are the elements above.
+  if (root.adoptedStyleSheets) own.adoptedStyleSheets = [...root.adoptedStyleSheets];
 }

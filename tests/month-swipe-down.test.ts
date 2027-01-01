@@ -82,15 +82,12 @@ beforeEach(() => {
   RecordingResizeObserver.instances = [];
   asked = [];
   // Weeks of 60 px, one under another.
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+  const box = Element.prototype.getBoundingClientRect;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.matches('.month-week') ? 60 : 0;
-  });
-  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return 60 * [...(this.parentElement?.children ?? [])].indexOf(this);
+    if (!this.matches('.month-week')) return box.call(this);
+    return new DOMRect(0, 60 * [...this.parentElement!.children].indexOf(this), 800, 60);
   });
   vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
     this: HTMLElement,

@@ -24,11 +24,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   played = [];
   rested = vi.fn();
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW);
-  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return ROW * [...(this.parentElement?.children ?? [])].indexOf(this);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return new DOMRect(0, ROW * [...(this.parentElement?.children ?? [])].indexOf(this), 300, ROW);
   });
   vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
     this: HTMLElement,
@@ -166,6 +163,21 @@ describe('a page that turns', () => {
     expect(sheet.style.marginBlockStart).toBe('0px');
   });
 
+  it('keeps no more than the last pages that went, however often it is turned in a row', async () => {
+    const { to, gone } = card('a');
+    for (const name of ['b', 'c', 'd', 'e', 'f']) to(1, name);
+    expect(gone().map(({ weeks }) => weeks)).toEqual([['c@0px'], ['d@0px'], ['e@0px']]);
+  });
+
+  it('goes without the card’s stylesheets where a browser adopts none', async () => {
+    const { root, to, gone } = card('a');
+    Object.defineProperty(root, 'adoptedStyleSheets', { value: undefined });
+    to(1, 'b');
+    expect(gone()[0].sheets).toBe(1);
+    await begins();
+    expect(played).toHaveLength(1);
+  });
+
   it('is there by the clock where the browser never says it is over', async () => {
     card('a', 'b').to(1, 'b', 'c');
     await begins();
@@ -185,6 +197,16 @@ describe('a page that turns', () => {
 });
 
 describe('a slide of several things', () => {
+  it('is there as well on a page nobody sees, where no frame comes', async () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    const slide = new SheetSlide(rested);
+    slide.add(document.createElement('div'));
+    slide.go(100);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(rested).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
   it('has what joins it later go by the same clock, from where it stands on the sheet', async () => {
     const slide = new SheetSlide(rested);
     const [one, two] = ['one', 'two'].map(() =>

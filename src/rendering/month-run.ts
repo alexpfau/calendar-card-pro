@@ -7,7 +7,7 @@
 
 import * as Activation from './activation';
 import type { EmptyDays } from './month';
-import { MonthTrack, WEEK, WeekCount, veilWeeks } from './month-track';
+import { MonthTrack, WEEK, WeekCount, stillSeen, veilWeeks } from './month-track';
 import { type HeldSpan, type MonthLists, MonthsHeld, type MonthsHeldHost } from './months-held';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -431,19 +431,24 @@ export class MonthRun {
   /**
    * Says where a turn sets off and where it goes, for the draw that brings what is missing.
    *
-   * @param day - The day read as it sets off
+   * @param day - The day read as it sets off, or the last that is still seen of a turn under way
    * @param top - The first week it goes to
-   * @returns Whether it can; not one farther away while another is under way
+   * @returns Whether it can
    */
   keepTurn(day: Date, top: Date): boolean {
     if (!this.runTop || this._keeps?.far) return false;
-    const week = this._keeps?.week ?? this._count.weekOutside(this.runTop);
-    const away = this._count.weekOutside(top) - week;
-    if (Math.abs(away) <= FOLLOW.turns) {
-      this._keeps ??= { week, month: monthFrom(day) };
+    if (this._keeps) {
+      // However often it is turned in a row: what is out of view by now is drawn no longer.
+      const week = stillSeen(this._keeps.week, this._track.passes);
+      this._keeps = { week, month: monthFrom(day) };
       return true;
     }
-    if (this._keeps) return false;
+    const week = this._count.weekOutside(this.runTop);
+    const away = this._count.weekOutside(top) - week;
+    if (Math.abs(away) <= FOLLOW.turns) {
+      this._keeps = { week, month: monthFrom(day) };
+      return true;
+    }
     const way = away > 0 ? 1 : -1;
     this._keeps = {
       week,
@@ -451,6 +456,11 @@ export class MonthRun {
       far: { way, at: week + way * this._weeks },
     };
     return true;
+  }
+
+  /** Whether a turn is under way that leaves out what lies between, and so ends before another. */
+  get turnsFar(): boolean {
+    return this._keeps?.far !== undefined;
   }
 
   /** Lets go of that, once it is over or where it never began. */
@@ -806,6 +816,7 @@ export class MonthRun {
 
   /** Rests as the card leaves the page: the weeks stand where they did when it is put back. */
   restRun(): void {
+    this._keeps = null;
     this._endScroll();
     this._held.dropMonths();
   }

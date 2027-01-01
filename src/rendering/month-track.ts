@@ -139,6 +139,19 @@ export class WeekCount {
 }
 
 /**
+ * The week a turn set off from, or the last of those on its way that are out of view by now: what lies
+ * before that is drawn no longer as another turn comes.
+ *
+ * @param from - The one it is drawn from so far
+ * @param passes - The one at the top by now
+ * @returns The one to draw from
+ */
+export const stillSeen = (from: number, passes: number): number => {
+  const by = passes - from;
+  return Math.abs(by) <= 1 ? from : passes - Math.sign(by);
+};
+
+/**
  * Keeps the weeks drawn outside their box from a screen reader, which knows nothing of the box: those
  * of which nothing is in view. One that holds focus stays until focus has left it.
  *
@@ -518,6 +531,12 @@ export class MonthTrack {
     return true;
   }
 
+  /** The week at the top by now on the way there. */
+  get passes(): number {
+    const at = this._box ? this._line.at(this._box) + this._turn.seen : 0;
+    return this._week > 0 ? Math.floor(at / this._week) : 0;
+  }
+
   /** Whether the weeks are on their way there. */
   get turns(): boolean {
     return this._turn.runs;
@@ -600,6 +619,7 @@ export class MonthTrack {
   }
 
   private _put(top: number): void {
+    const turned = this._turn.runs;
     this._turn.end();
     this._slide?.cancel();
     this._slide = null;
@@ -609,6 +629,7 @@ export class MonthTrack {
     this._read = null;
     if (this._box && this._week > 0) this._line.put(this._box, this._place(top));
     this._landing.stop();
+    if (turned) this._arrived();
   }
 
   /** How far the box is scrolled with a week on top. */
@@ -632,9 +653,10 @@ export class MonthTrack {
    *
    * @param slides - Whether it slides there instead, for a page asked for along the track. For a viewer
    *   who asked for less motion it is there at once
+   * @param turns - Whether it goes all the way there, rather than over the last week alone from far away
    */
-  jump(slides = false): void {
-    this._turnsNext = slides;
+  jump(slides = false, turns = slides): void {
+    this._turnsNext = turns;
     this._landing.stop();
     this._anchor = null;
     if (!slides || prefersReducedMotion()) this._top = null;

@@ -508,6 +508,8 @@ export class MonthController {
     return gatherPage(this._host, page);
   }
 
+  /** One asked for while another is under way that none can go on from, and so follows it. */
+  private _turnsThen: { readonly page: string | null; readonly picked?: Date } | null = null;
   /** A turn of the running month that waits for the draw that brings where it goes. */
   private _turnsTo: { readonly day: Date; readonly top: Date } | null = null;
 
@@ -528,10 +530,13 @@ export class MonthController {
       this.listsUnder && this._folded ? day : this.monthRowsStart(page),
       host.cardFirstWeekday(),
     );
-    if (!this._run.keepTurn(this.monthSelectedDay(), top)) {
-      this._run.dropTurn();
-      return false;
+    if (this._run.turnsFar) {
+      this._turnsThen = { page, picked };
+      return true;
     }
+    const was = this.monthSelectedDay();
+    const seen = this._days.seenOn(day < was ? -1 : 1);
+    if (!this._run.keepTurn(seen ? Paging.pageStart(seen) : was, top)) return false;
     this._trace.end();
     this._turnsTo = { day, top };
     this._reading = { page: host.pageShown(), day: FormatUtils.getLocalDateKey(day) };
@@ -2378,6 +2383,10 @@ export class MonthController {
     // A day pressed in another month, or one whose events have come by now: the list is at rest.
     if (this._settlesDrawn && !this._days.scrolls) this._settle();
     else if (!this._days.scrolls) this._takePageSoon();
+    const then = this._days.turns ? null : this._turnsThen;
+    if (!then) return;
+    this._turnsThen = null;
+    this.turnTo(then.page, then.picked);
   }
 
   private _taking?: ReturnType<typeof setTimeout>;
@@ -2542,6 +2551,7 @@ export class MonthController {
     clearTimeout(this._taking);
     this._trace.end();
     this.endTurn();
+    this._turnsTo = this._turnsThen = null;
     this._days.leave();
     this._run.restRun();
     this._weeks.restWeeks();

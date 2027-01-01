@@ -351,6 +351,25 @@ export class MonthDays {
     return this._turnsTo !== null;
   }
 
+  /**
+   * The day on a turn's way that is the farthest from where it goes and still seen, or null where none is.
+   *
+   * @param way - Which way it goes: `1` on, `-1` back
+   */
+  seenOn(way: -1 | 1): string | null {
+    const { box, tops, sections } = this._laid ?? {};
+    if (!box || !this._turnsTo) return null;
+    const [from, until] = [box.scrollTop, box.scrollTop + box.clientHeight];
+    const seen = [...this._turn.parts].filter((each) => {
+      const index = sections!.indexOf(each);
+      if (index < 0) return false;
+      const by = this._turn.offOf(each) - this._turn.seen;
+      return tops![index + 1] + by > from && tops![index] + by < until;
+    });
+    const days = seen.map(dayOf).sort();
+    return (way > 0 ? days[0] : days[days.length - 1]) ?? null;
+  }
+
   /** Ends a turn, with the list where it was as that set off. */
   private _endTurn(): void {
     for (const each of this._turn.parts) each.removeAttribute('data-turns');
@@ -374,7 +393,9 @@ export class MonthDays {
       const height = tops[index + 1] - top;
       this._set = day;
       this._place = { box, selection: READ, put, day, top, height, at };
-      this._scrollTo(box, at);
+      // Scrolled on by a hand meanwhile, it is read there as after any scroll.
+      if (Math.abs(by) >= 1) box.scrollTop = at;
+      else this._scrollTo(box, at);
     }
     this._host.turned?.();
     this._settle();
@@ -680,9 +701,10 @@ export class MonthDays {
       this._lead = ends ? 0 : LEAD_PX;
       this._place = null;
     }
-    // On its way, it stays where it is, and goes where it was told last.
+    // On its way, it stays where it is, and goes where it was told last: on to a day pressed meanwhile.
     if (this._turnsTo) {
-      this._keep(stood);
+      const isPressed = selection !== READ && day !== this._turnsTo.day;
+      if (!isPressed || !this.turnTo(day)) this._keep(stood);
       return;
     }
     this._leave(box);

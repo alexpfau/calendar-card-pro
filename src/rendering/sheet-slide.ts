@@ -92,6 +92,9 @@ export class SheetSlide {
     }
     if (this._legs.length === 0) {
       this._next?.();
+      // On a page nobody sees no frame comes.
+      clearTimeout(this._over);
+      this._over = setTimeout(() => this._rests(), ms + 2 * OVERDUE);
       this._next = afterFrame(() => {
         this._next = undefined;
         this._legs = [{ at: 0, ms, from: 0, to: this._to, sets: (pace * this._to) / ms, ends: 0 }];
@@ -131,9 +134,10 @@ export class SheetSlide {
     this._to = 0;
   }
 
-  /** How far it has gone by the clock. */
-  get gone(): number {
-    return this._legs.length === 0 ? 0 : placeAt(this._legs, performance.now() - this._began!);
+  /** How far it has gone for sure, as the screen is late to show it. */
+  get seen(): number {
+    const time = performance.now() - this._began! - SCREEN_LAGS;
+    return this._legs.length === 0 ? 0 : placeAt(this._legs, Math.max(0, time));
   }
 
   private _at({ off }: Part, gone: number): string {
