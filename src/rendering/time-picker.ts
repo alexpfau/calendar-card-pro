@@ -27,6 +27,11 @@ const WIDE = 660;
 const COLUMNS = 6;
 const HALF_DAY = 720;
 const DAY = 1440;
+/**
+ * How long after opening a press where the field was is still the second of a double press. Short,
+ * since a sheet can open with an hour there, which is meant when pressed a moment later.
+ */
+const SECOND_PRESS_MS = 350;
 
 /** What a form asks a time for. */
 export interface TimeAsk {
@@ -247,7 +252,7 @@ export class TimePicker extends PickerShell<TimePickerParams> {
             tabindex=${index === at ? '0' : '-1'}
             ?autofocus=${focused && index === at}
             @click=${(event: MouseEvent) => {
-              if (!this._isRepeatPress(event)) this._press(time);
+              if (!this._isRepeatPress(event, SECOND_PRESS_MS)) this._press(time);
             }}
           >
             <span dir="ltr">${label}</span>

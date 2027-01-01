@@ -68,13 +68,19 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
     return this._closing || this._finish();
   }
 
-  /** The picker can open over its trigger. Ignore a repeat press there, not a choice elsewhere. */
-  protected _isRepeatPress(event: MouseEvent): boolean {
+  /**
+   * The picker can open over its trigger. Ignore a repeat press there, not a choice elsewhere.
+   *
+   * @param event - The press
+   * @param within - How long after opening one still counts as a repeat
+   * @returns Whether to ignore it
+   */
+  protected _isRepeatPress(event: MouseEvent, within = REPEAT_PRESS_MS): boolean {
     const rect = this._params?.openerRect ?? this._params?.anchor?.rect;
     return (
       event.detail > 0 &&
       !!rect &&
-      Date.now() - this._openedAt < REPEAT_PRESS_MS &&
+      Date.now() - this._openedAt < within &&
       event.clientX >= rect.left - REPEAT_PRESS_SLOP &&
       event.clientX <= rect.right + REPEAT_PRESS_SLOP &&
       event.clientY >= rect.top - REPEAT_PRESS_SLOP &&

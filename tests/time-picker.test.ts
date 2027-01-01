@@ -120,6 +120,23 @@ describe('a 12-hour clock', () => {
   });
 });
 
+describe('an hour that opens under the finger', () => {
+  it('ignores the second of a double press, and takes a press a moment later', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    const { picker, chosen } = await open('14:30', { openerRect: new DOMRect(200, 400, 80, 28) });
+    const press = async (after: number, label: number) => {
+      now.mockReturnValue(10_000 + after);
+      choicesOf(picker, 'Hour')[label].dispatchEvent(
+        new MouseEvent('click', { bubbles: true, detail: 1, clientX: 240, clientY: 410 }),
+      );
+      await picker.updateComplete;
+      return chosen('Hour');
+    };
+    expect(await press(300, 9)).toEqual(['14']);
+    expect(await press(400, 9)).toEqual(['9']);
+  });
+});
+
 describe('closing it', () => {
   const outside = async (root: ShadowRoot, picker: TimePicker) => {
     const dialog = root.querySelector('dialog')!;
