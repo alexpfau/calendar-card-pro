@@ -125,12 +125,15 @@ export function dayTitle(date: Date, language: string, button: boolean): DayTitl
  * @param date Date the badge describes
  * @param config Card configuration
  * @param weatherForecasts Fetched forecasts, if any
+ * @param measured Whether it is a copy to measure: without an id, and the icon's room in its place, since
+ *   an icon has no width until it has loaded
  * @returns Rendered badge, or `nothing`
  */
 export function renderDateWeather(
   date: Date,
   config: Types.Config,
   weatherForecasts?: Types.WeatherForecasts,
+  measured = false,
 ): TemplateResult | typeof nothing {
   const position = Weather.resolveWeatherPosition(config.weather);
   const showDateWeather = (position === 'date' || position === 'both') && config.weather?.entity;
@@ -158,9 +161,11 @@ export function renderDateWeather(
   // Keep the rendered parts adjacent; whitespace here becomes text nodes in column headers.
   // prettier-ignore
   return html`
-    <div class="weather" id=${dateWeatherId(date)}>${
+    <div class="weather" id=${measured ? nothing : dateWeatherId(date)}>${
       showConditions
-        ? html`<ha-icon .icon=${dailyForecast.icon}></ha-icon>`
+        ? measured
+          ? html`<span class="weather-icon-room"></span>`
+          : html`<ha-icon .icon=${dailyForecast.icon}></ha-icon>`
         : nothing
     }${
       showHighTemp

@@ -314,10 +314,12 @@ export interface MonthHeading {
   sharedTitle?: boolean;
   titleBudget?: number;
   /**
-   * The room the widest month and the most a day said take, which the title keeps beside chips that
+   * The room the widest month and the most a day may say take, which the title keeps beside chips that
    * scroll, so paging moves none of them. In CSS pixels.
    */
   titleRoom?: number;
+  /** All an opened day may say beside its month, for the card to measure (`facts-probe.ts`). */
+  factsProbe?: TemplateResult;
   titleModes?: Parameters<typeof renderTitleModes>[0];
   /** True beside the mode button's pictogram, where the row's spacing closes up. */
   tight?: boolean;
@@ -1902,7 +1904,9 @@ function renderHeading(heading: MonthHeading, nav: DateNavigation | undefined): 
       class="toolbar-title"
       style=${heading.titleRoom === undefined ? nothing : `min-inline-size: ${heading.titleRoom}px`}
     >
-      ${name}<span class="toolbar-facts">${heading.after ?? nothing}</span>
+      ${heading.factsProbe ? html`${name}${heading.factsProbe}` : name}<span class="toolbar-facts"
+        >${heading.after ?? nothing}</span
+      >
     </div>`;
   }
   return heading.after ? html`<div class="toolbar-day">${name}${heading.after}</div>` : name;

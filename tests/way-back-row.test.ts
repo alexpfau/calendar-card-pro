@@ -21,8 +21,8 @@ vi.mock('../src/utils/logger', () => ({
 
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
-/** The card's width, how wide each letter of the way back's name is, a week number, and an arrow. */
-const layout = { card: 900, letter: 8, week: 30, arrow: 0 };
+/** The card's width, how wide each letter of the way back's name is, a week number, a forecast and an arrow. */
+const layout = { card: 900, letter: 8, week: 30, weather: 60, arrow: 0 };
 
 /** Everything in the heading's row besides its dates, in pixels: the arrows, and the button's forms. */
 const NAVIGATION = 80;
@@ -54,13 +54,15 @@ function widthOf(part: HTMLElement): number | undefined {
   }
   if (classList.contains('legend-chip')) return CHIP;
   if (classList.contains('week-number')) return layout.week;
+  if (classList.contains('weather')) return layout.weather;
+  if (classList.contains('day-facts-date')) return letters(part) * 7;
   if (classList.contains('toolbar-month')) return 146;
   return undefined;
 }
 
 answerNullForFocusElsewhere();
 beforeEach(() => {
-  Object.assign(layout, { card: 900, letter: 8, week: 30, arrow: 0 });
+  Object.assign(layout, { card: 900, letter: 8, week: 30, weather: 60, arrow: 0 });
   startDays();
   const proto = HTMLElement.prototype;
   const rect = proto.getBoundingClientRect;
@@ -335,7 +337,7 @@ describe('beside the filter’s chips', () => {
   };
   /** Whether the row leaves the week number its room. */
   const week = (card: Card) =>
-    parseFloat(card.root.querySelector<HTMLElement>('.day-facts')!.style.maxWidth) >=
+    parseFloat(card.root.querySelector<HTMLElement>('.toolbar-facts .day-facts')!.style.maxWidth) >=
     layout.week + 10;
 
   it('has the chips scroll, then fold, before anything else gives way', async () => {
@@ -364,32 +366,107 @@ describe('beside the filter’s chips', () => {
     expect(strip(card)).not.toBe('all');
   });
 
-  it('moves no chip of a strip from day to day, whatever the day says beside its month', async () => {
-    const card = await open(chips(6, { show_week_numbers: 'iso' }));
-    await fit(card, 800);
-    const turnedTo = async (month: number, week: number) => {
-      layout.week = week;
-      card.element._day.slideToDay(new Date(2026, month, 14));
-      await card.settle();
-      expect(strip(card)).toBe('scroll');
-      return card.root.querySelector('.toolbar-title')!.getAttribute('style');
+  /** A forecast for some days, as it arrives. */
+  const forecast = async (card: Card, ...days: string[]) => {
+    const sunny = { icon: 'mdi:weather-sunny', condition: 'sunny', temperature: 25, templow: 15 };
+    card.element.weatherForecasts = {
+      daily: Object.fromEntries(days.map((day) => [day, sunny])),
+      hourly: {},
     };
-    // The widest month, its picker's arrow, and the widest week number yet, 10px after them.
-    expect(await turnedTo(4, 30)).toBe('min-inline-size: 240px');
-    expect(await turnedTo(8, 30)).toBe('min-inline-size: 240px');
-    expect(await turnedTo(9, 36)).toBe('min-inline-size: 246px');
-    expect(await turnedTo(4, 30)).toBe('min-inline-size: 246px');
+    await card.settle();
+  };
+  const WEATHER = { weather: { entity: 'weather.home', position: 'date' } };
+
+  it.each([
+    ['a week number', { show_week_numbers: 'iso' }, 40],
+    ['a forecast', WEATHER, 70],
+    ['both', { ...WEATHER, show_week_numbers: 'iso' }, 110],
+  ])(
+    'moves no chip from a day with a forecast to one without, beside %s',
+    async (_, says, room) => {
+      const card = await open(chips(6, says));
+      await forecast(card, '2026-03-20', '2026-09-14');
+      await fit(card, 900);
+      const turnedTo = async (month: number, day: number) => {
+        card.element._day.slideToDay(new Date(2026, month, day));
+        await card.settle();
+        return [
+          strip(card),
+          card.root.querySelector('.toolbar-title')!.getAttribute('style'),
+          card.element._openedChipsRoom,
+        ];
+      };
+      // The widest month, its picker's arrow, and all a day may say after them.
+      const first = ['scroll', `min-inline-size: ${200 + room}px`, card.element._openedChipsRoom];
+      const weather = () => card.root.querySelectorAll('.toolbar-facts .weather').length;
+      const drawn: number[] = [];
+      for (const [month, day] of [
+        [2, 19],
+        [2, 20],
+        [2, 21],
+        [2, 20],
+        [8, 14],
+        [4, 14],
+        [8, 14],
+        [2, 19],
+      ]) {
+        expect(await turnedTo(month, day)).toEqual(first);
+        drawn.push(weather());
+      }
+      expect(drawn).toEqual('weather' in says ? [0, 1, 0, 1, 1, 0, 1, 0] : Array(8).fill(0));
+    },
+  );
+
+  it('has room for every date of a second calendar, so none moves a chip', async () => {
+    const card = await open(chips(6, { secondary_calendar: 'hebrew' }));
+    await fit(card, 900);
+    const room = card.element._openedChipsRoom;
+    const copies = [...card.root.querySelectorAll('.facts-probe > .day-facts-date')];
+    const widest = Math.max(...copies.map(letters));
+    for (let day = 1; day <= 380; day += 9) {
+      card.element._day.slideToDay(new Date(2026, 2, day));
+      await card.settle();
+      const date = card.root.querySelector('.toolbar-facts .day-facts-date')!;
+      expect(letters(date)).toBeLessThanOrEqual(widest);
+      expect(card.element._openedChipsRoom).toBe(room);
+    }
   });
 
-  it('fits the chips anew as a forecast comes in beside the date', async () => {
+  it('measures what a day may say once, until a forecast comes in', async () => {
+    const card = await open(chips(6, WEATHER));
+    await forecast(card, '2026-03-20');
+    const copies = () => card.root.querySelectorAll('.facts-probe > .weather');
+    expect(copies()).toHaveLength(1);
+    // A copy has no id, which the day's own has, and the icon's room in place of an icon.
+    expect(copies()[0].id).toBe('');
+    expect(copies()[0].querySelector('ha-icon')).toBeNull();
+    const measured = card.element._factsRoom;
+    for (const day of [20, 21, 22]) {
+      card.element._day.slideToDay(new Date(2026, 2, day));
+      await card.settle();
+      expect(card.element._factsRoom).toBe(measured);
+    }
+    await forecast(card, '2026-03-20', '2026-03-21');
+    expect(copies()).toHaveLength(2);
+    expect(card.element._factsRoom).not.toBe(measured);
+  });
+
+  it.each([
+    [240, 'scroll'],
     // Spent twice, the room the date and the chips took cut the last chip off, with no way to it.
+    [260, 'folded'],
+  ])('fits the chips anew as a forecast %ipx wide comes in', async (width, form) => {
     layout.card = 974;
-    const card = await open(chips(6, { show_week_numbers: 'iso' }));
-    expect([week(card), strip(card)]).toEqual([true, 'all']);
-    layout.week = 240;
-    card.element.requestUpdate();
-    await card.settle();
-    expect([week(card), strip(card)]).toEqual([true, 'scroll']);
+    const card = await open(chips(6, WEATHER));
+    expect(strip(card)).toBe('all');
+    layout.weather = width;
+    await forecast(card, '2026-03-19');
+    await fit(card, 974);
+    expect(strip(card)).toBe(form);
+    const room = parseFloat(
+      card.root.querySelector<HTMLElement>('.toolbar-facts .day-facts')!.style.maxWidth,
+    );
+    expect(room).toBeGreaterThanOrEqual(width + 10);
   });
 });
 

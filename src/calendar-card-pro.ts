@@ -82,6 +82,7 @@ import { DefaultHeightController } from './rendering/default-height-controller';
 import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
+import * as FactsProbe from './rendering/facts-probe';
 import { FilterController, type FilterHost } from './rendering/filter-controller';
 import * as GridRender from './rendering/grid';
 import { GridController, type GridHost } from './rendering/grid-controller';
@@ -14943,6 +14944,7 @@ class CalendarCardPro extends LitElement {
         titleBudget: budget,
         titleModes: this._modes.titleModes,
         titleRoom: strip ? this._titleRoom(month) : undefined,
+        factsProbe: this._factsProbe(),
         words: this._titleWords,
       };
       const opened = this._day.dayHeading(
@@ -15141,9 +15143,20 @@ class CalendarCardPro extends LitElement {
     );
   }
 
+  /** All an opened day may say beside its month, drawn to be measured where the chips stand beside it. */
+  private _factsProbe(): TemplateResult | undefined {
+    const [day, config] = [this._day.dayAsked, this._day.dayConfig];
+    return day && config && this._calendarFilter.wantsLegendChips
+      ? FactsProbe.renderFactsProbe(day, config, this.weatherForecasts, this.effectiveLanguage)
+      : undefined;
+  }
+
+  /** The room that takes, measured anew only once it, the fonts or the text's size change. */
+  private _factsRoom = { key: '', px: 0 };
+
   /**
-   * What a shared title takes at its widest: the widest month, the picker's arrow, and the most any day
-   * said since one was opened.
+   * What a shared title takes at its widest: the widest month, the picker's arrow, and the most an
+   * opened day may say.
    *
    * @param month - The form it is drawn in
    * @returns The width in CSS pixels, or undefined until it is measured
@@ -15524,14 +15537,17 @@ class CalendarCardPro extends LitElement {
       const chips = row.querySelector('.toolbar-legend:not([data-motion]) .legend-chips');
       // The gaps beside them, and as much again as keeps them apart from an opened day's name.
       const chipsPx = chips ? widthOf(chips) + 3 * Constants.UI.LEGEND_ROW_GAP : this._chipsPx;
-      const day = this._day.dayIsOpen;
-      const facts = [...row.querySelectorAll('.day-facts > *')];
-      const factsPx = facts.reduce((sum, fact) => sum + widthOf(fact) + DAY_FACTS_GAP, 0);
+      const said = row.querySelector('.facts-probe');
+      const icons = said?.querySelector('.weather-icon-room') !== null;
+      // The button's word and the chips are in the same text size.
+      const key = JSON.stringify([said?.textContent, icons, sharedSignature, word, chipsPx]);
+      if (said && key !== this._factsRoom.key) {
+        this._factsRoom = { key, px: FactsProbe.factsRoom(said, widthOf, DAY_FACTS_GAP) };
+      }
       this._openedRow = {
         months: { long, short, bare },
-        // The most any day said since one was opened, so a day without a forecast between two with
-        // one folds and unfolds nothing.
-        facts: day ? Math.max(before?.facts ?? 0, factsPx) : 0,
+        // The most a day may say, so one without a forecast beside one with it moves no chip.
+        facts: said ? this._factsRoom.px : 0,
         // Left out, or gone with a narrow month's only mode, it takes what it took.
         mode: kept || !word ? (before?.mode ?? 0) : word + between,
         rest,
