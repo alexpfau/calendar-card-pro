@@ -208,6 +208,7 @@ import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import { refuseStalePresses } from './utils/press-focus';
 import * as RowFit from './utils/row-fit';
+import { hearOnlyBoxes } from './utils/scrolls-heard';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
@@ -6561,6 +6562,7 @@ class CalendarCardPro extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    hearOnlyBoxes(this.renderRoot);
     speakEdges(this.renderRoot, () => this.effectiveLanguage);
     if (this._futureConfig) {
       if (!this.hasUpdated) this._languageAsked = '';

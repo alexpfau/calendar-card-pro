@@ -11,6 +11,7 @@
 import type { GridStrip } from './grid';
 import { GridDays, type GridDaysHost } from './grid-days';
 import { GridTrack, placeOn } from './grid-track';
+import { GUTTER_PROPERTY } from './scroll-controller';
 import { swipeTo } from './swipe';
 import { FOCUSABLE, veil } from './veil';
 import type * as Types from '../config/types';
@@ -18,7 +19,6 @@ import * as ViewConfig from '../config/view';
 import { afterPaint } from '../utils/after-paint';
 import { computedPx, ownSize } from '../utils/content-box';
 import { addDays, getCalendarDayDiff } from '../utils/dates';
-import * as Lanes from '../utils/lanes';
 import * as Paging from '../utils/paging';
 import * as StartDate from '../utils/start-date';
 
@@ -148,6 +148,8 @@ export class GridRun {
   private _due: number | null = null;
   private _dueSlide: Slide | undefined;
   private _room: Room | null = null;
+  /** Whether the card resolves the days' gutter itself (`_gapMoved`). */
+  private _gapResolved = false;
   /** Whether what is in view is on the screen, so that the days may slide. */
   private _isOut = false;
   private _keys = new Map<number, string>();
@@ -464,17 +466,16 @@ export class GridRun {
   }
 
   /**
-   * Whether the gap moved from what it was before the last measure, where the browser has no
-   * subgrids. There the card resolves the gutter itself (`_readGutter` in scroll-controller.ts) and
-   * writes it after the strip is drawn, and a new gap leaves the step as it was while moving each
-   * day's width, so the strip is drawn again. With subgrids the gap is the one written in the
-   * markup, and nothing changes there.
+   * Whether the gap moved from what it was before the last measure, where the card resolves the
+   * gutter itself (`_readGutter` in scroll-controller.ts). It writes it after the strip is drawn, and
+   * a new gap leaves the step as it was while moving each day's width, so the strip is drawn again.
+   * Any other gap is the one written in the markup, and nothing changes there.
    *
    * @param was - The gap before the measure
    * @returns True where the strip has to be drawn again for it
    */
   private _gapMoved(was: number | undefined): boolean {
-    return this._room?.gap !== was && !Lanes.supportsSubgrid();
+    return this._gapResolved && this._room?.gap !== was;
   }
 
   /** Reads what room the days have. */
@@ -488,6 +489,7 @@ export class GridRun {
     const inner =
       ownSize(area).width - bars - computedPx(style.paddingLeft) - computedPx(style.paddingRight);
     const width = ownSize(axis).width;
+    this._gapResolved = grid.style.getPropertyValue(GUTTER_PROPERTY) !== '';
     const gap = computedPx(getComputedStyle(grid).columnGap);
     const { days, axis: had, gap: was } = this._room ?? {};
     if (days === inner - width && had === width && was === gap) return;
@@ -502,6 +504,8 @@ export class GridRun {
       const step = this._step;
       const gap = this._room?.gap;
       this._measure(area);
+      // Hidden as it was drawn, it could be put nowhere, and is at the start of its years once shown.
+      this._track.keep();
       if (this._strip && (Math.abs(this._step - step) > 0.01 || this._gapMoved(gap))) {
         this._host.requestUpdate();
       }
