@@ -907,13 +907,28 @@ function staysIn(region: HTMLElement, target: HTMLElement): boolean {
 /**
  * How much larger an element is drawn than it is laid out, while a transform scales it, as the
  * full-size card grows: what a box read from the page is divided by, since a fade is laid out.
+ * `offsetWidth` is rounded, and half a pixel of a width comes to more than one along a list, so a width no
+ * more than that apart is no scale, and one that is scaled is read to the fraction.
  *
  * @param element - The element
  * @returns The scale, 1 where nothing is laid out
  */
 export function drawnScale(element: HTMLElement): number {
   const laid = element.offsetWidth;
-  return laid > 0 ? element.getBoundingClientRect().width / laid || 1 : 1;
+  const drawn = element.getBoundingClientRect().width;
+  if (laid <= 0 || Math.abs(drawn - laid) < 1) return 1;
+  const style = getComputedStyle(element);
+  const edges = [
+    style.paddingLeft,
+    style.paddingRight,
+    style.borderLeftWidth,
+    style.borderRightWidth,
+  ];
+  const exact = [style.width, ...(style.boxSizing === 'border-box' ? [] : edges)]
+    .map(parseFloat)
+    .reduce((sum, each) => sum + each);
+  // Not where a scroll bar takes some of the width.
+  return drawn / (Math.abs(exact - laid) < 1 ? exact : laid) || 1;
 }
 
 /** Each region, by its scroller. */

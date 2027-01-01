@@ -748,6 +748,20 @@ describe('a relay', () => {
     draw(MONTH);
     expect(ends(of('.week-tray', 'opacity', true)[0])[1]).toBe('0');
     relay.stop();
+    // And it comes back where the day is turned to again before that draw.
+    draw(tray);
+    relay.begin(BACK);
+    const upper = card.querySelector('.week-tray')!;
+    const styles = window.getComputedStyle.bind(window);
+    const half = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((each) =>
+        each === upper ? ({ opacity: '0.49' } as CSSStyleDeclaration) : styles(each),
+      );
+    relay.begin(INTO);
+    half.mockRestore();
+    expect(ends(of('.week-tray', 'opacity')[0])).toEqual(['0.49', '1']);
+    relay.stop();
   });
 
   it('has what stood in the heading gone before anything else shows there', async () => {

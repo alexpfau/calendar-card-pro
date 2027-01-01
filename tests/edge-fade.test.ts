@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type FadeOptions,
+  drawnScale,
   fadeEdges,
   holdEdges,
   inSizeRound,
@@ -86,6 +87,24 @@ function scrollTo(element: HTMLElement, top: number, left = 0): void {
 const mask = (element: HTMLElement) => element.style.getPropertyValue('mask-image');
 
 const DOWN = { axis: 'y' } as const;
+
+describe('how much larger an element is drawn than it is laid out', () => {
+  const PADS = { boxSizing: 'content-box', paddingLeft: '8px', borderRightWidth: '1px' };
+
+  it.each([
+    ['none for a width of a fraction, which is told in whole pixels', 800.4, 1, {}],
+    ['to the fraction where it is scaled', 800.4, 0.8, { width: '800.4px' }],
+    ['with what a box has beside its content', 800.4, 0.8, { ...PADS, width: '791.4px' }],
+    ['by whole pixels where a scroll bar takes some of it', 800, 0.8, { width: '785px' }],
+  ])('tells %s', (_what, width, scale, style) => {
+    const element = document.createElement('div');
+    document.body.append(element);
+    Object.assign(element.style, { boxSizing: 'border-box', padding: '0px', border: '0px' }, style);
+    Object.defineProperty(element, 'offsetWidth', { value: Math.round(width) });
+    element.getBoundingClientRect = () => new DOMRect(0, 0, width * scale, 10);
+    expect(drawnScale(element)).toBeCloseTo(scale, 9);
+  });
+});
 
 describe('how long the fade is', () => {
   it('fades 32px at the edge more waits past, both in the middle, and none at an end', () => {

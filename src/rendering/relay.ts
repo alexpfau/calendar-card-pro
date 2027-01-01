@@ -1054,7 +1054,9 @@ export class Relay {
         .filter((el) => this._motions.has(el, 'transform'))
         .map((el) => [el, this._painted(el)] as const),
     );
-    const headed = [...this._headed.keys()].map((el) => [el, this._shown(el)] as const);
+    const faded = [...this._headed.keys(), ...this._trayGoes].map(
+      (el) => [el, this._shown(el)] as const,
+    );
     this._giveBack();
     this._openGround();
     this._phase = 'turning';
@@ -1064,7 +1066,7 @@ export class Relay {
     for (const [el, from] of moved) {
       this._motions.play(el, 'transform', homeFrom(from), this._clock);
     }
-    for (const [el, from] of headed) {
+    for (const [el, from] of faded) {
       this._motions.play(el, 'opacity', fades(from, 1), this._clock);
     }
     // What was coming home gives way again to what is there.
