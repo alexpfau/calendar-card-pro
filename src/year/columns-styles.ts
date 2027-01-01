@@ -186,8 +186,8 @@ export const columnsStyles = css`
     display: contents;
   }
 
+  /* No layer of its own, as no day of the Planner is (styles.ts). */
   .columns-day {
-    position: relative;
     display: flex;
     align-items: center;
     box-sizing: border-box;
@@ -197,13 +197,6 @@ export const columnsStyles = css`
   .year-columns.stacked .columns-day {
     align-items: flex-start;
     padding-top: calc(4px * var(--columns-room));
-  }
-
-  .columns-day::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
   }
 
   .columns-day:focus {
@@ -225,6 +218,10 @@ export const columnsStyles = css`
   }
 
   /* Over the trips at the month's edge, which would hide a side of it, and in no press's way. */
+  .columns-day:focus-visible {
+    position: relative;
+  }
+
   .columns-day:focus-visible::after {
     content: '';
     position: absolute;
@@ -253,18 +250,20 @@ export const columnsStyles = css`
     }
   }
 
-  .columns-day.weekend::before {
-    background: var(--primary-text-color);
-    opacity: 0.05;
+  .columns-day.weekend,
+  .columns-day.today {
+    --year-day-tint: var(--primary-text-color);
+    --year-day-share: 5%;
+    background-color: color-mix(in srgb, var(--year-day-tint) var(--year-day-share), transparent);
   }
 
-  .year.dark .columns-day.weekend::before {
-    opacity: 0.1;
+  .year.dark .columns-day.weekend {
+    --year-day-share: 10%;
   }
 
-  .columns-month .columns-day.today::before {
-    background: var(--calendar-card-today-indicator-color);
-    opacity: 0.24;
+  .columns-month .columns-day.today {
+    --year-day-tint: var(--calendar-card-today-indicator-color);
+    --year-day-share: 24%;
   }
 
   .columns-day.week {
@@ -292,12 +291,27 @@ export const columnsStyles = css`
     font-weight: 400;
   }
 
-  .columns-day.weekend.over::before {
-    opacity: 0.025;
+  .columns-day.weekend.over {
+    --year-day-share: 2.5%;
   }
 
-  .year.dark .columns-day.weekend.over::before {
-    opacity: 0.05;
+  .year.dark .columns-day.weekend.over {
+    --year-day-share: 5%;
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .columns-day:is(.weekend, .today) {
+      position: relative;
+    }
+
+    .columns-day:is(.weekend, .today)::before {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--year-day-tint);
+      content: '';
+      opacity: var(--year-day-share);
+    }
   }
 
   .columns-items > span,

@@ -109,7 +109,7 @@ for every file it installs; a manual install has none, so the card transfers at 
 size of about 1662 KB, its language file at up to 17 KB, the editor at 1075 KB, an editor language
 file at up to 118 KB, the to-do file at 531 KB and the dialogs at 171 KB, once per version before
 the browser caches them.
-`year.js`, which only a card that shows Year loads, is 132 KB.
+`year.js`, which only a card that shows Year loads, is 139 KB.
 
 For a smaller transfer, create the `.gz` files beside the originals:
 
