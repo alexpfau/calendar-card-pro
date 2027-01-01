@@ -1055,6 +1055,8 @@ export class Relay {
         ? sides
             .filter(({ goes, covers }) => goes && covers)
             .flatMap(({ els }) => els)
+            // What lies over the list would hide its heading, and has the list's ground.
+            .filter((el) => !el.matches('.month-under > .month-foot'))
             .filter((el) => BARE_COLOR.test(getComputedStyle(el).backgroundColor))
         : [],
     );

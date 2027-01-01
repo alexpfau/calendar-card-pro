@@ -29,18 +29,37 @@ const BARE = {
   minHeight: '0',
   maxWidth: 'none',
   maxHeight: 'none',
-  overflow: 'visible',
   background: 'none',
   boxShadow: 'none',
-  mask: 'none',
-  webkitMask: 'none',
-  clipPath: 'none',
   contain: 'none',
   opacity: '1',
   outline: 'none',
   transition: 'none',
   animation: 'none',
 } as const;
+
+/** And what they cut off or fade, but for those that go on doing so. */
+const UNCUT = {
+  overflow: 'visible',
+  mask: 'none',
+  webkitMask: 'none',
+  clipPath: 'none',
+} as const;
+
+/** Anything inside the events area. */
+const IN_AREA = '.content-container > *';
+
+/** What of a view scrolls inside the events area. */
+const SCROLLERS = [
+  '.month-weeks',
+  '.month-days',
+  '.month-day-list-rows',
+  '.year-track',
+  '.year-across',
+  '.year-strip',
+  '.columns-track',
+  '.columns-down',
+].join();
 
 /** Something with fewer elements goes whole, whatever of it shows. */
 const WHOLE = 200;
@@ -97,6 +116,8 @@ export interface Plan<G extends Group = Group> {
   readonly copies: readonly Part[];
   /** Where everything between them and the card stands, and the card itself. */
   readonly around: ReadonlyMap<HTMLElement, DOMRect>;
+  /** What of that cuts off what doesn't fit in it, as a list does the days it is scrolled past. */
+  readonly cutting: ReadonlySet<HTMLElement>;
   /** The card inside its border, which what is put in it is measured from. */
   readonly origin: Box;
 }
@@ -117,6 +138,15 @@ export const within = (a: Box, b: Box): Box => ({
   right: Math.min(a.right, b.right),
   bottom: Math.min(a.bottom, b.bottom),
 });
+
+const cutsOff = ({ overflowX, overflowY }: CSSStyleDeclaration): boolean =>
+  [overflowX, overflowY].every((each) => each && each !== 'visible');
+
+/** Whether anything in an element is scrolled, which it forgets once it is taken out of the page. */
+const isScrolled = (el: HTMLElement): boolean =>
+  [el, ...el.querySelectorAll(SCROLLERS)].some(
+    ({ scrollTop, scrollLeft }) => scrollTop || scrollLeft,
+  );
 
 const childrenOf = (el: Element) => [...(el.children as HTMLCollectionOf<HTMLElement>)];
 
@@ -146,21 +176,23 @@ function tracksOf(el: HTMLElement): Partial<CSSStyleDeclaration> | undefined {
   };
 }
 
-/** What of an element shows. */
-function partOf(el: HTMLElement, seen: Box): Part | null {
+/** What of an element shows, with what of it cuts off the rest. */
+function partOf(el: HTMLElement, seen: Box, cutting: Set<HTMLElement>): Part | null {
   const box = el.getBoundingClientRect();
   if (!showsIn(seen, box)) return null;
   const size = el.getElementsByTagName('*').length + 1;
   const whole = { el, box, size, tracks: tracksOf(el) };
-  if (size < WHOLE) return whole;
-  const { overflowX, overflowY, display } = getComputedStyle(el);
+  const goesWhole = !isScrolled(el);
+  if (goesWhole && size < WHOLE) return whole;
+  const style = getComputedStyle(el);
   // A table lays its rows out together.
-  if (display.includes('table')) return whole;
-  const clips = [overflowX, overflowY].some((each) => each && each !== 'visible');
-  const inside = clips ? within(seen, box) : seen;
-  const parts = childrenOf(el).flatMap((each) => partOf(each, inside) ?? []);
+  if (style.display.includes('table')) return whole;
+  const cuts = cutsOff(style);
+  if (cuts) cutting.add(el);
+  const inside = cuts ? within(seen, box) : seen;
+  const parts = childrenOf(el).flatMap((each) => partOf(each, inside, cutting) ?? []);
   const count = parts.reduce((sum, part) => sum + part.size, 1);
-  if (count > (1 - SPARE) * size) return whole;
+  if (goesWhole && count > (1 - SPARE) * size) return whole;
   return parts.length > 0 ? { el, box, size: count, parts } : null;
 }
 
@@ -178,9 +210,10 @@ export function planOf<G extends Group>(
   copied: readonly HTMLElement[],
 ): Plan<G> | null {
   const seen = card.getBoundingClientRect();
+  const cutting = new Set<HTMLElement>();
   const found = groups.map((group) => ({
     group,
-    parts: group.els.flatMap((el) => partOf(el, group.clip ?? seen) ?? []),
+    parts: group.els.flatMap((el) => partOf(el, group.clip ?? seen, cutting) ?? []),
   }));
   const all = found.flatMap(({ parts }) => parts);
   const count = all.reduce((sum, { size }) => sum + size, 0);
@@ -192,12 +225,15 @@ export function planOf<G extends Group>(
   const around = new Map<HTMLElement, DOMRect>();
   for (const { el } of [...all, ...copies]) {
     for (let each = el.parentElement; each; each = each === card ? null : each.parentElement) {
-      if (!around.has(each)) around.set(each, each.getBoundingClientRect());
+      if (around.has(each)) continue;
+      around.set(each, each.getBoundingClientRect());
+      // Not the events area: what stands under its foot comes into view as its rows go up.
+      if (each.closest(IN_AREA) && cutsOff(getComputedStyle(each))) cutting.add(each);
     }
   }
   const { left, top, right, bottom } = around.get(card)!;
   const origin = { left: left + card.clientLeft, top: top + card.clientTop, right, bottom };
-  return { card, groups: found, copies, around, origin };
+  return { card, groups: found, copies, around, cutting, origin };
 }
 
 /** A neighbor of something that moves, out of sight, for what a stylesheet says of the first or the last. */
@@ -292,7 +328,7 @@ export class LeavingLayer<G extends Group = Group> {
    * @param isUnder - Whether it lies under the view that comes, rather than over it
    */
   constructor(
-    { card, groups, copies, around, origin }: Plan<G>,
+    { card, groups, copies, around, cutting, origin }: Plan<G>,
     root: ShadowRoot,
     private readonly _ground: string,
     isUnder: boolean,
@@ -319,7 +355,7 @@ export class LeavingLayer<G extends Group = Group> {
           shell.className = `${el.className} ${CARD}`;
           shell.style.cssText = el.style.cssText;
         }
-        Object.assign(shell.style, BARE);
+        Object.assign(shell.style, BARE, cutting.has(el) ? { overflow: 'hidden' } : UNCUT);
         const parent = isCard ? null : el.parentElement!;
         put(shell, boxes.get(el)!, parent ? boxes.get(parent)! : on);
         (parent ? shellOf(parent) : into).append(shell);

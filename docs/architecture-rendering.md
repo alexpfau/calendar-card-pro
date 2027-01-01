@@ -1039,7 +1039,11 @@ state on the card and nowhere else.
     them, into a layer over the card or, on the way back, under it (`relay-layer.ts`): the elements themselves, which
     costs a browser less than copies, in one group for each way there is to go. The layer is a shadow root of its own
     with the card's stylesheets, so nothing the card looks for in itself is found there, and it is inert. What shares the
-    tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none. An effect stops
+    tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none.
+    Of a list or of weeks that scroll only what was in view goes: a copy of their frame goes with them, cuts them where they
+    were cut and fades them there (`Plan.cutting`), and anything scrolled is taken apart (`isScrolled`), since an element
+    out of the page forgets where it was scrolled to. The events area cuts nothing there, so what stands under its foot
+    comes into view as its rows go up. An effect stops
     for good in WebKit once its element is in another place, so each is made anew there in the same task, from the moment the
     clock began.
   - **A slow draw.** Until about when the view that comes was painted last time the clock runs slowly, so the opening is
