@@ -6,9 +6,10 @@
  */
 
 import * as Activation from './activation';
+import { keepEdges } from './edge-fade';
 import type { EmptyDays } from './month';
 import { DOWN, MonthTrack, WEEK, WeekCount, veilWeeks } from './month-track';
-import { type HeldSpan, MonthsHeld, type MonthsHeldHost } from './months-held';
+import { type HeldSpan, type HeldWeeks, MonthsHeld, type MonthsHeldHost } from './months-held';
 import type { Arrival } from './swipe-controller';
 import * as Types from '../config/types';
 import * as Dates from '../utils/dates';
@@ -56,7 +57,7 @@ export interface WeeksPage {
 
 export class WeeksRun {
   private readonly _track = new MonthTrack(
-    () => this._host.renderRoot().querySelector<HTMLElement>('[data-scrolls] > .month-track'),
+    () => this._box,
     (box) => this._weekPx(box),
     (at, rests) => this._scrolled(at, rests),
     () => {
@@ -80,6 +81,10 @@ export class WeeksRun {
     },
   );
 
+  private get _box(): HTMLElement | null {
+    return this._host.renderRoot().querySelector<HTMLElement>('[data-scrolls] > .month-track');
+  }
+
   /** The first week in view, or the one a hand has nearest to it. */
   private readonly _top = new Paging.KeptDay();
   /** The first weekday the weeks were cut by. */
@@ -101,6 +106,8 @@ export class WeeksRun {
 
   /** What the weeks around those in view and the month named were drawn as. */
   private _drawn: { readonly before: number; readonly named: number } | null = null;
+  /** What each of the weeks drawn is filled from, `page` where that is the card's. */
+  private _filled: ReadonlyArray<HeldWeeks | 'page' | undefined> = [];
   /** The first week in view as of when they were last at rest. */
   private readonly _rested = new Paging.KeptDay();
 
@@ -116,7 +123,7 @@ export class WeeksRun {
     private readonly _adopts: (day: Date) => boolean,
     private readonly _sized: () => void,
   ) {
-    this._held = new MonthsHeld(_host);
+    this._held = new MonthsHeld(_host, () => this._cameIn());
   }
 
   /**
@@ -197,18 +204,45 @@ export class WeeksRun {
     if (moved) this._onward = top < this._top.day! ? -1 : 1;
     this._top.day = top;
     this._veil();
+    if (moved) {
+      this._keepEnds(week);
+      // Asked for before they are drawn, so most are there by then.
+      if (!this._host.isInitialLoad()) this._hold();
+    }
     if (moved || rests) this._moved(rests);
   }
 
-  /** Whether what is drawn is no longer right for the weeks in view. */
+  /** What is seen of the weeks around those in view, where the card opens and away from there. */
+  private _endsAt(top: number): { before: number; after: number } {
+    const before = this._before(top);
+    return { before, after: WEEKS_DRAWN.peek - before };
+  }
+
+  /** Has the fades lie on that alone as the weeks are scrolled, too. */
+  private _keepEnds(top: number): void {
+    const ends = this._endsAt(top);
+    if (!this._drawn || ends.before === this._drawn.before) return;
+    this._drawn = { ...this._drawn, before: ends.before };
+    keepEdges(this._box, ends);
+  }
+
+  /**
+   * Takes another month as the one named, where that is all that changed.
+   *
+   * @returns Whether it is another
+   */
+  takesName(): boolean {
+    const named = this._top.day && this._names(this._top.day);
+    if (!named || !this._drawn || named === this._drawn.named) return false;
+    this._drawn = { ...this._drawn, named };
+    return true;
+  }
+
+  /** Whether the weeks drawn are no longer right for those in view, the month named aside. */
   get differs(): boolean {
     if (!this._top.day) return false;
     const top = this._count.weekNumber(this._top.day);
-    return (
-      this._names(this._top.day) !== this._drawn?.named ||
-      this._before(top) !== this._drawn.before ||
-      drawnFrom(this._from, top, this._rows, WEEKS_DRAWN) !== this._from
-    );
+    return drawnFrom(this._from, top, this._rows, WEEKS_DRAWN) !== this._from || this._isStale;
   }
 
   /**
@@ -281,16 +315,18 @@ export class WeeksRun {
     this._top.day = this._count.weekStart(top);
     this._from = drawnFrom(this._from, top, rows, WEEKS_DRAWN);
     const count = rows + 2 * WEEKS_DRAWN.beyond;
-    const before = this._before(top);
-    this._drawn = { before, named: this._names(this._top.day!) };
+    const ends = this._endsAt(top);
+    this._drawn = { before: ends.before, named: this._names(this._top.day!) };
     const from = this._from;
     const paged = this._count.weekNumber(page.start);
     const days: Types.EventsByDay[] = [...page.days];
-    const emptyDays = Array.from({ length: count }, (_week, row): EmptyDays | undefined => {
-      const week = from + row;
-      if (week >= paged && week < paged + rows) return page.emptyDays;
-      const held = this._held.heldWeeks(this._spanOf(week));
+    this._filled = Array.from({ length: count }, (_week, row) =>
+      from + row >= paged && from + row < paged + rows ? 'page' : this._heldIn(from + row),
+    );
+    const emptyDays = this._filled.map((held, row): EmptyDays | undefined => {
+      if (held === 'page') return page.emptyDays;
       if (!held) return undefined;
+      const week = from + row;
       const start = this._count.weekStart(week);
       const end = Dates.addDays(start, 7);
       const own = held.days.filter(({ timestamp }) => {
@@ -308,8 +344,7 @@ export class WeeksRun {
       emptyDays,
       opens,
       shown: this.inView!,
-      before,
-      after: WEEKS_DRAWN.peek - before,
+      ...ends,
     };
   }
 
@@ -332,10 +367,51 @@ export class WeeksRun {
     this._track.syncTrack(this._count.weekNumber(this._top.day));
     this._veil();
     if (this._host.isInitialLoad()) return;
-    if (this._hold()) this._host.requestUpdate();
+    this._hold();
+    if (this._isStale) this._host.requestUpdate();
+    this._settle();
+  }
+
+  /** Makes the weeks they rest on the card's page before they are drawn there, once that is at hand. */
+  rest(): void {
+    if (this._host.isInitialLoad() || !this._settles()) return;
+    this._hold();
+    this._settle();
+  }
+
+  private _settle(): void {
     if (!this._settles()) return;
-    const top = this._top.day;
+    const top = this._top.day!;
     if (this._adopts(top)) this._page.day = top;
+  }
+
+  /** What a week outside the card's page is filled from, as far as it is there. */
+  private _heldIn(week: number): HeldWeeks | undefined {
+    return this._held.heldWeeks(this._spanOf(week));
+  }
+
+  /** Whether any of the weeks drawn would be filled from something else by now. */
+  private get _isStale(): boolean {
+    return this._filled.some((held, row) => {
+      if (held === 'page') return false;
+      const now = this._heldIn(this._from! + row);
+      // What is held no longer, out of view, is right as it was drawn.
+      return now !== undefined && now !== held;
+    });
+  }
+
+  /**
+   * Hears that weeks asked for came, and asks for those that waited for them. Each draw is the whole
+   * card's, so what came past the weeks drawn is drawn with the next one.
+   */
+  private _cameIn(): void {
+    if (!this._top.day || this._from === null || this._host.isInitialLoad()) {
+      this._host.requestUpdate();
+      return;
+    }
+    this._hold();
+    if (this._isStale) this._host.requestUpdate();
+    else this._settle();
   }
 
   /** Whether the weeks rest on others than the card's page. */
@@ -344,7 +420,7 @@ export class WeeksRun {
   }
 
   /** Holds the weeks around those in view, and at rest the page that starts with the one on top. */
-  private _hold(): boolean {
+  private _hold(): void {
     // A page's load goes on past its weeks where a viewer may count more of them than are shown.
     const { config } = this._host.pageLoad(this._top.day!);
     this._span = Math.max(WEEKS_DRAWN.load, this._rows, config._shown?.weeks ?? 0);
@@ -368,7 +444,7 @@ export class WeeksRun {
       spans.push({ first: this._top.day!, days: 7 * this._rows, joins: 'page' });
     }
     const once = new Map(spans.map((span) => [`${span.first.getTime()} ${span.joins}`, span]));
-    return this._held.holdMonths([...once.values()], this._settles());
+    this._held.holdMonths([...once.values()], this._settles());
   }
 
   private _veil(): void {

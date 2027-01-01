@@ -25,9 +25,9 @@ beforeEach(() => {
   const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
   setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]);
 });
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-  stopDays();
+  await stopDays();
 });
 
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
@@ -372,11 +372,10 @@ describe('a month opened out of Year and the browser’s Back', () => {
     expect(history.index).toBe(index + 2);
     // One step between Month and its day moves them (spec B §4.5); a step past Month does not.
     const relay = vi.spyOn(card.element._relay, 'begin');
-    const legs = (leg: string) =>
-      (relay.mock.calls as Array<[{ leg: string; into: boolean }]>)
-        .filter(([move]) => move.leg === leg)
-        .map(([{ into }]) => into);
-    const between = () => legs('day').map((into) => (into ? 'day' : 'month'));
+    const between = () =>
+      (relay.mock.calls as Array<[{ over: string; under: string; into: boolean }]>)
+        .filter(([{ over }]) => over === 'month')
+        .map(([{ into, over, under }]) => (into ? under : over));
     await step(card, -1);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Month', '2026']);
     expect(between()).toEqual(['month']);
@@ -388,13 +387,11 @@ describe('a month opened out of Year and the browser’s Back', () => {
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
     expect(between()).toEqual(['month', 'day']);
     relay.mockClear();
-    const gap = vi.spyOn(card.element._swipe, 'startGap');
     const focus = vi.spyOn(card.element._month, 'takeFocusOn');
     await step(card, -2);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
     await step(card, 2);
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'March']);
-    expect(gap).not.toHaveBeenCalled();
     expect(focus).not.toHaveBeenCalled();
     expect(relay).not.toHaveBeenCalled();
 
@@ -403,7 +400,6 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await vi.advanceTimersByTimeAsync(25);
     await card.settle();
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
-    expect(gap).not.toHaveBeenCalled();
     expect(focus).not.toHaveBeenCalled();
     expect(relay).not.toHaveBeenCalled();
   });

@@ -227,7 +227,15 @@ export class MonthsHeld {
     rests: false,
   };
 
-  constructor(private readonly _host: MonthsHeldHost) {}
+  /**
+   * @param _host - The card
+   * @param _came - Hears that one came, and that others may be asked for now: by the next draw, where
+   *   nobody else does
+   */
+  constructor(
+    private readonly _host: MonthsHeldHost,
+    private readonly _came: () => void = () => _host.requestUpdate(),
+  ) {}
 
   /**
    * Holds these months and no others: asks for those not held yet, or due again, as far as others are
@@ -356,8 +364,7 @@ export class MonthsHeld {
         } else if (![...this._months.values()].some(({ due }) => due)) {
           return;
         }
-        // The next draw asks for a month that waited for this one.
-        this._host.requestUpdate();
+        this._came();
       });
   }
 

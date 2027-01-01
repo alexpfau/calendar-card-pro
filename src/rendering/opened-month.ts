@@ -217,7 +217,7 @@ export class OpenedMonthController {
   private _open(first: Date, keyboard: boolean, settles = true): void {
     const area = this._area;
     // A day the browser goes on to is the view that comes; the month under it is passed by.
-    if (settles) this._host.relay({ leg: 'year', into: true, date: first });
+    if (settles) this._host.relay({ over: 'year', under: 'month', into: true, date: first });
     this._behind = {
       choice: this._host.viewChoice(),
       page: this._pages.pageRequested,
@@ -305,7 +305,7 @@ export class OpenedMonthController {
     const stands = shown === behind.first;
     const cardTop = this._card?.getBoundingClientRect().top;
     if (moves && !this._host.dayIsOpen()) {
-      this._host.relay({ leg: 'year', into: false, date: shown });
+      this._host.relay({ over: 'year', under: 'month', into: false, date: shown });
     }
     if (closeDay) this._host.closeOpenedDay();
     this._putBack();

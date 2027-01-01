@@ -350,8 +350,8 @@ describe('the way between several days that slid and one', () => {
 
   beforeEach(() => {
     played = [];
-    const animate = function (this: HTMLElement, [from, to]: Keyframe[]) {
-      played.push({ on: this, from, to });
+    const animate = function (this: HTMLElement, way: Keyframe[]) {
+      played.push({ on: this, from: way[0], to: way[way.length - 1] });
       return { finished: Promise.resolve(), cancel: () => {}, playState: 'running' };
     };
     Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -359,12 +359,17 @@ describe('the way between several days that slid and one', () => {
 
   afterEach(() => void Reflect.deleteProperty(Element.prototype, 'animate'));
 
-  /** The dates that go by themselves, by their numbers, and how far across, to ten pixels. */
-  const went = (end: 'from' | 'to') =>
-    played.flatMap(({ on: copy, ...ends }) => {
-      const [, by] = /^translate\((\S+)px, /.exec(String(ends[end].transform)) ?? [];
-      return by ? [[Number(copy.textContent), 10 * Math.round(Number(by) / 10)]] : [];
-    });
+  /** The dates that come by themselves, by their numbers, and from how far across, to ten pixels. */
+  const came = () => {
+    // Made anew by another draw before a frame, as the last of them has it.
+    const each = new Map<number, number>();
+    for (const { on: date, from } of played) {
+      const [, by] = /^translate\((\S+)px, /.exec(String(from.transform)) ?? [];
+      const day = Number(date.textContent);
+      if (by && day) each.set(day, 10 * Math.round(Number(by) / 10));
+    }
+    return [...each];
+  };
 
   it('takes the dates in view along, there and back, after a slide in each', async () => {
     const card = await slid({ toolbar: { show: true } });
@@ -405,16 +410,16 @@ describe('the way between several days that slid and one', () => {
     await drag(card, 200);
     expect(seen(card)).toEqual(days(2));
     await pick('day');
-    expect(went('to')).toEqual([
-      [18, 160],
-      [19, 100],
-      [20, 40],
+    expect(came()).toEqual([
+      [18, -160],
+      [19, -100],
+      [20, -40],
     ]);
     // To Friday and back to three days, of which Friday and Saturday were in that week.
     await drag(card, 300);
     await pick('days');
     expect(seen(card)).toEqual(days(3));
-    expect(went('from')).toEqual([
+    expect(came()).toEqual([
       [19, 200],
       [20, 140],
     ]);

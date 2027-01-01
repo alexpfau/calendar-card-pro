@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
-import { type Move, Relay, type RelayHost, monthNameIn } from '../src/rendering/relay';
+import { type Move, Relay, type RelayHost } from '../src/rendering/relay';
+import { LeavingLayer, planOf } from '../src/rendering/relay-layer';
+import { type View, monthNameIn, openingOf } from '../src/rendering/relay-parts';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -72,12 +74,12 @@ const of = (selector: string, property = 'transform', isOver = false) =>
       each.on.matches(selector) &&
       each.property === property &&
       (each.on.getRootNode() instanceof ShadowRoot &&
-        (each.on.getRootNode() as ShadowRoot).host.className === 'gap-copies') === isOver,
+        (each.on.getRootNode() as ShadowRoot).host.className === 'relay-layer') === isOver,
   );
 
 const DAY = new Date(2027, 1, 10);
-const INTO: Move = { leg: 'day', into: true, date: DAY };
-const BACK: Move = { leg: 'day', into: false, date: DAY };
+const INTO: Move = { over: 'month', under: 'day', into: true, date: DAY };
+const BACK: Move = { over: 'month', under: 'day', into: false, date: DAY };
 
 /** Where an element is: `left top width height`, in the card's own pixels. */
 const box = (at: string) => `data-box="${at}"`;
@@ -137,22 +139,20 @@ describe('a relay', () => {
   let frames: FrameRequestCallback[];
   let calm: boolean;
   let hidden: boolean;
-  let weekShown: boolean;
   let editing: boolean;
   const asked: RelayHost = {
     root: () => root,
     isBeingEdited: () => editing,
-    weekShown: () => weekShown,
   };
-  const layers = () => card.querySelectorAll('.gap-copies').length;
+  const layers = () => card.querySelectorAll('.relay-layer').length;
 
   /** What the relay puts in the card: what it took out of it, and the ground that closes in. */
-  const isRelays = (each: Element) => ['gap-copies', ''].includes(each.className);
+  const isRelays = (each: Element) => ['relay-layer', ''].includes(each.className);
   /** What covers a view that leaves: the ground that closes in over it, and what stands still on it. */
   const grounds = () =>
     [
       ...card.querySelectorAll<HTMLElement>('ha-card > div:not([class]) > div'),
-      ...[...card.querySelectorAll('.gap-copies')].flatMap((layer) => [
+      ...[...card.querySelectorAll('.relay-layer')].flatMap((layer) => [
         ...layer.shadowRoot!.querySelectorAll<HTMLElement>('div:not([data-bare])'),
       ]),
     ].filter(({ style }) => style.background !== '' && style.background !== 'none');
@@ -160,7 +160,6 @@ describe('a relay', () => {
   const makeSolid = () => {
     card.style.backgroundColor = 'rgb(255, 255, 255)';
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
   };
   /** Draws a view, as the card does, which takes what is not the card's own with it. */
   const draw = (view: string, again = false) => {
@@ -210,7 +209,7 @@ describe('a relay', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-    [effects, frames, calm, hidden, weekShown, editing] = [[], [], false, false, true, false];
+    [effects, frames, calm, hidden, editing] = [[], [], false, false, false];
     vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
     vi.stubGlobal('matchMedia', () => ({ matches: calm, addEventListener: () => {} }));
     vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
@@ -259,6 +258,54 @@ describe('a relay', () => {
     expect(ends(of('#week-1')[0])[1]).toBe('translateY(-100px)');
     expect(ends(of('#week-0')[0])[1]).toBe('translateY(-100px)');
     // Its foot is at 270 of an area down to 370.
+    expect(ends(of('#week-2')[0])[1]).toBe('translateY(100px)');
+  });
+
+  it('has the day stand still where what it came out of before is no longer there', async () => {
+    const away = () => of('.grid-container').map(ends);
+    await enter();
+    expect(away()).toHaveLength(1);
+    relay.stop();
+    draw(MONTH.replace(/2027-02-(?=0[89]|1[0-4])/g, '2026-02-').replace(/data-at="\d+"/g, ''));
+    relay.begin(INTO);
+    await heldFor();
+    draw(GRID);
+    expect(away()).toEqual([]);
+  });
+
+  it('leaves weeks where they are that are scrolled out of sight, over a list under the month', () => {
+    const weeks = MONTH.split(box('0 50 350 320'))
+      .join(box('0 50 350 220'))
+      .replace(
+        /class="content-container" data-box="[^"]*"/,
+        `class="content-container" ${box('0 50 350 320')}`,
+      )
+      .replace(
+        /<\/div>\s*<\/div>$/,
+        `</div><div class="month-foot" id="list" ${box('0 270 350 100')}></div></div>`,
+      );
+    draw(weeks);
+    relay.begin({ ...INTO, date: new Date(2027, 1, 3) });
+    expect(ends(of('#week-1')[0])[1]).toBe('translateY(200px)');
+    expect(ends(of('#list')[0])[1]).toBe('translateY(200px)');
+    // At 270 and on, where the month's own frame ends.
+    expect(of('#week-2')).toEqual([]);
+  });
+
+  it.each([
+    ['after', '350 50 250 320', 0, 'translateX(250px)'],
+    ['before', '0 50 250 320', 250, 'translateX(-250px)'],
+  ])('sends a list that stands %s its weeks out at its own side', (_side, at, by, goes) => {
+    const moved = MONTH.replace(
+      /data-box="(\d+)/g,
+      (_all, left) => `data-box="${Number(left) + by}`,
+    );
+    const [head, body] = moved.split('<div class="month-container"');
+    draw(
+      `${head.replace(/data-box="\d+ 50 350 320">\s*$/, box('0 50 600 320') + '>')}<div class="month-side" id="list" ${box(at)}></div><div class="month-container"${body}`,
+    );
+    relay.begin(INTO);
+    expect(of('#list').map(ends)).toEqual([[expect.any(String), goes]]);
     expect(ends(of('#week-2')[0])[1]).toBe('translateY(100px)');
   });
 
@@ -347,7 +394,7 @@ describe('a relay', () => {
 
   /** What moves over the day: each side of the month as one, with the card's ground behind it. */
   const overDay = () => {
-    const layer = card.querySelector('.gap-copies')!.shadowRoot!;
+    const layer = card.querySelector('.relay-layer')!.shadowRoot!;
     return live().filter((each) => layer.contains(each.on) && each.property === 'transform');
   };
 
@@ -356,7 +403,7 @@ describe('a relay', () => {
     await heldFor();
     const week = card.querySelector<HTMLElement>('#week-2')!;
     draw(GRID);
-    const layer = card.querySelector<HTMLElement>('.gap-copies')!;
+    const layer = card.querySelector<HTMLElement>('.relay-layer')!;
     expect(layer.inert).toBe(true);
     expect(layer.shadowRoot!.contains(week)).toBe(true);
     // The weeks before, the one pressed, those after.
@@ -373,7 +420,7 @@ describe('a relay', () => {
     expect(of('.month-week', 'opacity')).toEqual([]);
     await heldFor();
     draw(GRID);
-    const layer = card.querySelector('.gap-copies')!.shadowRoot!;
+    const layer = card.querySelector('.relay-layer')!.shadowRoot!;
     const fading = live().filter((each) => layer.contains(each.on) && each.property === 'opacity');
     expect(fading.length).toBeGreaterThanOrEqual(3);
     for (const each of fading) expect(ends(each)[1]).toBe('0');
@@ -396,7 +443,7 @@ describe('a relay', () => {
     await heldFor();
     draw(GRID);
     const comes = of('.day-way-back', 'opacity')[0];
-    const left = card.querySelector('.gap-copies')!.shadowRoot!;
+    const left = card.querySelector('.relay-layer')!.shadowRoot!;
     const copy = live().find(
       (each) =>
         each.property === 'opacity' &&
@@ -444,6 +491,12 @@ describe('a relay', () => {
     set();
     relay.begin(INTO);
     expect([relay.held, relay.settled, relay.runs, effects]).toEqual([null, null, false, []]);
+  });
+
+  it('doesn’t play on a card drawn at a scale, where nothing would be in its place', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(437);
+    relay.begin(INTO);
+    expect([relay.runs, live()]).toEqual([false, []]);
   });
 
   it('ends at once where the page is hidden meanwhile', async () => {
@@ -508,12 +561,47 @@ describe('a relay', () => {
     }
   });
 
+  it.each([
+    ['near their end, where WebKit scrolls them back as it lays out the card', 228],
+    ['anywhere else', 60],
+  ])('keeps the hours where they stand, %s', async (_where, stands) => {
+    relay.begin(INTO);
+    await heldFor();
+    draw(GRID);
+    const area = card.querySelector<HTMLElement>('.content-container')!;
+    let [top, children] = [stands, card.childElementCount];
+    const own = (name: string, get: () => number, set?: (to: number) => void) =>
+      Object.defineProperty(area, name, { configurable: true, get, set });
+    own('clientHeight', () => 372);
+    own('scrollHeight', () => 600);
+    own(
+      'scrollTop',
+      () => {
+        // By the 40 px of the week over them, whenever something came into the card or went.
+        if (card.childElementCount !== children) top = Math.min(top, 600 - 372 - 40);
+        children = card.childElementCount;
+        return top;
+      },
+      (to) => (top = to),
+    );
+    await frame();
+    for (const each of live()) each.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([layers(), area.scrollTop]).toEqual([0, stands]);
+    await frame();
+    expect([relay.runs, area.scrollTop]).toEqual([false, stands]);
+  });
+
   it('leaves nothing behind', async () => {
     await enter();
+    // A date of a view that is gone, with all it stood in.
+    relay['_handed'] = [document.createElement('span')];
+    relay['_sources'] = new Map([['2027-02-10', document.createElement('span')]]);
     for (const each of live()) each.finish();
     await vi.advanceTimersByTimeAsync(0);
     await frame();
     expect([relay.runs, relay.settled, live(), layers()]).toEqual([false, null, [], 0]);
+    expect([relay['_handed'], [...relay['_sources']]]).toEqual([[], []]);
     expect(card.querySelector('[style]')).toBeNull();
   });
 
@@ -530,7 +618,7 @@ describe('a relay', () => {
       expect(px(of('#week-2')[0].way[0])).toBeGreaterThan(90);
       expect(px(of('#week-0')[0].way[0])).toBeLessThan(-90);
       // The day lies under them, first in the card.
-      expect(card.firstElementChild!.className).toBe('gap-copies');
+      expect(card.firstElementChild!.className).toBe('relay-layer');
       // Only the week that was there all along crosses over.
       expect(of('#week-1', 'opacity')).toHaveLength(1);
     });
@@ -571,7 +659,7 @@ describe('a relay', () => {
       expect(color('#week-2')).toBe('rgb(255, 255, 255)');
       // Over the day, and under the weeks.
       expect([...card.children].map(({ className }) => className).slice(0, 2)).toEqual([
-        'gap-copies',
+        'relay-layer',
         '',
       ]);
       relay.stop();
@@ -591,7 +679,7 @@ describe('a relay', () => {
       expect(strips.map((each) => ends(each)[1])).toEqual(['translateY(0px)', 'translateY(0px)']);
       expect(px(strips[0].way[0]) / -160).toBeGreaterThan(0.93);
       expect([...card.children].map(({ className }) => className).slice(0, 2)).toEqual([
-        'gap-copies',
+        'relay-layer',
         '',
       ]);
       // By the same clock as the weeks on it.
@@ -610,7 +698,7 @@ describe('a relay', () => {
           ({ on, property }) => property === 'opacity' && on.querySelector('.grid-container'),
         );
       relay.lift();
-      const layer = card.querySelector('.gap-copies')!.shadowRoot!;
+      const layer = card.querySelector('.relay-layer')!.shadowRoot!;
       expect(layer.querySelector('.grid-container')).not.toBeNull();
       expect(day()).toEqual([]);
       // As long as the last draw took, which the clock runs slowly through.
@@ -670,7 +758,7 @@ describe('a relay', () => {
 
   it('turns around on Back after the draw, the weeks from where they are painted', async () => {
     await enter();
-    const month = card.querySelector('.gap-copies')!;
+    const month = card.querySelector('.relay-layer')!;
     const lower = overDay()[2].on;
     paint(lower, 'matrix(1, 0, 0, 1, 0, 60)', '0.4');
     relay.begin(BACK);
@@ -688,6 +776,22 @@ describe('a relay', () => {
     expect(month.isConnected).toBe(false);
     expect(of('#week-2', 'opacity')).toEqual([]);
     expect(layers()).toBe(1);
+  });
+
+  it('has what comes home on the clock of the draw, where the browser had not begun it by then', async () => {
+    await enter();
+    const comesHome = overDay().map(({ on }) => on);
+    relay.begin(BACK);
+    // No frame in all that time, and so the draw waits no longer.
+    await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
+    const home = live().filter(({ on }) => comesHome.includes(on));
+    expect(home.map(({ startTime }) => startTime)).toEqual(home.map(() => null));
+    relay.lift();
+    const { start } = relay['_clock'];
+    expect(start).not.toBeNull();
+    for (const { startTime } of home) expect(startTime).toBe(start);
+    draw(MONTH);
+    expect(of('#week-2')[0].startTime).toBe(start);
   });
 
   it('has a week that is at the top already stay there', () => {
@@ -714,7 +818,7 @@ describe('a relay', () => {
       draw(MONTH);
       expect(grounds()).toHaveLength(once);
       // The day comes home, with nothing closing over it any more.
-      const day = card.querySelector('.gap-copies')!;
+      const day = card.querySelector('.relay-layer')!;
       await frame();
       relay.begin(INTO);
       expect(day.isConnected).toBe(true);
@@ -741,7 +845,7 @@ describe('a relay', () => {
     it('opens the edges the day is cut at again on a card one sees through', async () => {
       await goBack();
       draw(MONTH);
-      const layer = card.querySelector('.gap-copies')!.shadowRoot!;
+      const layer = card.querySelector('.relay-layer')!.shadowRoot!;
       const boxes = [...layer.querySelectorAll<HTMLElement>('div')].filter(
         (each) => each.style.overflow === 'hidden' && live().some(({ on }) => on === each),
       );
@@ -777,7 +881,7 @@ describe('a relay', () => {
     ['left to right', false, { left: -200, right: 150 }, ['#column-0', '#column-1']],
     ['right to left', true, { left: -150, right: 200 }, ['#column-2', '#column-3']],
   ])('with a year in columns, %s', (_name, isRtl, goes, onLeft) => {
-    const IN: Move = { leg: 'year', into: true, date: DAY };
+    const IN: Move = { over: 'year', under: 'month', into: true, date: DAY };
     const OUT: Move = { ...IN, into: false };
     const all = ['#column-0', '#column-1', '#column-2', '#column-3'];
 
@@ -823,6 +927,21 @@ describe('a relay', () => {
         expect(ends(of(each)[0])[1]).toBe('translateX(0px)');
       }
       relay.stop();
+      // However long the draw takes, its ground is seen to come in until then.
+      relay['_took'].year = 400;
+      draw(MONTH);
+      relay.begin(OUT);
+      const [strip] = effects.filter(
+        ({ on, playState }) => on.style.background && playState === 'running',
+      );
+      const { duration } = strip.effect.getTiming();
+      const late = Number(
+        /\((-?[\d.e-]+)px/.exec(
+          String(strip.way[Math.round((400 / duration) * (strip.way.length - 1))]),
+        )![1],
+      );
+      expect(1 - late / goes.left).toBeGreaterThan(0.1);
+      relay.stop();
       // Nor is there anything left of its ground.
       const bare = [...card.children].filter(({ className }) => className === '');
       expect([live(), layers(), bare]).toEqual([[], 0, []]);
@@ -838,7 +957,7 @@ describe('a relay', () => {
       const records = new MutationObserver(() => {});
       const roots = [
         root,
-        ...[...card.querySelectorAll('.gap-copies')].map((el) => el.shadowRoot!),
+        ...[...card.querySelectorAll('.relay-layer')].map((el) => el.shadowRoot!),
       ];
       for (const each of roots) {
         records.observe(each, { subtree: true, childList: true, attributes: true });
@@ -895,7 +1014,7 @@ describe('a relay', () => {
     };
     const ways: ReadonlyArray<readonly [string, string, string, Move]> = [
       ['a day', MONTH, GRID, INTO],
-      ['a month', columns(), MONTH, { leg: 'year', into: true, date: DAY }],
+      ['a month', columns(), MONTH, { over: 'year', under: 'month', into: true, date: DAY }],
     ];
 
     it.each(ways)('into %s and back', async (_name, from, to, move) => {
@@ -949,7 +1068,7 @@ describe('a relay', () => {
       await enter();
       let isSettled = false;
       void relay.settled!.then(() => (isSettled = true));
-      await vi.advanceTimersByTimeAsync(2 * TIMING.GAP_LOST);
+      await vi.advanceTimersByTimeAsync(2 * TIMING.RELAY_LOST);
       expect([...rests(), isSettled]).toEqual([...over, true]);
     });
 
@@ -962,7 +1081,7 @@ describe('a relay', () => {
       expect(relay.held).toBeNull();
       draw(GRID);
       expect(relay.runs).toBe(true);
-      await vi.advanceTimersByTimeAsync(2 * TIMING.GAP_LOST + 2 * TIMING.FIRST_FRAME_WAIT);
+      await vi.advanceTimersByTimeAsync(2 * TIMING.RELAY_LOST + 2 * TIMING.FIRST_FRAME_WAIT);
       expect([...rests(), isSettled]).toEqual([...over, true]);
       expect(card.querySelector('.grid-container')).not.toBeNull();
       expect(card.querySelector('[style]')).toBeNull();
@@ -970,7 +1089,7 @@ describe('a relay', () => {
 
     it('where the draw it waits for never comes', async () => {
       relay.begin(INTO);
-      await vi.advanceTimersByTimeAsync(2 * TIMING.GAP_LOST);
+      await vi.advanceTimersByTimeAsync(2 * TIMING.RELAY_LOST);
       expect(rests()).toEqual(over);
       expect(card.querySelector('.month-week')!.hasAttribute('style')).toBe(false);
     });
@@ -978,7 +1097,7 @@ describe('a relay', () => {
     it('where a press turned it around', async () => {
       relay.begin(INTO);
       relay.begin(BACK);
-      await vi.advanceTimersByTimeAsync(2 * TIMING.GAP_LOST);
+      await vi.advanceTimersByTimeAsync(2 * TIMING.RELAY_LOST);
       expect(rests()).toEqual(over);
     });
 
@@ -1079,11 +1198,12 @@ describe('a relay', () => {
                 ${[0, 1, 2, 3, 4, 5, 6].map((at) => {
                   const day = `2027-02-${String(1 + week * 7 + at).padStart(2, '0')}`;
                   const top = 70 + week * 100;
-                  return html`<div class="month-date" data-box="${at * 50} ${top} 50 20">
-                    <span class="day" data-box="${at * 50 + 30} ${top} 20 20"
-                      ><span class="day-tile" data-day=${day}>${word}</span></span
-                    >
-                  </div>`;
+                  return html`<div class="month-day" data-day=${day}></div>
+                    <div class="month-date" data-box="${at * 50} ${top} 50 20">
+                      <span class="day" data-box="${at * 50 + 30} ${top} 20 20"
+                        ><span class="day-tile" data-day=${day}>${word}</span></span
+                      >
+                    </div>`;
                 })}
                 ${orFail(fails && week === 1)}
               </div>`,
@@ -1137,9 +1257,13 @@ describe('a relay', () => {
       expect(drawn()).toBe(asMonth);
     });
 
-    it('has the very same weeks where it draws the month after all, with what is new in them', async () => {
+    it.each([
+      ['parted', INTO],
+      // All of it goes as one, and then there is no month on the card for a while.
+      ['left whole, with nothing of the day in it', { ...INTO, date: new Date(2027, 4, 3) }],
+    ])('has the very same weeks where it draws the month after all, %s', async (_how, move) => {
       const before = weeks();
-      relay.begin(INTO);
+      relay.begin(move);
       await heldFor();
       show(month('new'));
       expect(lifted).toBe(true);
@@ -1166,6 +1290,195 @@ describe('a relay', () => {
       show(day());
       expect(weeks()).toEqual([]);
     });
+  });
+});
+
+describe('a view that parts for a day', () => {
+  let area: HTMLElement;
+  const WEDNESDAY = new Date(2027, 1, 10);
+  /** The area at 0, 100, 400 × 400, with what a view draws, each day of it stamped. */
+  const draw = (html: string) => {
+    area.innerHTML = html;
+    for (const el of area.querySelectorAll<HTMLElement>('[data-of]')) {
+      const day = new Date(2027, 1, Number(el.dataset.of)).getTime();
+      Object.assign(el, { calendarCardDaySlot: { kind: 'day', timestamp: day } });
+    }
+  };
+  const port = { left: 0, top: 100, right: 400, bottom: 500 };
+  const open = (view: View, pressed?: string) => {
+    const opens = openingOf(
+      area,
+      port,
+      view,
+      WEDNESDAY,
+      false,
+      pressed ? area.querySelector(pressed)! : undefined,
+    )!;
+    const names = (els: readonly HTMLElement[]) => els.map(({ id }) => id).join(' ');
+    const { before, within, after, across } = opens;
+    return {
+      ...opens,
+      parts: [before, within, after, across].map(names),
+      band: [opens.from, opens.to],
+    };
+  };
+
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const [left, top, width, height] = ((this as HTMLElement).dataset.box ?? '0 0 0 0')
+        .split(' ')
+        .map(Number);
+      return new DOMRect(left, top, width, height);
+    });
+    area = document.createElement('div');
+    area.dataset.box = '0 100 400 400';
+    document.body.append(area);
+  });
+  afterEach(() => {
+    area.remove();
+    vi.restoreAllMocks();
+  });
+
+  const LIST = `<div ${box('0 0 400 800')} id="run">${[8, 9, 10, 11, 12]
+    .map(
+      (day, at) => `<div class="days-part" id="part-${day}" ${box(`0 ${at * 100} 400 100`)}>
+        <table class="day-table" id="day-${day}" data-of="${day}" ${box(`0 ${at * 100} 400 100`)}><tbody><tr>
+          <td class="date-column"><button></button></td></tr></tbody></table></div>`,
+    )
+    .join('')}</div>`;
+
+  it('in rows: what is over the day, the day, what is under it, and none of it out of sight', () => {
+    draw(LIST);
+    const { isSideways, band, parts } = open('agenda');
+    expect([isSideways, band]).toEqual([false, [200, 300]]);
+    // The boxes around the days stay where they are, which the list measures its days from.
+    expect(parts).toEqual(['day-9', 'day-10', 'day-11 day-12', '']);
+  });
+
+  it('in columns: the columns to either side, and what lies over all of them stays', () => {
+    draw(`<div class="column-grid" id="grid" ${box('0 100 400 300')}>
+      <span class="lane-rule" id="rule" ${box('0 200 400 1')}></span>
+      ${[9, 10, 11]
+        .map(
+          (day, at) =>
+            `<div class="day-column" id="day-${day}" data-of="${day}" ${box(`${at * 130} 100 120 300`)}></div>`,
+        )
+        .join('')}</div>`);
+    const { isSideways, band, parts, goesOn } = open('agenda');
+    expect([isSideways, band, goesOn]).toEqual([true, [130, 250], true]);
+    expect(parts).toEqual(['day-9', 'day-10', 'day-11', 'rule']);
+  });
+
+  it('in several days of Grid: beside its hours and under its dates, which are no part of it', () => {
+    const column = (day: number, left: number) =>
+      `<div class="grid-day-body" id="hours-${day}" ${box(`${left} 150 120 600`)}></div>`;
+    draw(`<div class="grid-container" ${box('0 100 400 700')}>
+      <div class="grid-head" ${box('40 100 360 50')}>${[9, 10, 11]
+        .map(
+          (day, at) => `<div class="grid-day-header" id="date-${day}" data-of="${day}"
+            ${box(`${40 + at * 120} 100 120 50`)}></div>`,
+        )
+        .join('')}</div>
+      <div class="grid-axis" id="axis" ${box('0 150 40 600')}></div>
+      <div class="event" id="trip" ${box('40 160 240 20')}><b id="words" ${box('40 160 60 20')}></b></div>
+      ${column(9, 40)}${column(10, 160)}${column(11, 280)}</div>`);
+    const { clip, band, parts, heads } = open('days');
+    expect(clip).toEqual({ left: 40, top: 150, right: 400, bottom: 500 });
+    expect(band).toEqual([160, 280]);
+    // An event over two days is never taken apart.
+    expect(parts).toEqual(['hours-9', 'hours-10', 'hours-11', 'trip']);
+    expect(heads.map(({ id }) => id)).toEqual(['date-9', 'date-10', 'date-11']);
+  });
+
+  it('in a list that goes on in columns: at the nearer edge of the part pressed', () => {
+    const part = (id: string, day: number, left: number, top: number) =>
+      `<div class="list-part" ${box(`${left} ${top} 180 200`)}><table class="day-table" id="${id}" data-of="${day}"
+        ${box(`${left} ${top} 180 200`)}><tbody><tr><td class="date"></td></tr></tbody></table></div>`;
+    draw(`<div class="list-columns" ${box('0 100 400 400')}>${part('nine', 9, 0, 100)}${part('ten', 10, 0, 300)}
+      ${part('again', 10, 200, 100)}${part('eleven', 11, 200, 300)}</div>`);
+    expect(open('agenda').band).toEqual([180, 180]);
+    const { band, parts } = open('agenda', '#again .date');
+    expect(band).toEqual([200, 200]);
+    expect(parts).toEqual(['nine ten', '', 'again eleven', '']);
+  });
+
+  it('as rows where that list has one column', () => {
+    draw(`<div class="list-columns" ${box('0 100 400 400')}><div class="list-part" ${box('0 100 400 100')}>
+      <table class="day-table" id="ten" data-of="10" ${box('0 100 400 100')}></table></div></div>`);
+    expect(open('agenda').isSideways).toBe(false);
+  });
+
+  it('leaves where a scroll comes to rest alone, which a browser would scroll after', () => {
+    draw(`<div class="year"><div class="columns-stops" ${box('0 100 400 400')}><i id="stop" ${box('0 100 100 400')}></i></div>
+      ${LIST}</div>`);
+    expect(open('agenda').parts.join(' ')).not.toContain('stop');
+  });
+
+  it('parts a year for a day at its month, but a list of dates at the day alone', () => {
+    const year = (month: string, more = '') => `<div class="year" ${box('0 100 400 400')}>
+      <section class="${month}" id="feb" ${box('0 250 400 100')}><h3 class="year-month-name"></h3>${more}</section></div>`;
+    const named = (html: string, as: number | string) => {
+      draw(html);
+      for (const el of area.querySelectorAll('.year-month-name, .year-dates-month')) {
+        Object.assign(el, { calendarCardYearMonth: as });
+      }
+    };
+    const opening = () => openingOf(area, port, 'year', WEDNESDAY, false)?.block.id;
+    const first = new Date(2027, 1, 1).getTime();
+    named(year('year-month'), first);
+    expect(opening()).toBe('feb');
+    // Nothing of the month stands for a day that is not in it, or is scrolled away.
+    named(year('year-dates-month').replace('year-month-name', 'year-dates-name'), '2027-2');
+    expect(opening()).toBeUndefined();
+    expect(openingOf(area, port, 'year', WEDNESDAY, true)?.block.id).toBe('feb');
+    const row = `<div class="year-item" id="day" ${box('0 300 400 40')}><button class="year-item-day" data-of="10" ${box('0 300 60 40')}></button></div>`;
+    named(year('year-dates-month', row).replace('year-month-name', 'year-dates-name'), '2027-2');
+    expect(opening()).toBe('day');
+  });
+
+  it('parts nowhere where the day is out of sight', () => {
+    draw(LIST.replace('data-of="10"', 'data-of="20"'));
+    expect(openingOf(area, port, 'agenda', WEDNESDAY, false)).toBeUndefined();
+    draw(LIST.replace(/ 200 400 100/g, ' 900 400 100'));
+    expect(openingOf(area, port, 'agenda', WEDNESDAY, false)).toBeUndefined();
+  });
+});
+
+describe('what is taken out of a grid', () => {
+  it.each([
+    [
+      'the columns of a row of lanes',
+      { gridTemplateColumns: '[dates] 57px 120px 120px', columnGap: '9px' },
+      { gridTemplateColumns: 'subgrid [] []', gridColumnStart: '1' },
+      ['57px 120px 120px', '9px', '', ''],
+    ],
+    [
+      'the rows of a day from where it starts',
+      { gridTemplateRows: '0px 56px 168px 123px', rowGap: 'normal' },
+      { gridTemplateRows: 'subgrid [] []', gridRowStart: '2' },
+      ['', '', '56px 168px 123px', 'normal'],
+    ],
+    ['nothing of its own', {}, { gridTemplateColumns: '40px 40px' }, ['', '', '', '']],
+  ])('keeps %s', (_what, grid, own, kept) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<ha-card><div id="grid"><div id="part"></div></div></ha-card>`;
+    const [card, around, part] = ['ha-card', '#grid', '#part'].map((each) =>
+      root.querySelector<HTMLElement>(each)!,
+    );
+    const box = { left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 } as DOMRect;
+    for (const el of [card, around, part]) el.getBoundingClientRect = () => box;
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el) =>
+      el === part || el === around ? ((el === part ? own : grid) as never) : real(el),
+    );
+    new LeavingLayer(planOf(card, [{ els: [part] }], [])!, root, '', false);
+    const { gridTemplateColumns, columnGap, gridTemplateRows, rowGap } = part.style;
+    expect([gridTemplateColumns, columnGap, gridTemplateRows, rowGap]).toEqual(kept);
+    vi.restoreAllMocks();
+    host.remove();
   });
 });
 
@@ -1212,6 +1525,18 @@ describe('a card on its way to another view', () => {
     card.element.requestUpdate();
     expect(() => card.element.performUpdate()).toThrow('no such thing');
     expect(stop).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['as the card gets another width', 500, true],
+    ['not for a scroll bar that comes with a day', 885, false],
+  ])('ends %s', async (_when, px, ends) => {
+    const card = await cardWithDays({ view: 'month' });
+    const stop = vi.spyOn(card.element._relay, 'stop');
+    for (const target of [card.element, card.root.querySelector('ha-card')!]) {
+      card.resized(target, px);
+    }
+    expect(stop.mock.calls.length > 0).toBe(ends);
   });
 
   it.each(['planner', 'dates', 'columns'])('finds a month’s name in a year of %s', async (mode) => {

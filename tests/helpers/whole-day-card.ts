@@ -4,6 +4,7 @@
  */
 import { vi } from 'vitest';
 
+import { relayEnds } from './relay-ends';
 import * as Constants from '../../src/config/constants';
 import type * as Types from '../../src/config/types';
 import type { EventTimes } from '../../src/interaction/event-times';
@@ -214,6 +215,10 @@ export async function wholeDayCard(
   } as unknown as Types.Hass;
   const settle = async (ms = 0) => {
     await vi.advanceTimersByTimeAsync(ms);
+    if (card._relay?.runs) {
+      await relayEnds(card);
+      await vi.advanceTimersByTimeAsync(ms);
+    }
     for (let turn = 0; turn < 4; turn += 1) {
       await vi.advanceTimersByTimeAsync(0);
       await card.updateComplete;

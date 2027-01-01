@@ -21,9 +21,9 @@ vi.mock('../src/utils/logger', () => ({
 
 answerNullForFocusElsewhere();
 beforeEach(startDays);
-afterEach(() => {
+afterEach(async () => {
   document.documentElement.removeAttribute('lang');
-  stopDays();
+  await stopDays();
 });
 
 type Mounted = Awaited<ReturnType<typeof cardWithDays>>;
