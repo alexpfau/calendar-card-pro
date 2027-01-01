@@ -2,12 +2,45 @@
  * What of a view goes on leaving while the card draws the next one and that comes in (`relay.ts`): its
  * own elements, those in sight, taken out of the card right before the draw and put into a layer with it.
  * They are moved rather than copied, which costs a browser less, and stand in as few groups as there are
- * ways to go. The layer is a root of its own with the card's stylesheets (`newGapLayer`): nothing the card
+ * ways to go. The layer is a root of its own with the card's stylesheets (`newLayer`): nothing the card
  * looks for in itself is found there, and neither a press, focus nor a screen reader gets to it.
  */
 
-import { BARE, CARD, newGapLayer } from './gap-motion';
 import { Motions } from './relay-motions';
+
+/** Stands for the card around its copies: a second `ha-card` would start over, and card-mod with it. */
+const CARD = 'relay-card';
+
+/** What a copy's surroundings draw beside themselves, as a cell its tint. */
+const BARE_TOO = '[data-bare]::before,[data-bare]::after{content:none!important}';
+
+/** The card where a style names it, and not a property such as `--ha-card-border-radius`. */
+const CARD_NAMED = /(^|[^-\w])ha-card(?![-\w])/g;
+
+/** Takes off a copy's surroundings what they draw themselves: they are there for the stylesheet alone. */
+const BARE = {
+  position: 'absolute',
+  display: 'block',
+  boxSizing: 'border-box',
+  margin: '0',
+  padding: '0',
+  border: '0',
+  minWidth: '0',
+  minHeight: '0',
+  maxWidth: 'none',
+  maxHeight: 'none',
+  overflow: 'visible',
+  background: 'none',
+  boxShadow: 'none',
+  mask: 'none',
+  webkitMask: 'none',
+  clipPath: 'none',
+  contain: 'none',
+  opacity: '1',
+  outline: 'none',
+  transition: 'none',
+  animation: 'none',
+} as const;
 
 /** Something with fewer elements goes whole, whatever of it shows. */
 const WHOLE = 200;
@@ -52,6 +85,8 @@ interface Part {
   readonly box: DOMRect;
   /** How many elements go with it. */
   readonly size: number;
+  /** The tracks it shares with the grid around it, which it has no part in once it is out of that. */
+  readonly tracks?: Partial<CSSStyleDeclaration>;
   /** What of it moves, where it doesn't go whole. */
   readonly parts?: readonly Part[];
 }
@@ -84,12 +119,38 @@ const within = (a: Box, b: Box): Box => ({
 
 const childrenOf = (el: Element) => [...(el.children as HTMLCollectionOf<HTMLElement>)];
 
+/** The tracks an element has of the grid around it, in pixels, from the one it starts in. */
+function tracksOf(el: HTMLElement): Partial<CSSStyleDeclaration> | undefined {
+  const own = getComputedStyle(el);
+  const isShared = (tracks: string) => /^subgrid\b/.test(tracks);
+  const [columns, rows] = [own.gridTemplateColumns, own.gridTemplateRows].map(isShared);
+  if (!columns && !rows) return undefined;
+  const grid = getComputedStyle(el.parentElement!);
+  const from = (tracks: string, start: string) =>
+    tracks
+      .replace(/\[[^\]]*\]/g, '')
+      .trim()
+      .split(/\s+/)
+      .slice(Math.max(1, Number(start) || 1) - 1)
+      .join(' ');
+  return {
+    ...(columns && {
+      gridTemplateColumns: from(grid.gridTemplateColumns, own.gridColumnStart),
+      columnGap: grid.columnGap,
+    }),
+    ...(rows && {
+      gridTemplateRows: from(grid.gridTemplateRows, own.gridRowStart),
+      rowGap: grid.rowGap,
+    }),
+  };
+}
+
 /** What of an element shows. */
 function partOf(el: HTMLElement, seen: Box): Part | null {
   const box = el.getBoundingClientRect();
   if (!showsIn(seen, box)) return null;
   const size = el.getElementsByTagName('*').length + 1;
-  const whole = { el, box, size };
+  const whole = { el, box, size, tracks: tracksOf(el) };
   if (size < WHOLE) return whole;
   const { overflowX, overflowY, display } = getComputedStyle(el);
   // A table lays its rows out together.
@@ -163,6 +224,41 @@ function put(el: HTMLElement, box: Box, on: Box): void {
   });
 }
 
+/**
+ * What the weeks are backed by, so no other view shows through them: the card's own color.
+ *
+ * @param card - The card
+ * @returns The color, or nothing for a card one sees through or with a picture on it, where any would
+ *   show as a patch
+ */
+export function groundOf(card: HTMLElement): string {
+  const { backgroundColor, backgroundImage } = getComputedStyle(card);
+  // The fourth value, after a comma or a slash: a color without one is opaque, black among them.
+  const alpha = /(?:^rgba\(.*,|\/)\s*([\d.]+)\s*\)$/.exec(backgroundColor)?.[1] ?? '1';
+  const seenThrough = alpha !== '1';
+  return seenThrough || (backgroundImage && backgroundImage !== 'none') ? '' : backgroundColor;
+}
+
+/** Makes the layer, inert, without putting it on the page or giving it the adopted sheets yet. */
+function newLayer(source: ParentNode): { layer: HTMLElement; root: ShadowRoot } {
+  const layer = document.createElement('div');
+  layer.className = 'relay-layer';
+  layer.inert = true;
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText =
+    'position:absolute;inset:0;margin:0;overflow:hidden;pointer-events:none;z-index:1';
+  const root = layer.attachShadow({ mode: 'open' });
+  const bare = document.createElement('style');
+  bare.textContent = BARE_TOO;
+  root.append(bare);
+  for (const { textContent } of source.querySelectorAll('style')) {
+    const style = document.createElement('style');
+    style.textContent = (textContent ?? '').replace(CARD_NAMED, `$1.${CARD}`);
+    root.append(style);
+  }
+  return { layer, root };
+}
+
 /** What moves of a layer, with where it goes. */
 export interface Mover<G extends Group = Group> {
   readonly el: HTMLElement;
@@ -179,6 +275,7 @@ export class LeavingLayer<G extends Group = Group> {
   private readonly _covers: HTMLElement[] = [];
   /** What brings each element back to where it was. */
   private readonly _returns: Array<() => void> = [];
+  private readonly _marks: Comment[] = [];
   private readonly _layer: HTMLElement;
   private readonly _root: ShadowRoot;
   private readonly _origin: Box;
@@ -197,7 +294,7 @@ export class LeavingLayer<G extends Group = Group> {
     private readonly _ground: string,
     isUnder: boolean,
   ) {
-    const { layer, root: own } = newGapLayer(root);
+    const { layer, root: own } = newLayer(root);
     if (isUnder) layer.style.zIndex = '0';
     [this._layer, this._root] = [layer, own];
     const frame = around.get(card)!;
@@ -235,7 +332,7 @@ export class LeavingLayer<G extends Group = Group> {
       this.movers = groups.map(({ group, parts }) => {
         const mover = this._moverIn(group);
         const { shellOf, boxes } = holderIn(mover, group.clip ?? this._origin);
-        const move = ({ el, box, parts: inside }: Part): void => {
+        const move = ({ el, box, tracks, parts: inside }: Part): void => {
           if (inside) {
             boxes.set(el, box);
             for (const part of inside) move(part);
@@ -244,6 +341,7 @@ export class LeavingLayer<G extends Group = Group> {
           const parent = el.parentElement!;
           const holder = shellOf(parent);
           const mark = document.createComment('');
+          this._marks.push(mark);
           const style = el.getAttribute('style');
           const [before, after] = [
             besideOf(el.previousElementSibling),
@@ -260,6 +358,7 @@ export class LeavingLayer<G extends Group = Group> {
           holder.append(el);
           if (after) holder.append(after);
           put(el, box, boxes.get(parent)!);
+          Object.assign(el.style, tracks);
         };
         for (const part of parts) move(part);
         return { el: mover, group };
@@ -338,10 +437,27 @@ export class LeavingLayer<G extends Group = Group> {
     }
   }
 
+  /** Whether the card still has a place for any of it, as after a draw of the same view. */
+  get isMissed(): boolean {
+    return this._marks.some(({ isConnected }) => isConnected);
+  }
+
   /** Puts all of it back where it was, for a draw that showed the same view after all. */
   giveBack(): void {
     for (const back of this._returns) back();
     this.end();
+  }
+
+  /** Moves all of it up or down, as the card under it moved the other way. */
+  shift(by: number): void {
+    const { right, bottom, left, top } = this._origin;
+    Object.assign(this._layer.style, {
+      inset: 'auto',
+      left: '0',
+      top: `${by}px`,
+      width: `${right - left}px`,
+      height: `${bottom - top}px`,
+    });
   }
 
   end(): void {

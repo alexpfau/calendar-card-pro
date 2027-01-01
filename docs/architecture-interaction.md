@@ -207,16 +207,12 @@ popover to open at.
 
 ### Motion Ownership
 
-`SwipeController` owns one `MotionOwner` per card. A gap, swipe, or view step takes a
+`SwipeController` owns one `MotionOwner` per card. A swipe, a page or a change of view takes a
 ticket before it paints, and whatever begins next ends the one before with all it holds.
-Timers and effect completions act only on their own ticket. An owed step records ownership
-even without a gap: it can replace an arrival or a form fade started by its own draw, but
-cannot take over a newer request made while it waited. A configuration update can retire the
-gap without dropping the step if the route survives. A swipe's ticket clears both its body and
-week offsets when another motion takes over. The Columns close probes the running opening
-before taking over, so Back can consume the step without animating.
+Timers and effect completions act only on their own ticket. A swipe's ticket clears both its body and
+week offsets when another motion takes over.
 
-Year, Month and an opened day give way to one another by the
+A view and the day or the month opened under it give way to one another by the
 [relay](/architecture-rendering#an-opened-day), which has no ticket: it ends whatever the owner holds as it
 begins (`SwipeController.retire`), and moves other elements than a page or a swipe does.
 

@@ -1178,6 +1178,8 @@ it('is the day open over the list, not the row behind it', async () => {
   const card = await mount({ time_grid: { scroll: 'off' } });
   scrollTo(card, 'Dec 14 c');
   card._day.openDay(new Date('2026-12-10T00:00:00'), false);
+  // The list parts for it first, and the draw waits for that frame.
+  await vi.advanceTimersByTimeAsync(Constants.TIMING.FRAME);
   await settle([card]);
   expect(card._day.dayIsOpen).toBe(true);
   await show(card, 'grid');

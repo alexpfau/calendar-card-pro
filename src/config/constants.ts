@@ -192,15 +192,8 @@ export const TIMING = {
   /** How long new content takes to arrive once it is drawn. */
   SWIPE_ARRIVAL: 220,
 
-  /** How long a day takes to open out of what was pressed, and the view behind to come back. */
-  STEP: 260,
-
-  /** How long a month's weeks take to part around a day, or to close again (`gap-motion.ts`). */
-  GAP: 340,
-  /** How long what they part from, or close over, takes to come or go. */
-  GAP_FADE: 200,
-  /** How long they wait for the card to draw what comes next before they give up. */
-  GAP_LOST: 1500,
+  /** How long a view on its way out waits for the card to draw the next before it gives up (`relay.ts`). */
+  RELAY_LOST: 1500,
 
   /** A frame of the browser's at 60 a second: how far in a motion is as its second frame shows. */
   FRAME: 16,
@@ -415,16 +408,6 @@ export const UI = {
    * blank card for one.
    */
   ARRIVAL_OPACITY: 0.25,
-
-  /**
-   * How large a day begins as it opens, and the view behind as the day closes: smaller for a step into
-   * the card, larger for one back out of it. The view passes the edge it is cut at, never a day.
-   */
-  STEP_INTO_SCALE: 0.8,
-  STEP_OUT_SCALE: 1.08,
-
-  /** Half of what the name of a day takes of its line at most, as that step finds its middle. */
-  STEP_WORDS: 100,
 
   /**
    * Card width, in CSS pixels, from which the view switcher names its entries in words rather than

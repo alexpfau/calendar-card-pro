@@ -8,6 +8,7 @@ import { daySlotOn } from './activation';
 import { drawnScale } from './edge-fade';
 import { focusDate } from './grid-overlaps';
 import { DEV_READING_TRACE, readingPlaced, recordingReading } from './reading-trace';
+import { hoursIn } from './relay-parts';
 import { seenIn } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -374,6 +375,38 @@ export class GridRoom {
     this._retireReading();
     this._place = null;
     this._handledAt = -Infinity;
+  }
+
+  /**
+   * Has a day out of several open at the hour somebody scrolled those to, and anew where nobody did.
+   *
+   * @param day - The day, as `YYYY-MM-DD`
+   */
+  keepHour(day: string): void {
+    const area = this._area;
+    // What one day keeps of its hours is from before, where the several ones scroll by themselves.
+    const scrolled = area && area.scrollTop > 1 ? hoursIn(area)?.minuteAt : null;
+    const minute = this.placesHours ? this._place?.minute : scrolled;
+    this.placeAgain();
+    if (minute != null) this._place = { key: day, today: getLocalDateKey(new Date()), minute };
+  }
+
+  /** The minute somebody scrolled one day's hours to, or null where nobody did. */
+  get minuteRead(): number | null {
+    return this._place?.minute ?? null;
+  }
+
+  /**
+   * Has several days stand at an hour, where they keep no place of their own.
+   *
+   * @param minute - The minute of the day at the top
+   */
+  standAt(minute: number): void {
+    const area = this._area;
+    const hours = area && !this._host.wholeDay() && hoursIn(area);
+    if (!hours) return;
+    if (minute === -Infinity) area.scrollTop = 0;
+    else area.scrollTop += ((minute - hours.minuteAt) * hours.perMinute) / drawnScale(area);
   }
 
   /** Anchors the first real hours of this Day draw, not the loading placeholder. */

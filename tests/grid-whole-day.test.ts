@@ -176,6 +176,27 @@ describe('where the hours stand', () => {
     expect(card.top()).toBe(OPENS);
   });
 
+  it('keeps the hour somebody scrolled to from several days to one of them, and back', async () => {
+    const card = await wholeDayCard([DENTIST]);
+    const open = async () => {
+      card.card._day.openDay(on(0, 0, 1));
+      await card.settle(500);
+    };
+    const leave = async () => {
+      card.card._day.leaveDay();
+      await card.settle(500);
+    };
+    await card.scroll(700);
+    await open();
+    expect([card.card._day.dayIsOpen, card.top()]).toEqual([true, 700]);
+    await leave();
+    expect(card.top()).toBe(700);
+    await open();
+    await card.scroll(600);
+    await leave();
+    expect(card.top()).toBe(600);
+  });
+
   it('stands at the first set hour again on a new day', async () => {
     const card = await wholeDayCard([DENTIST]);
     await card.scroll(700);

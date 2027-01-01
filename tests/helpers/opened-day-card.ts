@@ -161,8 +161,8 @@ export async function cardWithDays(
   const settle = async () => {
     for (let pass = 0; pass < 4; pass += 1) {
       await vi.advanceTimersByTimeAsync(0);
-      // A month that parts, or closes, has its next draw wait for a frame.
-      while (element._swipe.gapHeld) await vi.advanceTimersByTimeAsync(TIMING.FRAME);
+      // A view that parts, or closes, has its next draw wait for a frame.
+      while (element._relay.held) await vi.advanceTimersByTimeAsync(TIMING.FRAME);
       await element.updateComplete;
     }
   };
@@ -224,9 +224,9 @@ export async function cardWithDays(
       await settle();
     },
     /** Tells what watches an element that its size changed. */
-    resized: (target: Element) => {
+    resized: (target: Element, to = width) => {
       for (const { watched, callback } of ReportingResizeObserver.instances) {
-        if (watched.includes(target)) callback([{ target, contentRect: { width, height: 0 } }]);
+        if (watched.includes(target)) callback([{ target, contentRect: { width: to, height: 0 } }]);
       }
     },
     day: (): string | null => element._day._drawn,

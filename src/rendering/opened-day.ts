@@ -18,18 +18,16 @@ import { TemplateResult, html, nothing } from 'lit';
 
 import * as Activation from './activation';
 import { FILL_CARD } from './card-size';
-import type { GapAt } from './gap-motion';
 import * as GridRender from './grid';
 import type { GridRoom } from './grid-room';
 import * as Leaves from './leaves';
 import type { RowPlace } from './list-columns-controller';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
-import { OwedStep, type OwedStepHost } from './owed-step';
 import type { PagesController } from './pages-controller';
 import { DEV_READING_TRACE, readingLanded, readingPressed } from './reading-trace';
 import type { Move } from './relay';
-import type { Arrival, StepPlace } from './swipe-controller';
+import type { Arrival } from './swipe-controller';
 import * as Toolbar from './toolbar';
 import type { VisitIntent } from './visit-fence';
 import {
@@ -87,7 +85,7 @@ const SCREEN_HEAD =
 //-----------------------------------------------------------------------------
 
 /** What the opened day asks of the card. */
-export interface OpenedDayHost extends OwedStepHost {
+export interface OpenedDayHost {
   cardRightToLeft(): boolean;
   /** The declarations the view behind writes for the card's own height, none where it has none. */
   cardSize(): Record<string, string>;
@@ -217,6 +215,9 @@ export class OpenedDayController {
     /** The month its heading named, where the view was Month. */
     readonly month: Date | null;
     readonly weekdays?: MonthRender.DayWeekdays;
+    /** The hour the day opened at, where that was somebody's, and the one it was left at. */
+    minute?: number | null;
+    leftAt?: number | null;
   } | null = null;
 
   /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
@@ -230,12 +231,6 @@ export class OpenedDayController {
 
   /** Where on the screen that left the card, where the dashboard moved for it. */
   private _broughtTo: number | null = null;
-
-  /** The step into the day or out of it, still to be played once that is drawn and measured. */
-  private readonly _step = new OwedStep(this._host);
-
-  /** What was pressed for a day, where it stood: the browser's Forward opens it from there again. */
-  private _cameFrom: { readonly day: string; readonly at: StepPlace | null } | null = null;
 
   /**
    * Whether the day on screen is the one that was opened, which is said with what it is, by what takes
@@ -435,7 +430,7 @@ export class OpenedDayController {
     }
     const key = FormatUtils.getLocalDateKey(day);
     const month = this._monthOn();
-    if (moves && month) this._relay(true, day, month);
+    if (moves) this._relay(true, day, month, from);
     const card = this._card;
     const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
     this._held = set || !card || card.offsetHeight <= 0 ? null : card.offsetHeight;
@@ -451,10 +446,6 @@ export class OpenedDayController {
       month,
       weekdays: month ? this._month.dayWeekdays() : undefined,
     };
-    const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
-    const at = from ? this._host.stepPlace(from) : again;
-    this._cameFrom = { day: key, at };
-    if (moves && !month) this._step.askStep(true, at, this._gapAt(day));
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -462,7 +453,9 @@ export class OpenedDayController {
     this._cold = this._host.dayComplete(key) ? null : key;
     this._at = location.pathname;
     this._returned = null;
-    this._room.placeAgain();
+    if (this._host.layoutView() === 'grid') this._room.keepHour(key);
+    else this._room.placeAgain();
+    this._behind.minute = this._room.minuteRead;
     if (this._host.layoutView() === 'month') {
       this._readingTicket = {};
       this._room.beginReading(key, this._readingTicket);
@@ -500,7 +493,6 @@ export class OpenedDayController {
     this._open(day, true);
     // The card at full size grows by itself.
     this._focus = null;
-    this._step.dropStep();
     this._owesEntry = true;
   }
 
@@ -521,10 +513,9 @@ export class OpenedDayController {
     }
     const drawn = this.dayDrawn;
     const month = drawn && (this._backInMonth(drawn)?.month ?? this._monthOn());
-    if (drawn && month) this._relay(false, drawn, month);
+    if (drawn) this._relay(false, drawn, month);
     const day = this._close();
     if (!day) return false;
-    if (!month) this._step.askStep(false, null, this._gapAt(day));
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     this._pages.sayDates();
@@ -552,15 +543,37 @@ export class OpenedDayController {
     this._close();
   }
 
-  /** Has the month and the day give way to one another (`relay.ts`), before either is drawn. */
-  private _relay(into: boolean, date: Date, month: Date): void {
-    const named = (day: Date) => Paging.pageKey(day).slice(0, 7);
-    this._host.relay({ leg: 'day', into, date, renames: named(date) !== named(month) });
+  /** Has the view behind and the day give way to one another (`relay.ts`), before either is drawn. */
+  private _relay(into: boolean, date: Date, month: Date | null, pressed?: Element): void {
+    const view = this._host.layoutView();
+    const over = view === 'grid' ? 'days' : view === 'list' || view === 'column' ? 'agenda' : view;
+    this._host.relay({
+      over,
+      under: 'day',
+      into,
+      date,
+      pressed,
+      renames: this._renames(date, month),
+    });
   }
 
-  /** Out of several days of Grid their dates go along with the one opened (`GapMotion`). */
-  private _gapAt(date: Date): GapAt | undefined {
-    return this._host.layoutView() === 'grid' ? { date } : undefined;
+  /** What the heading said over the view behind, as a day opened. */
+  private _headed = '';
+
+  /** Whether the heading names another month over the day than over the view behind it. */
+  private _renames(date: Date, month: Date | null): boolean {
+    if (month) return Paging.pageKey(date).slice(0, 7) !== Paging.pageKey(month).slice(0, 7);
+    const said = this._host.renderRoot()?.querySelector('.toolbar-month-text')?.textContent ?? '';
+    if (!this.dayIsOpen) {
+      this._headed = said;
+      const language = this._host.effectiveLanguage();
+      const [long, short] = (['long', 'short'] as const).map((form) =>
+        Paging.monthHeadingText(Paging.monthHeadingParts(date, language, form)),
+      );
+      // A narrow heading draws the short form and says the long one after it.
+      return ![long, short, short + long].includes(said.trim());
+    }
+    return said !== this._headed;
   }
 
   /** Lets go of the day drawn. */
@@ -573,8 +586,8 @@ export class OpenedDayController {
     this._waited = false;
     this._overHours = 0;
     this._readingTicket = undefined;
+    if (this._behind) this._behind.leftAt = this._room.minuteRead;
     this._room.leaveScroll();
-    this._step.dropStep();
     ignoreEscape(this._opened);
     this._unguard?.();
     this._unguard = undefined;
@@ -1251,12 +1264,6 @@ export class OpenedDayController {
     if (this._readingTicket && this.dayIsOpen && !this.dayPending && this._drawn !== null) {
       this._room.readingHandoff(this._readingTicket, this._host.dayComplete(this._drawn));
     }
-    this._step.stepDrawn();
-  }
-
-  /** Plays the step owed, once the card has drawn and measured (`OwedStep.playStep`). */
-  playStep(): void {
-    this._step.playStep();
   }
 
   /**
@@ -1341,6 +1348,11 @@ export class OpenedDayController {
       if (!this._host.daysRunOn()) area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
       this._room.leaveScroll();
+      // The hour in sight stays so, whichever of the two somebody scrolled.
+      const { leftAt: left = null } = behind;
+      if (this._host.layoutView() === 'grid' && left !== null && left !== behind.minute) {
+        this._room.standAt(left);
+      }
       requestAnimationFrame(() =>
         requestAnimationFrame(() => area.style.removeProperty('overflow-anchor')),
       );
@@ -1372,7 +1384,6 @@ export class OpenedDayController {
       if (!stands && !onScreen(target))
         target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
-    if (target) this._step.settleAround(target);
     focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
   }
 

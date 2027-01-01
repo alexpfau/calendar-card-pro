@@ -31,7 +31,7 @@ import {
   useViewMotion,
 } from './helpers/view-motion';
 import { settle } from './helpers/zero-impact';
-import { TIMING, UI } from '../src/config/constants';
+import { TIMING } from '../src/config/constants';
 import { fromFirstFrame } from '../src/utils/switch-motion';
 
 vi.mock('../src/utils/logger', () => ({
@@ -192,34 +192,22 @@ interface Inside {
 const inside = (card: Card) => card as unknown as Inside;
 
 describe('where the lists come or go with it', () => {
-  it('a day still grows out of its date, and the view settles, the lists in the same block', async () => {
+  it('a day and the view behind it come by the relay alone', async () => {
     const card = await mounted('open', 1000);
     taken();
     inside(card)._day.openDay(new Date());
     inside(card)._sidebarShown = false;
     await rest(card);
-    expect(taken()).toMatchObject([
-      {
-        part: 'content-container',
-        from: `scale(${UI.STEP_INTO_SCALE}) at 0.25`,
-        ms: TIMING.STEP,
-        held: true,
-      },
-    ]);
+    expect(taken()).toEqual([]);
+    expect($(card, '.grid-day-body')).not.toBeNull();
     inside(card)._day.leaveDay();
     inside(card)._sidebarShown = true;
     await rest(card);
-    expect(taken()).toMatchObject([
-      {
-        part: 'todo-dock',
-        from: `scale(${UI.STEP_OUT_SCALE}) at 0.25`,
-        ms: TIMING.STEP,
-        held: true,
-      },
-    ]);
+    expect(taken()).toEqual([]);
+    expect($(card, '.todo-dock .content-container')).not.toBeNull();
   });
 
-  it('restores Year and its list dock without a generic step when the geometry is unavailable', async () => {
+  it('restores Year and its list dock by the relay alone', async () => {
     const card = await mounted('open', 1000);
     await pickEntry(card, 'year');
     taken();

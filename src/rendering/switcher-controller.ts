@@ -80,7 +80,7 @@ export interface SwitcherHost {
   setPreviewChoice(choice: Types.SwitcherEntry, again?: boolean): void;
   /** Has the card's body arrive as it is next drawn (`SwipeController.queueBodyArrival`). */
   queueBodyArrival(side: SwitchSide | undefined): void;
-  /** Has Grid's dates go along between several days and one (`GapMotion`); whether they do. */
+  /** Has Grid's several days and its one give way to one another (`relay.ts`); whether they do. */
   startColumns(into: boolean): boolean;
   reconcileDock(switchingView: boolean): void;
   refitPage(): void;

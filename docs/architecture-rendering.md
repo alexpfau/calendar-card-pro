@@ -986,20 +986,34 @@ state on the card and nowhere else.
   Where another day is of another week, the row turns with it (`week-slide.ts`): it goes along under a finger, springs back
   and comes in from the same side, all as a second part of the one motion `SwipeController` owns, so whatever ends that ends
   both. Until that day has loaded it keeps the week drawn, as the days do. Within a week only its mark moves.
-- **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
-  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Out of a month it is
-  the relay below instead. Every way
-  in and out runs through `_open` and `_leave`, which ask for the step (`owed-step.ts`). It begins right after the draw, in
-  the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
-  first, whatever asked for the draw. Where the lists beside the calendar come or go with it, they are in
-  what grows or settles, around the card's title where that stays in its place. A scaled box measures
-  otherwise, so a later draw finds the step held
-  where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
-  the day and the view are simply there, and a full-size card that opens on a day grows by itself.
-- **Year, Month and Day give way to one another by a relay** (`relay.ts`), out of a year into its month, out of a
-  month into its day, and both ways back. The view one goes deeper from lies over the one it opens: a month parts
-  under the week pressed and uncovers the day, a year parts under the month pressed, or to the sides in Columns, and
-  uncovers the month. On the way back they close over it.
+- **A view and what opens under it give way to one another by a relay** (`relay.ts`): a year and its month, and any
+  view and its day, in both directions, Grid's own change between several days and one included. The view one goes
+  deeper from lies over the one it opens and parts at what was pressed. On the way back it closes over it. Every way in and
+  out of a day runs through `_open` and `_leave` (`opened-day.ts`), which ask for it.
+  - **Where a view parts** (`relay-parts.ts` › `openingOf`). A view says one thing alone: the band that opens, the row or
+    the column of the day or the month pressed. The rest is told by where things stand, the same for every view: what lies
+    before the band goes one way, what lies after it the other, and what reaches over it stays and fades. So a new view
+    joins by the selector of its days (`BLOCKS`), and of what stays at its edges (`NAMES`).
+
+    | The view has                                          | It parts     | What opens under it         |
+    | ----------------------------------------------------- | ------------ | --------------------------- |
+    | rows: Month, Planner, Dates, List, Summary            | up and down  | rises as the opening grows  |
+    | columns: Month Columns, Day Cards, Column List, Grid  | to the sides | stands still                |
+    | nothing on the screen for that day, as after a search | nowhere      | stands still under the fade |
+
+    A column of Grid or of Day Cards stays in its place and gives way to the day there. Any other goes with the rows
+    before it, or to its nearer side. A list beside a month's weeks goes down with the lower ones, as one piece.
+
+  - **Several days of Grid and one** show the same hours in the same place, as far as they are as tall in both. The hour
+    somebody scrolled to stays at the top, in and back (`GridRoom.keepHour`, `standAt`). What is left between the two, by
+    the dates over the several days or a shorter hour on a narrow card, the day's hours go within the same clock
+    (`_alignHours`). Both are drawn by one template, so the one that comes is keyed anew (`Relay.lifted`): Lit would
+    otherwise draw it into the elements the relay has taken.
+  - **What must not move.** What a list measures its days from, and what a scroll comes to rest by, stay where they are
+    (`HOLDERS`, `STOPS`): WebKit scrolls after a snap point that is moved by a transform. Whatever else measures while
+    pieces are on their way does it at rest (`Relay.atRest`), as a list of dates does.
+  - **A page that scrolls.** A day opened far down a long list has the dashboard scroll the card's top into view in the same
+    draw. What leaves keeps its place on the screen (`LeavingLayer.shift`), and what is out of sight takes no part.
   - **One progress.** Everything goes by one curve and one clock (`relay-motions.ts`), and only how far each part goes
     differs. What lies underneath is one sheet and is never faded: it rises by the whole opening as that grows, so it
     looks as if it had been there all along. Under columns that part to the sides it stands still. What parts above it has the
@@ -1014,7 +1028,8 @@ state on the card and nowhere else.
   - **Draw.** Right before the card's elements change (`Relay.lift`, from `render`) the pieces in sight are taken out of
     them, into a layer over the card or, on the way back, under it (`relay-layer.ts`): the elements themselves, which
     costs a browser less than copies, in one group for each way there is to go. The layer is a shadow root of its own
-    with the card's stylesheets, so nothing the card looks for in itself is found there, and it is inert. An effect stops
+    with the card's stylesheets, so nothing the card looks for in itself is found there, and it is inert. What shares the
+    tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none. An effect stops
     for good in WebKit once its element is in another place, so each is made anew there in the same task, from the moment the
     clock began.
   - **A slow draw.** Until about when the view that comes was painted last time the clock runs slowly, so the opening is
@@ -1024,14 +1039,19 @@ state on the card and nowhere else.
     refused. In WebKit an effect begins late by as long as the frame that hands it over takes to paint, which the clock
     allows for (`STARTS_LATE`).
   - **What both views draw** goes from where the one has it to where the other does (`_carry`, `_goOn`): each date of the
-    week by its day, the weekdays, the title where it says the same, and ‹ ⌂ ›. The way back, the mode button and a day's
+    week by its day, the weekdays, the title where it says the same, and ‹ ⌂ ›. A week of Month is the same week over the
+    day and crosses over as one. Any other view's date is handed over at once and passes over what still leaves (`_hand`),
+    and the rest of the week comes last. The way back, the mode button and a day's
     facts belong to one view, and what stood there is gone before anything else shows. A day's all-day row comes last
     and goes first.
   - **Less to draw.** A small month whose Day List runs on draws only the days that can be in sight until it is in
     (`daysNear`), and the rest once that is painted. The list keeps its place as days come in above it. A far day can
     only rest without boxes (`MonthDays.restFar`) once it was laid out and its height is known, which is what this
-    first draw has no time for, so the two follow one another.
-  - **Ending it.** A configuration, an edit, a hidden page, less motion asked for, the card leaving or a view nobody
+    first draw has no time for, so the two follow one another. Grid's hours
+    out of sight and the days beside those in view wait as well (`CalendarCardPro._drawUnseen`).
+  - **A card drawn at a scale** shows what it draws at once (`Relay._staysStill`): what is taken out of it is laid out in the
+    card's pixels and measured in the screen's.
+  - **Ending it.** A configuration, an edit, another width, a hidden page, less motion asked for, the card leaving or a view nobody
     asked the relay for ends it with what the card draws (`Relay.stop`). Back before the draw brings the pieces home from
     where they are painted. Back after it has the view that left come home from its layer, and the card draws it right there.
   - **It always ends.** A step that fails, or a draw of the card's own that does, ends it too, and what was taken out for
@@ -1041,33 +1061,6 @@ state on the card and nowhere else.
     is in (`Relay.settled`, `CalendarCardPro._bringsNews`); whatever a press asks for is drawn at once. What measures
     during a move does so with every piece at rest (`Relay.atRest`), or weeks on their way in would read as weeks that
     have to scroll. A step through the browser's history past Month, from the day to Year or back, moves nothing.
-- **The gap** (`gap-motion.ts`) opens one day out of Grid's several, below. What moves is copies, so the browser
-  can go on moving them however long the card takes to draw: on the way in they are under way before the day is worked
-  out, on the way back the day begins to fade and stays in sight until the days are there. A card one sees through, or one
-  drawn at a scale, has the step above as well. The draw waits for the one frame that hands them over
-  (`CalendarCardPro.scheduleUpdate`), or `FRAME_WAIT` where the browser gives none. They stand in a shadow root of their
-  own inside the card, with its stylesheets, so no selector of the card's finds them and no press, focus or screen reader
-  gets to them. A gap moves only by `transform` and `opacity`; anything else is drawn by the page and stutters.
-  `SwipeController` owns the gap as it owns every motion of the days, one at a time: whatever begins next, a
-  page, a view, another step, another configuration or the card leaving, ends it at once with every copy. Where the card
-  never draws what it leads to, it ends by itself (`GAP_LOST`).
-- **One day out of Grid's several**, by the mode menu (`SwitcherController.redraw`, `SwipeController.startColumns`) or by
-  a press on a date, has no weeks to part. Day reveals from the visible bounds of its date's column and closes into
-  that column on the way back (`_gridAperture`). The hour gutter stays put, and lanes reveal together without scaling
-  their contents. Each layout measures its own usable field, with or without hour labels. An offscreen or partly hidden
-  column leaves the original fade, as does a column that would overlap Day's hour gutter. Back during the reveal skips
-  the outgoing copy rather than showing an unclipped Day.
-  The date over each column still goes
-  to the week over the one day, and back (`_leaveColumns`, `_returnToColumns`), larger or smaller on its way since the two rows write them in
-  different sizes. Only dates on the screen go, as days that slide are drawn beside those too, and a date of another
-  week than the one day's fades where it stands. On the way back a month's short name comes after its date, which would
-  pass over it, and the filters in the toolbar go to their new place beside a heading of another length.
-  Where the dates land is read once the whole draw is done (`SwipeController.syncGap`, from `performUpdate`): what puts the
-  days back where they were scrolled runs in `updated`, and which rows stay at the top is read then too
-  (`ScrollController.pinNow`), or a row drawn on from one day would be taken for scrolled away.
-- **Where a place moves meanwhile**, by another width, a later draw or a place of reading given back late
-  (`ReadingPlace.settleLate`), a gap ends at once: every date a copy goes to is looked at (`GapMotion.check`), as are the
-  grid bounds used for the reveal. A date under the hour axis takes no part, as its copy would not go under it.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
