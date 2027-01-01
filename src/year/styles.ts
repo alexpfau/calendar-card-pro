@@ -27,6 +27,12 @@ export const yearStyles = css`
     hyphens: manual;
   }
 
+  /* An i stands for a dot or a place here. In italics, even an empty one has the browser load that font
+     as Year is drawn, and work out the styles of the whole page again (backlog item 1131). */
+  .year-view .content-container i {
+    font-style: normal;
+  }
+
   /* It would cut what is drawn around a month's name or a row of Dates at its own edge. That grows with
      the text, and ends where the card does. */
   .year-view .content-container:not(:has(.year-columns)) {

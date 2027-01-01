@@ -2206,6 +2206,9 @@ class CalendarCardPro extends LitElement {
     spares?: number[];
   } | null = null;
 
+  /** The same for the last few of what that depends on, for a view that is gone back to. */
+  private readonly _monthFits = new Map<string, NonNullable<CalendarCardPro['_monthFit']>>();
+
   /**
    * Fingerprint of the configuration last set, which keys this device's remembered view.
    * See `utils/view-choice.ts`. Always null for the overlay's card, which keys nothing there, so
@@ -14362,6 +14365,8 @@ class CalendarCardPro extends LitElement {
     const menu = todoOnly ? undefined : this._modes.modeMenu();
     // Before the chips, which are known by it.
     this._modeWord = menu?.label ?? '';
+    // A view come back to was measured before.
+    this._monthFit = this._monthFits.get(this._monthFitSignature()) ?? this._monthFit;
     const legend = this._calendarFilter.filterLegend();
     const chipsShown = legend !== undefined && !legend.folded;
     this._chipsBeside = chipsShown;
@@ -15726,6 +15731,9 @@ class CalendarCardPro extends LitElement {
       fullFromPx,
       ...(fits && { fits, spares }),
     };
+    this._monthFits.delete(this._monthFit.signature);
+    this._monthFits.set(this._monthFit.signature, this._monthFit);
+    if (this._monthFits.size > 4) this._monthFits.delete(this._monthFits.keys().next().value!);
     if (this._monthFormShort() !== wasShort || now() !== was) {
       Logger.debug(
         `Month heading ${wasShort ? 'fits in full' : 'shortened'} at ${Math.round(headingWidth)}px`,
