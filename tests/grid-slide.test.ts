@@ -709,6 +709,34 @@ describe('as something else is drawn for a while', () => {
   });
 });
 
+describe('a place that is shown again', () => {
+  it('has the days where they were, though nothing could be scrolled while it was hidden', async () => {
+    const heard: Array<() => void> = [];
+    const { ResizeObserver } = globalThis;
+    globalThis.ResizeObserver = class {
+      constructor(hears: ResizeObserverCallback) {
+        heard.push(() => hears([], this));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+    try {
+      const card = await slid();
+      await drag(card, 300);
+      const area = card.card.shadowRoot.querySelector('.content-container')!;
+      const [was, at] = [seen(card), area.scrollLeft];
+      // What a browser leaves of a scroll the card made while it was hidden.
+      area.scrollLeft = 0;
+      expect(seen(card)).not.toEqual(was);
+      for (const hears of heard) hears();
+      expect([seen(card), area.scrollLeft]).toEqual([was, at]);
+    } finally {
+      globalThis.ResizeObserver = ResizeObserver;
+    }
+  });
+});
+
 describe('the all-day rows', () => {
   const trip = (at: number, first: number, until: number) => ({
     summary: `Trip ${at}`,
