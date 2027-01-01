@@ -746,6 +746,22 @@ describe('the way back from a month opened out of Year', () => {
     expect(await trip()).toEqual([1, 1, 1, 2]);
   });
 
+  it('goes back in one draw on a narrow card too, whose heading was fitted before', async () => {
+    const card = await cardWithDays({ ...OPENS, view: 'agenda' }, 300);
+    await resize(card, 300);
+    expect(card.heading()).toBe('Mar 2026March 2026');
+    for (const day of [19, 20]) {
+      card.element._day.openDay(new Date(2026, 2, day));
+      await card.settle();
+      const draws = vi.spyOn(card.element, 'updated');
+      card.element._day.leaveDay();
+      await card.settle();
+      expect(draws).toHaveBeenCalledTimes(1);
+      draws.mockRestore();
+      expect(card.heading()).toBe('Mar 2026March 2026');
+    }
+  });
+
   it('follows the same rule in the same place', async () => {
     const card = await open(YEAR);
     const forms = new Set<string>();

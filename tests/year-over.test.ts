@@ -4,7 +4,9 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { mountYear, withYearCards } from './helpers/year-card';
+import { yearStyles } from '../src/year/styles';
 
 withYearCards();
 
@@ -137,4 +139,24 @@ describe('in Dates', () => {
     await passMinutes(6);
     expect(rows(card)).toEqual(['Glass']);
   });
+});
+
+describe('an element that is italic by itself', () => {
+  it.each(['planner', 'month_columns', 'dates'])(
+    'is upright in %s, or the browser loads a font for it and styles the page anew',
+    async (mode) => {
+      const root = (await mountYear(mode, { year: { max_rows: 1 } })).shadowRoot!;
+      const upright = declarations(yearStyles.cssText)
+        .filter(
+          ({ at, property, value }) =>
+            !at.length && property === 'font-style' && value === 'normal',
+        )
+        .flatMap(({ selectors }) => selectors);
+      const italic = [...root.querySelectorAll('i, em, cite, dfn, var, address')];
+      expect(italic.filter((each) => !upright.some((selector) => each.matches(selector)))).toEqual(
+        [],
+      );
+      if (mode === 'month_columns') expect(italic.length).toBeGreaterThan(48);
+    },
+  );
 });
