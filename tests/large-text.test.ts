@@ -25,9 +25,9 @@ vi.mock('../src/utils/logger', () => ({
 
 answerNullForFocusElsewhere();
 beforeEach(startDays);
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-  stopDays();
+  await stopDays();
 });
 
 describe('the weekdays over a small month', () => {

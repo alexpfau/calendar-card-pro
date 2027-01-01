@@ -21,9 +21,9 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 beforeEach(startDays);
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-  stopDays();
+  await stopDays();
 });
 
 /** March 16, today at 10:00, and March 17, whose first event starts at 14:00. */

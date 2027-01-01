@@ -2621,8 +2621,8 @@ class CalendarCardPro extends LitElement {
         const at = { ...this._layoutsAt(of), mode: this._modes.modeOf(view) };
         this._kept(DeviceChoices.rememberView(of.card, view, at));
       },
-      calendarPx: () => this._layoutWidth(this.offsetWidth),
-      cardPx: () => this.offsetWidth,
+      calendarPx: () => this._layoutWidth(this._heardPx),
+      cardPx: () => this._heardPx,
       hiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       holdForYear: (file) => this._holdFirstPaint('year', file),
       startIsOpen: () => this._modes.startOpen,
@@ -6825,6 +6825,7 @@ class CalendarCardPro extends LitElement {
       }
 
       if (typeof width === 'number' && width > 0) {
+        this._boxPx = Math.round(entries[0].borderBoxSize?.[0]?.inlineSize ?? this.offsetWidth);
         // The layout is as wide as the calendar column beside a docked sidebar; the action row
         // spans the card in every state, and is planned at its width (`_syncToolbarLabels`).
         const layoutPx = this._layoutWidth(width);
@@ -6997,6 +6998,20 @@ class CalendarCardPro extends LitElement {
   /** The card's width once the dashboard has settled at one, or null. */
   private get _settledWidth(): number | null {
     return this._widthUnsettled ? null : this._cardWidthPx;
+  }
+
+  /** The card's own width, its border and padding among it, as its observer last heard it. */
+  private _boxPx: number | null = null;
+  /** The same as read from the page before that, for the draw under way. */
+  private _boxRead: number | null = null;
+
+  /**
+   * The card's width in whole pixels, as `offsetWidth` has it, and read from the page once a draw at most.
+   * Year asks for it as its template is built, and a read there has the browser lay out the view that
+   * leaves once more, for nobody.
+   */
+  private get _heardPx(): number {
+    return this._boxPx ?? (this._boxRead ??= this.offsetWidth);
   }
 
   /**
@@ -8496,6 +8511,7 @@ class CalendarCardPro extends LitElement {
 
   protected willUpdate(changedProps: PropertyValues): void {
     this._countDraw();
+    this._boxRead = null;
     if (this._futureConfig) {
       this._adoptLanguage();
       return;
@@ -15256,6 +15272,19 @@ class CalendarCardPro extends LitElement {
     return { ...step, brief: true, ...HeadingFit.headingStep(beside, fit.fits), alone: false };
   }
 
+  /**
+   * Whether the row takes the way back in as it was drawn before it was measured: everything in full. The
+   * room that leaves is asked for by the chips and by what an opened day says beside its name alone.
+   *
+   * @param step - How the row takes it in, as measured
+   * @returns Whether drawing it again would change nothing
+   */
+  private _isAsUnmeasured(step: NonNullable<ReturnType<CalendarCardPro['_openedStep']>>): boolean {
+    const { month, alone, brief, tight, wraps, doubled, short } = step;
+    if (month !== 'long' || alone || brief || tight || wraps || doubled || short) return false;
+    return !this._calendarFilter.wantsLegendChips && !this.renderRoot.querySelector('.day-facts');
+  }
+
   /** What the row leaves the filter's chips beside a day or a month opened (`FilterHost`). */
   private get _openedChipsRoom(): number | null | undefined {
     if (!this._wayBackName) return undefined;
@@ -15409,7 +15438,13 @@ class CalendarCardPro extends LitElement {
 
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
-    const now = () => JSON.stringify([this._headingStep(), this._openedStep()]);
+    const now = () => {
+      const opened = this._openedStep();
+      return JSON.stringify([
+        this._headingStep(),
+        opened && this._isAsUnmeasured(opened) ? undefined : opened,
+      ]);
+    };
     const was = now();
     if (sharedSignature !== undefined && short !== undefined) {
       const widestMode = (mode: HeadingFit.HeadingStep['mode']) =>

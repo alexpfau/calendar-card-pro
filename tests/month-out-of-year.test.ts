@@ -51,10 +51,10 @@ beforeEach(() => {
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
 });
 
-afterEach(() => {
+afterEach(async () => {
   Reflect.deleteProperty(Element.prototype, 'animate');
   vi.restoreAllMocks();
-  stopDays();
+  await stopDays();
 });
 
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
