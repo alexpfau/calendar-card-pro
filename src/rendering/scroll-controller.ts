@@ -509,7 +509,8 @@ export class ScrollController {
    * of a grid of no height in the area, two columns of which the first is empty, and read off the
    * second, which is the area's width less the gutter, in layout pixels whatever scales the card. So
    * it resolves as a gutter does: one the browser cannot compute, as a variable nothing defines,
-   * falls back to `normal`, which is no gutter, and a negative one is clamped to 0. Keep watching
+   * falls back to `normal`, which is no gutter, and a negative one is clamped to 0. The area's width
+   * is the most it reads: a wider gutter, read through a variable, comes out as that. Keep watching
    * the second track: a theme can resize it without resizing any of the visible boxes.
    *
    * @param parts - The rows and the area
@@ -518,7 +519,7 @@ export class ScrollController {
    */
   private _readGutter(parts: HeadPinParts): string | null {
     const gutter = gutterAsWritten(parts.grid);
-    if (!gutter || /^\d+(\.\d+)?px$/.test(gutter)) {
+    if (!gutter || ViewConfig.isPlainPx(gutter)) {
       this._dropGutterProbe();
       return gutter || null;
     }
