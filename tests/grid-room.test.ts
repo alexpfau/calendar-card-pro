@@ -210,6 +210,38 @@ describe('where one day’s hours open', () => {
     },
   );
 
+  it('has today’s hours stand still as a row comes over them after more than two seconds', async () => {
+    const config = { ...day(), view: 'year' };
+    const card = await cardWithDays(config, 900, EVENTS);
+    const { area, size } = layOut(card);
+    let answer = () => {};
+    const came = new Promise<void>((resolve) => (answer = resolve));
+    card.element.hass.callApi = async () => {
+      await came;
+      return [
+        { uid: 'f', summary: 'Fair', start: { date: '2026-03-16' }, end: { date: '2026-03-17' } },
+      ];
+    };
+    // Calendars nothing is known of yet, so today waits for them as well.
+    card.element.setConfig({ ...config, entities: ['calendar.ben'] });
+    await card.settle();
+    size.over = size.head = 60;
+    card.element._day.openDay(new Date(2026, 2, 16));
+    await card.settle();
+    await vi.advanceTimersByTimeAsync(3 * TIMING.RELAY_LOST);
+    await redraw(card);
+    expect(card.root.querySelector('.day-loads')).not.toBeNull();
+    const top = () => size.over - area().scrollTop;
+    const stood = top();
+    answer();
+    size.over = size.head = 90;
+    await card.settle();
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+    expect(top()).toBeCloseTo(stood, 1);
+    await redraw(card);
+    expect(top()).toBeCloseTo(stood, 1);
+  });
+
   it('keeps the opened date’s logical reading minute through reflow and a temporary clamp', async () => {
     const card = await cardWithDays({ ...day(), view: 'month' }, 900, EVENTS);
     const { area, size } = layOut(card);

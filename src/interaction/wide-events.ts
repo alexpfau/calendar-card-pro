@@ -77,6 +77,25 @@ export class WideEvents {
     return this._answered;
   }
 
+  /**
+   * Each calendar whose events are still as it sent them, as far as the card knows: none that was written
+   * to or changed live since, and none asked again that has still to answer.
+   */
+  get current(): ReadonlyMap<string, Types.CalendarEventData[]> {
+    const writes = EventUtils.currentWriteGeneration();
+    return new Map(
+      [...this._answered].filter(([id]) => {
+        const stamp = this._stamps.get(id);
+        return (
+          !this._pending.has(id) &&
+          !this._failed.has(id) &&
+          stamp?.writes === writes &&
+          stamp.live === LiveCalendars.eventChanges([id])
+        );
+      }),
+    );
+  }
+
   /** The calendars whose last request failed, in the order configured. */
   get failed(): ReadonlySet<string> {
     return new Set(this._ids.filter((id) => this._failed.has(id)));

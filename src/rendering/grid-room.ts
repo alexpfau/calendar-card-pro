@@ -835,7 +835,11 @@ export class GridRoom {
       const by = covers / perMinute;
       if (anchor?.position) {
         anchor.position = { ...anchor.position, minute: anchor.position.minute + by };
-      } else if (place.minute !== null) place.minute += by;
+      }
+      if (place.following) {
+        place.following = { ...place.following, minute: place.following.minute + by };
+      }
+      if (place.minute !== null) place.minute += by;
     }
     // Where the whole day keeps its place across days, a followed one is still that day's alone.
     if (place.following && place.following.day !== key) place.following = undefined;
