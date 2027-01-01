@@ -227,8 +227,22 @@ export const openedDayStyles: CSSResult = css`
     overflow: hidden;
     color: var(--secondary-text-color);
     font-size: var(--ha-font-size-m, 14px);
+    font-variant-numeric: tabular-nums;
     line-height: var(--calendar-card-heading-control, 24px);
     white-space: nowrap;
+  }
+
+  /* Every forecast, week and second date a day may say there, side by side out of sight, each as wide
+     as it would be drawn (rendering/facts-probe.ts). An icon is given its room before it has loaded. */
+  .facts-probe {
+    position: absolute;
+    width: max-content;
+  }
+
+  .facts-probe .weather-icon-room {
+    flex: none;
+    width: 1.3em;
+    margin-inline-end: 1px;
   }
 
   /* A first line always keeps what comes first on it, so nothing does: the week number too wraps where

@@ -95,6 +95,6 @@ describe('the heading row under a shared title', () => {
       'minmax(max-content, 1fr) minmax(0, auto) auto',
     );
     // All of them stand before the controls, which no month moves: no room is kept for another.
-    expect(row.querySelector('.toolbar-month-reserve')).toBeNull();
+    expect(row.querySelector('.toolbar-title')!.hasAttribute('style')).toBe(false);
   });
 });
