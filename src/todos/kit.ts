@@ -45,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 267;
+export const KIT_VERSION = 268;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -661,6 +661,44 @@ export interface TodoSearch {
   readonly loading: boolean;
 }
 
+/**
+ * A to-do a press on Grid may drag (backlog item 1129): the card recognizes the press, paints what it
+ * carries and says where it went, as for an event; the to-do's look, its details and its write are
+ * here.
+ */
+export interface TodoGridMove {
+  /** Names it among the pills and markers Grid draws (`data-key`). */
+  readonly key: string;
+  /** Whether it has no time, and so moves by days alone. */
+  readonly allDay: boolean;
+  /** The instant it is due, or the first moment of its day. */
+  readonly start: Date;
+  /** Its words, and its list's color, for the message about the drop. */
+  readonly title: string;
+  readonly color: string;
+  /**
+   * Draws it where a drag has it: a marker for a day's plane, with its time, or a pill for the
+   * all-day band, in the row it was lifted from.
+   *
+   * @param at - Where the drag has it, as {@link start}
+   * @param column - The day's column of the grid, from 0
+   */
+  draw(at: Date, column: number): unknown;
+  /** Opens its details, as a tap on it does. */
+  open(): void;
+  /**
+   * Saves it where it was let go.
+   *
+   * @param at - Where, as {@link start}
+   * @param told - Told once it is saved, and with why where it is not
+   * @returns Puts it back, telling only why it could not
+   */
+  drop(
+    at: Date,
+    told: (result: 'moved' | { readonly failed: string }) => void,
+  ): (told: (result: 'moved' | { readonly failed: string }) => void) => void;
+}
+
 /** What `install` hands back: everything a card with lists draws and keeps through. */
 export interface TodoRuntime {
   /** The to-do surfaces' one stylesheet. */
@@ -749,11 +787,17 @@ export interface TodoRuntime {
    */
   gridMoved?(host: TodoHost): boolean;
   /**
-   * Grid painted, moved or took away the block of an event being drawn or dragged, outside the
-   * card's update: its to-dos are placed again around it at once, so no marker is left under it
-   * (spec §4.4).
+   * Grid took away the block of an event being drawn or dragged, outside the card's update: its
+   * to-dos, which stood still while it was drawn, are placed again (spec §4.4).
    */
   gridPreviewed?(host: TodoHost): void;
+  /** The to-do a press on Grid landed on, where it may drag it (backlog item 1129). */
+  gridMove?(host: TodoHost, press: PointerEvent): TodoGridMove | undefined;
+  /**
+   * Whether the card still shows a to-do a drag moved and may change it, for the message that says so
+   * and offers Undo. Asked in every frame.
+   */
+  offersMove?(host: TodoHost, key: string): boolean;
   /**
    * The host's Day Panel closed: a to-do's details stacked above it close with it, and where its
    * anchor went (`lost`, the day it opened for) focus goes to that day (spec §4.7).

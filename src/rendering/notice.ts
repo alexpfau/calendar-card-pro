@@ -45,6 +45,8 @@ export interface Notice {
   readonly about?: string;
   /** The event a drag moved, by where it stands now, and as its calendar returned it. */
   readonly moved?: { readonly key: MoveKey; readonly event: Types.CalendarEventData };
+  /** The to-do a drag moved, by its key (`TodoGridMove`). */
+  readonly movedTodo?: string;
   /**
    * Whether it is still true; it goes at once when it isn't. Such a line isn't said at all while one
    * with a button stands, or waits, or one of something that didn't work: late, it would come out of

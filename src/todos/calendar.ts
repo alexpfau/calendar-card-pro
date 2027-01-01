@@ -21,7 +21,7 @@ import { isComposing } from './composition';
 import { createGrid } from './grid';
 import { ICON_OVERDUE } from './icons';
 import { intlLocales } from './intl-locales';
-import type { TodoCalendar, TodoHost, TodoKit } from './kit';
+import type { TodoCalendar, TodoGridMove, TodoHost, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { isListOwner, listAvatar } from './list-avatar';
 import { type Model, type RowModel, byDue, settled as listsSettled } from './model';
@@ -152,6 +152,10 @@ export interface CalendarParts {
   updated(host: TodoHost): void;
   /** Grid painted, moved or took away a new or dragged event's block outside an update. */
   previewed(host: TodoHost): void;
+  /** The to-do a press on Grid may drag (`GridParts.lift`). */
+  gridMove(host: TodoHost, press: PointerEvent): TodoGridMove | undefined;
+  /** Whether the card still shows a to-do a drag moved and may change it. */
+  offersMove(host: TodoHost, key: string): boolean;
   panelClosed(host: TodoHost, lost?: Date): void;
   /** Whether a to-do is on the calendar day it is due, in the lanes the layout draws. */
   holds(host: TodoHost, row: RowModel): boolean;
@@ -1981,6 +1985,19 @@ export function createCalendar(
       const on = session && row.due.dayKey && project(session).days.get(row.due.dayKey);
       if (!on) return false;
       return drawnOn(session, host.calendar())(on).some((todo) => todo.row.key === row.key);
+    },
+    gridMove(host, press) {
+      const session = sessionOf(host);
+      return (
+        session && grid.lift(session, press, () => sessionOf(host) ?? sessionOf(session.owner()))
+      );
+    },
+    offersMove(host, key) {
+      const session = sessionOf(host);
+      const open = ({ rows }: { rows: readonly RowModel[] }) =>
+        rows.some((row) => row.key === key && !row.done);
+      const list = session?.filtered().lists.find(open);
+      return !!list?.can.edit && session!.gate(list.id, 'allow_edit')() === null;
     },
     gridHolder(host, key) {
       const session = sessionOf(host);
