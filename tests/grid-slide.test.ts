@@ -11,6 +11,7 @@ import { playsOn, shiftOf } from './helpers/motions';
 import {
   DONE,
   EACH_DAY,
+  FRAME,
   Finger,
   type Mounted,
   ONE,
@@ -482,6 +483,51 @@ describe('a press', () => {
     expect(seen(card)).toEqual(days(2));
     expect(press.shown()?.start.toDateString()).toBe(on(3).toDateString());
     expect((await press.release()).start.toDateString()).toBe(on(3).toDateString());
+  });
+
+  it.each([
+    ['three days', {}, false, false],
+    ['a single day', ONE, false, false],
+    ['a single day, under a finger that trembles', ONE, false, true],
+    ['three days, under a finger that trembles', {}, false, true],
+    ['three days from right to left', {}, true, false],
+  ])('keeps what it carries under it while they move on: %s', async (_, over, isRtl, trembles) => {
+    const card = await slid(over);
+    if (isRtl) {
+      card.card.style.direction = 'rtl';
+      card.card.requestUpdate();
+      await card.settle(DONE);
+    }
+    const y = 130 + 9 * 60 - card.top();
+    const own = card.block(name(0))!;
+    const { left, width } = own.closest('.grid-day-body')!.getBoundingClientRect();
+    const press = await card.press(own, [left + width / 2, y]);
+    const edge = isRtl ? 52 : 340;
+    await press.move(edge, y);
+    const held = () =>
+      card.card.shadowRoot.querySelector('.grid-new-event > .grid-event') as HTMLElement;
+    const day = () => held().closest<HTMLElement>('.grid-day-body')!;
+    const place = () => day().getBoundingClientRect().left + shiftOf(held());
+    const stood = place();
+    const off: number[] = [];
+    const layers = new Set<string>();
+    let most = 0;
+    for (let frame = 0; frame < 90; frame += 1) {
+      await press.hold(FRAME);
+      if (trembles) await press.move(edge + (frame % 2), y);
+      off.push(Math.abs(place() - stood));
+      const way = Math.abs(shiftOf(day()));
+      most = Math.max(most, way);
+      if (way > 1) layers.add(day().style.zIndex);
+    }
+    expect(seen(card)).not.toContain(name(0));
+    expect(most).toBeGreaterThan(50);
+    expect(Math.max(...off)).toBeLessThan(1);
+    // Over the day that comes in, and as any other once they rest.
+    expect([...layers]).toEqual(['3']);
+    await press.move(edge, y + 1);
+    expect([day().style.zIndex, playsOn(held())]).toEqual(['', 0]);
+    await press.release();
   });
 
   it('moves them on held past the card beside the days, where letting go writes nothing', async () => {

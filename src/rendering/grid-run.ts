@@ -726,6 +726,11 @@ export class GridRun {
     this._track.pressed();
   }
 
+  /** What a press carries was drawn: days on their way slide under it, whichever of them it is in. */
+  heldDrawn(): void {
+    this._track.carryHeld();
+  }
+
   /**
    * Moves the days on by one, as an event held at their side edge has them (`GridEditsController`), with
    * the glide a page turn has.

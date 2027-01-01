@@ -45,6 +45,9 @@ const STAYS = [
 ].join();
 const PARTS = `.slides > :not(${STAYS}), .grid-head > *, .grid-allday-row > :not(.grid-allday-band, .grid-boundary), .grid-allday-band > *`;
 
+/** What a press carries, which is drawn in a day. */
+const HELD = '.grid-day-body .grid-new-event[data-lifted] > *';
+
 /** What the track tells of itself. */
 export interface GridTrackHost {
   /** Hears where a hand has the days, by the number of the first in view, with the part of it out of view. */
@@ -125,6 +128,10 @@ export class GridTrack {
   private _slide: Slide | null = null;
   /** What moves with the days, while they move. */
   private _parts: HTMLElement[] = [];
+  /** What a press carries, and the motion that keeps it under the finger while its day slides away. */
+  private readonly _held = new Map<HTMLElement, Animation>();
+  /** How far on the days are where it is in its place, in pixels, while they slide under it. */
+  private _heldAt: number | null = null;
   /** Calls off the word that the days are as good as there (`comes`), until that is out. */
   private _follows: (() => void) | undefined;
   /** Whether a hand moved the days, until it leaves them for a day. */
@@ -270,6 +277,7 @@ export class GridTrack {
   /** Lays the strip for a day, and has every piece of it stand by that alone. */
   private _settle(day: number): void {
     this._halt();
+    this._heldAt = null;
     this._base = day;
     this._px = 0;
     for (const part of this._parts) {
@@ -292,6 +300,7 @@ export class GridTrack {
     this._slide = null;
     clearTimeout(slide.over);
     for (const motion of slide.motions.values()) motion.cancel();
+    this._letGo();
   }
 
   private _stop(): void {
@@ -321,6 +330,40 @@ export class GridTrack {
       if (typeof running.startTime === 'number') motion.startTime = running.startTime;
       else motion.currentTime = running.currentTime;
     }
+  }
+
+  /**
+   * Has what a press carries stay under it while the days slide, over the one that comes: it goes against
+   * its own day, as far and as fast. Asked again once it is drawn anew, as it may be on another day then.
+   */
+  carryHeld(): void {
+    const slide = this._slide;
+    if (!slide || !this._area) return;
+    const held = [...this._area.querySelectorAll<HTMLElement>(HELD)];
+    if (held.length === 0) this._heldAt = null;
+    if (held.every((each) => this._held.has(each))) return;
+    // Drawn on another day on the way, it is in its place where the days come to rest.
+    if (this._held.size > 0 || this._heldAt === null) this._heldAt = slide.to;
+    const at = this._heldAt;
+    this._letGo();
+    const [running] = slide.motions.values();
+    for (const each of held) {
+      const day = each.closest<HTMLElement>('.grid-day-body')!;
+      const motion = this._moves(each, slide, (px) => this._sign * (px - at));
+      if (!motion) return;
+      if (typeof running?.startTime === 'number') motion.startTime = running.startTime;
+      day.style.zIndex = '3';
+      this._held.set(each, motion);
+    }
+  }
+
+  /** What is carried goes with its day again. */
+  private _letGo(): void {
+    for (const [each, motion] of this._held) {
+      motion.cancel();
+      each.closest<HTMLElement>('.grid-day-body')?.style.removeProperty('z-index');
+    }
+    this._held.clear();
   }
 
   /** Writes how far on the days are on every piece of them. */
@@ -367,6 +410,8 @@ export class GridTrack {
     this._slide = slide;
     this._carry();
     for (const part of this._parts) this._play(part, slide);
+    this._heldAt ??= from;
+    this.carryHeld();
     const [motion] = motions.values();
     // Where the browser plays nothing, they are there at once.
     if (!motion) {
@@ -386,14 +431,22 @@ export class GridTrack {
   }
 
   private _play(part: HTMLElement, slide: Slide): Animation | undefined {
-    if (typeof part.animate !== 'function' || slide.motions.has(part)) return undefined;
-    const at = (px: number): Keyframe => ({ transform: `translateX(${-this._sign * px}px)` });
-    const motion = part.animate([at(slide.from), at(slide.to)], {
-      duration: slide.ms,
-      easing: carriedCurve(slide.pace),
-    });
+    if (slide.motions.has(part)) return undefined;
+    const motion = this._moves(part, slide, (px) => -this._sign * px);
+    if (motion) slide.motions.set(part, motion);
+    return motion;
+  }
+
+  /** Has the browser move something for as long as the days slide, by what each place of theirs makes of it. */
+  private _moves(
+    part: HTMLElement,
+    { from, to, ms, pace }: Slide,
+    by: (px: number) => number,
+  ): Animation | undefined {
+    if (typeof part.animate !== 'function') return undefined;
+    const at = (px: number): Keyframe => ({ transform: `translateX(${by(px)}px)` });
+    const motion = part.animate([at(from), at(to)], { duration: ms, easing: carriedCurve(pace) });
     motion.finished.catch(() => undefined);
-    slide.motions.set(part, motion);
     return motion;
   }
 

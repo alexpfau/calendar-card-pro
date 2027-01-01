@@ -188,6 +188,8 @@ export interface GridEditsHost {
   hoursHandled(): void;
   /** Has the days that slide back where they rest, where a browser scrolled them of its own accord. */
   keepDays(): void;
+  /** Hears that what the press draws or moves was drawn, which days on their way slide under. */
+  heldDrawn(): void;
   /** Whether those days stand, so that the one a press begins on is where it stays. */
   daysStand(): boolean;
   /**
@@ -1095,6 +1097,7 @@ export class GridEditsController {
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
+    this._host.heldDrawn();
   }
 
   /**
