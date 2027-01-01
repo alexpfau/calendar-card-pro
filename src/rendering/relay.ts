@@ -307,7 +307,9 @@ export class Relay {
     this._phase = 'leaving';
     const took = this._took[target] ?? 1.5 * this._longest + 120;
     const now = (this._setOut = performance.now());
-    this._clock = clockFor(now, took, move.into ? OPENS_BY : CLOSES_BY);
+    // A narrow strip of ground coming in from the side is less to see than one over the whole width.
+    const isSideways = this._splits.get(keyOf(move))?.isSideways;
+    this._clock = clockFor(now, took, move.into || isSideways ? OPENS_BY : CLOSES_BY);
     // At rest: a view that is still coming in leaves from its place, though not from where it is seen.
     this.atRest(() => {
       this._going = this._away(area, view, move);
@@ -636,7 +638,9 @@ export class Relay {
     if (beside.length > 0) {
       const isAfter = clip.right < port.right - 1;
       const at = isAfter ? { ...port, left: clip.right } : { ...port, right: clip.left };
-      sides.push({ els: beside, goes: back, clip: port, covers: at, fades: 'along' });
+      // Out at its own side: up or down its rows would pass over the weekdays and the day.
+      const goes = { x: isAfter ? port.right - clip.right : port.left - clip.left };
+      sides.push({ els: beside, goes, clip: port, covers: at, fades: 'along' });
     }
     return sides;
   }

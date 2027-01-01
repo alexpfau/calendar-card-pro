@@ -257,6 +257,23 @@ describe('a relay', () => {
     expect(ends(of('#week-2')[0])[1]).toBe('translateY(100px)');
   });
 
+  it.each([
+    ['after', '350 50 250 320', 0, 'translateX(250px)'],
+    ['before', '0 50 250 320', 250, 'translateX(-250px)'],
+  ])('sends a list that stands %s its weeks out at its own side', (_side, at, by, goes) => {
+    const moved = MONTH.replace(
+      /data-box="(\d+)/g,
+      (_all, left) => `data-box="${Number(left) + by}`,
+    );
+    const [head, body] = moved.split('<div class="month-container"');
+    draw(
+      `${head.replace(/data-box="\d+ 50 350 320">\s*$/, box('0 50 600 320') + '>')}<div class="month-side" id="list" ${box(at)}></div><div class="month-container"${body}`,
+    );
+    relay.begin(INTO);
+    expect(of('#list').map(ends)).toEqual([[expect.any(String), goes]]);
+    expect(ends(of('#week-2')[0])[1]).toBe('translateY(100px)');
+  });
+
   it('moves something in its first frame, and no more than a little until the day is there', async () => {
     relay['_took'].day = 400;
     relay.begin(INTO);
@@ -781,6 +798,21 @@ describe('a relay', () => {
         near(of(each)[0], onLeft.includes(each) ? goes.left : goes.right);
         expect(ends(of(each)[0])[1]).toBe('translateX(0px)');
       }
+      relay.stop();
+      // However long the draw takes, its ground is seen to come in until then.
+      relay['_took'].year = 400;
+      draw(MONTH);
+      relay.begin(OUT);
+      const [strip] = effects.filter(
+        ({ on, playState }) => on.style.background && playState === 'running',
+      );
+      const { duration } = strip.effect.getTiming();
+      const late = Number(
+        /\((-?[\d.e-]+)px/.exec(
+          String(strip.way[Math.round((400 / duration) * (strip.way.length - 1))]),
+        )![1],
+      );
+      expect(1 - late / goes.left).toBeGreaterThan(0.1);
       relay.stop();
       // Nor is there anything left of its ground.
       const bare = [...card.children].filter(({ className }) => className === '');

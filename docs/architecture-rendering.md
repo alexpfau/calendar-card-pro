@@ -1002,7 +1002,7 @@ state on the card and nowhere else.
     | nothing on the screen for that day, as after a search | nowhere      | stands still under the fade |
 
     A column of Grid or of Day Cards stays in its place and gives way to the day there. Any other goes with the rows
-    before it, or to its nearer side. A list beside a month's weeks goes down with the lower ones, as one piece.
+    before it, or to its nearer side. A list beside a month's weeks goes out at its own side, as one piece.
 
   - **Several days of Grid and one** show the same hours in the same place, as far as they are as tall in both. The hour
     somebody scrolled to stays at the top, in and back (`GridRoom.keepHour`, `standAt`). What is left between the two, by
