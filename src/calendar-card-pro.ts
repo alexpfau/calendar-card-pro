@@ -3406,6 +3406,7 @@ class CalendarCardPro extends LitElement {
       this._swipe.moves ||
       this._relay.runs ||
       Menu.hasOpenMenu(this.renderRoot),
+    name: () => this._areaName(),
   });
 
   /** The month opened out of Year. */

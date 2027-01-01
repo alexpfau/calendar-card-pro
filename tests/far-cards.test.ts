@@ -16,9 +16,22 @@ let made: FarCard[] = [];
 
 const settle = (ms = 400) => vi.advanceTimersByTime(ms);
 
-const scrollTo = (top: number) => {
+/** By nobody's hand, as a screen reader has what it comes to scrolled into view. */
+const comesTo = (top: number) => {
   scrolled = top;
   document.dispatchEvent(new Event('scroll'));
+};
+
+const scrollTo = (top: number) => {
+  window.dispatchEvent(new Event('wheel'));
+  comesTo(top);
+};
+
+/** What the page's `IntersectionObserver` was made with, and watches. */
+const near = {
+  tell: (() => undefined) as (seen: Array<{ isIntersecting: boolean }>) => void,
+  margin: undefined as string | undefined,
+  watches: new Set<Element>(),
 };
 
 interface Made {
@@ -29,6 +42,8 @@ interface Made {
   /** Where it is down the page, and how large. */
   readonly box: { top: number; width: number; height: number };
   keeps: boolean;
+  /** How wide it is without its body. */
+  bare: number;
 }
 
 const card = (top: number): Made => {
@@ -39,15 +54,24 @@ const card = (top: number): Made => {
   host.attachShadow({ mode: 'open' }).append(frame);
   document.body.append(host);
   const box = { top, width: 400, height: HIGH };
-  host.getBoundingClientRect = () => new DOMRect(0, box.top - scrolled, box.width, box.height);
+  host.getBoundingClientRect = () => {
+    const width = frame.hasAttribute(RESTS) ? Math.min(one.bare, box.width) : box.width;
+    return new DOMRect(0, box.top - scrolled, width, box.height);
+  };
   frame.style.height = `${HIGH}px`;
   const one: Made = {
-    far: new FarCard({ card: () => host, frame: () => frame, keepsBoxes: () => one.keeps }),
+    far: new FarCard({
+      card: () => host,
+      frame: () => frame,
+      keepsBoxes: () => one.keeps,
+      name: () => `Card at ${box.top}`,
+    }),
     host,
     frame,
     area,
     box,
     keeps: false,
+    bare: Infinity,
   };
   one.far.join();
   made.push(one.far);
@@ -63,6 +87,20 @@ const resting = (all: ReadonlyArray<Made>) =>
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('innerHeight', WINDOW);
+  vi.stubGlobal('CSS', { supports: () => false });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(heard: typeof near.tell, options: { rootMargin?: string }) {
+        near.tell = heard;
+        near.margin = options.rootMargin;
+      }
+      observe = (each: Element) => near.watches.add(each);
+      unobserve = (each: Element) => near.watches.delete(each);
+      disconnect = () => near.watches.clear();
+    },
+  );
+  near.watches.clear();
   scrolled = 0;
 });
 
@@ -152,6 +190,18 @@ describe('a page with several', () => {
     expect(slow.map(({ far }) => !far.rests).lastIndexOf(true)).toBeLessThan(6);
   });
 
+  it('has nothing wait that a fling brings into view before it could be painted', () => {
+    const all = cards(20);
+    settle(3000);
+    scrollTo(0);
+    scrollTo(1500);
+    // Three more such steps have the window end at 7,000, and what begins before 7,750 is near then.
+    const at = (top: number) => all.find(({ box }) => box.top === top)!.far.rests;
+    expect([at(3000), at(4200), at(5400), at(6600), at(7200)]).toEqual(Array(5).fill(false));
+    // What it comes to later is woken in its next steps.
+    expect(at(9000)).toBe(true);
+  });
+
   it('wakes everything in view at once after a jump', () => {
     const all = cards(20);
     settle(3000);
@@ -175,43 +225,26 @@ describe('a page with several', () => {
     far.far.join();
     settle();
     expect(far.far.rests).toBe(true);
+    window.dispatchEvent(new Event('wheel'));
     scrolled = 9000;
     scroller.dispatchEvent(new Event('scroll'));
     expect(far.far.rests).toBe(false);
   });
 
   it('wakes one that something else than a scroll brings near, as told by the browser', () => {
-    let nears: (seen: Array<{ isIntersecting: boolean }>) => void = () => undefined;
-    const watches = new Set<Element>();
-    let margin: string | undefined;
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(heard: typeof nears, options: { rootMargin?: string }) {
-          nears = heard;
-          margin = options.rootMargin;
-        }
-        observe = (each: Element) => watches.add(each);
-        unobserve = (each: Element) => watches.delete(each);
-        disconnect = () => watches.clear();
-      },
-    );
     card(0);
     const { far, host, box } = card(9000);
     const next = card(9600);
     settle(1000);
-    expect([...watches]).toEqual([host, next.host]);
-    expect(margin).toBe('125% 0px');
-    nears([{ isIntersecting: false }]);
+    expect([...near.watches]).toEqual([host, next.host]);
+    expect(near.margin).toBe('125% 0px');
+    near.tell([{ isIntersecting: false }]);
     expect(far.rests).toBe(true);
     box.top = 1900;
     next.box.top = 2000;
-    nears([{ isIntersecting: true }]);
-    expect([far.rests, next.far.rests]).toEqual([false, true]);
-    // The other, a window away as well, once the page has settled.
-    settle();
-    expect(next.far.rests).toBe(false);
-    expect(watches.size).toBe(0);
+    near.tell([{ isIntersecting: true }]);
+    expect([far.rests, next.far.rests]).toEqual([false, false]);
+    expect(near.watches.size).toBe(0);
   });
 
   it('has one left behind rest in a scroll that never stops', () => {
@@ -243,6 +276,145 @@ describe('a page with several', () => {
     area.scrollLeft = 0;
     far.wake();
     expect([area.scrollTop, area.scrollLeft]).toEqual([223, 40]);
+  });
+});
+
+describe('a card that never rests', () => {
+  const stays = () => {
+    const listens = vi.spyOn(window, 'addEventListener');
+    const all = cards(8);
+    settle(5000);
+    expect(resting(all)).toBe('########');
+    expect(listens).not.toHaveBeenCalled();
+  };
+
+  it('is one in a browser that cannot tell what else brings it near', () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    stays();
+  });
+
+  it('is one in Firefox, which has nothing of it', () => {
+    vi.stubGlobal('CSS', { supports: (name: string) => name === '-moz-appearance' });
+    stays();
+  });
+
+  it('is as wide as what is in it, and would be another width without', () => {
+    card(0);
+    const wide = card(9000);
+    wide.bare = 151;
+    const rests = vi.spyOn(wide.frame, 'setAttribute');
+    settle(2000);
+    wide.far.drawn();
+    settle(2000);
+    expect(rests.mock.calls.filter(([name]) => name === RESTS)).toHaveLength(1);
+    expect(wide.far.rests).toBe(false);
+    expect(wide.frame.getAttributeNames()).toEqual(['style']);
+    // Put into a place that gives it a width, it does.
+    wide.far.leave();
+    wide.bare = Infinity;
+    wide.far.join();
+    settle(2000);
+    expect(wide.far.rests).toBe(true);
+  });
+});
+
+describe('a page that is printed', () => {
+  it('has every card whole until it is', () => {
+    const all = cards(8);
+    settle(1000);
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(resting(all)).toBe('########');
+    all[7].far.drawn();
+    scrollTo(10);
+    settle(5000);
+    expect(resting(all)).toBe('########');
+    window.dispatchEvent(new Event('afterprint'));
+    settle(1000);
+    expect(resting(all)).toBe('#####···');
+  });
+});
+
+describe('a screen reader', () => {
+  const ends = (one: Made) => one.host.shadowRoot!.querySelector('span')!;
+  /** What it comes to, in order: a card's body where it has boxes, and its end where that has a name. */
+  const order = (all: ReadonlyArray<Made>) =>
+    all.flatMap((one) => [
+      ...(one.far.rests ? [] : [{ one, what: 'body' }]),
+      ...(ends(one).hidden ? [] : [{ one, what: 'end' }]),
+    ]);
+
+  it.each([
+    ['one under the other', 1],
+    ['in three columns, one column after the other', 3],
+  ])('comes by the body of every card, on and back, %s', (_name, columns) => {
+    const count = 24;
+    const all = Array.from({ length: count }, (_, at) => card((at % (count / columns)) * HIGH));
+    settle(3000);
+    expect(resting(all)).toContain('·');
+    for (const by of [1, -1]) {
+      settle(6 * 60_000);
+      scrollTo(by > 0 ? 0 : (count / columns) * HIGH - WINDOW);
+      settle(3000);
+      const came: number[] = [];
+      let at = order(all)[by > 0 ? 0 : order(all).length - 1];
+      for (let step = 0; at && step < 200; step += 1) {
+        if (at.what === 'body') came.push(all.indexOf(at.one));
+        // Out of view, the browser has it in the middle of the window.
+        const { top } = at.one.box;
+        const y = at.what === 'end' ? top + HIGH : top;
+        if (y < scrolled || y > scrolled + WINDOW) comesTo(Math.max(0, y - WINDOW / 2));
+        settle(700);
+        const now = order(all);
+        const here = now.findIndex((each) => each.one === at.one && each.what === at.what);
+        expect(here).toBeGreaterThanOrEqual(0);
+        at = now[here + by];
+      }
+      const every = all.map((_, index) => index);
+      expect(came).toEqual(by > 0 ? every : every.reverse());
+    }
+  });
+
+  it('finds the name of a card at rest where it ends, and no more of it once nobody goes by', () => {
+    card(0);
+    const one = card(9000);
+    expect(ends(one).hidden).toBe(true);
+    settle();
+    expect([ends(one).hidden, ends(one).textContent]).toEqual([false, 'Card at 9000']);
+    comesTo(8800);
+    expect([one.far.rests, ends(one).hidden]).toEqual([false, false]);
+    settle(4 * 60_000);
+    expect(ends(one).hidden).toBe(false);
+    settle(2 * 60_000);
+    expect(ends(one).hidden).toBe(true);
+    one.far.leave();
+    expect(one.host.shadowRoot!.querySelector('span')).toBeNull();
+  });
+
+  it('is told from a hand, which has only what is near wake', () => {
+    const all = cards(20);
+    const woken = () => all.filter(({ far }) => !far.rests).length;
+    settle(3000);
+    window.dispatchEvent(Object.assign(new Event('touchstart'), { touches: [{}] }));
+    settle(3000);
+    comesTo(100);
+    expect(woken()).toBeLessThan(8);
+    window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+    // And what momentum goes on with for as long as it does.
+    for (let step = 2; step < 30; step += 1) {
+      settle(200);
+      comesTo(100 + step);
+    }
+    expect(woken()).toBeLessThan(8);
+    settle(1100);
+    comesTo(900);
+    expect(woken()).toBe(20);
+  });
+
+  it('is not what scrolls something beside the cards', () => {
+    const all = cards(8);
+    settle(3000);
+    document.dispatchEvent(new Event('scroll'));
+    expect(resting(all)).toBe('#####···');
   });
 });
 

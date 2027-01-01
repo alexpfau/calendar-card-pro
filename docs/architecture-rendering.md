@@ -300,20 +300,27 @@ by adding an element from `updated()`.
 
 Safari goes through every box and layer on the page for each step of any scroll, whatever scrolls, and a dashboard with
 a dozen of these cards scrolled at 11 to 14 steps a second on an iPad. Nothing but having no boxes takes a card out of
-that; one with `content-visibility: hidden` costs what it did. So a card more than a window and a half out of view
+that; one with `content-visibility: hidden` costs what it did. Chromium puts all of a page's layers together anew for a
+scroll in a card, 260 ms for seventeen cards. So in those two a card more than a window and a half out of view
 rests (`far-cards.ts`, `data-rests` on its `ha-card`): its body is `display: none`, its height a fixed one, and its
-heading and toolbar stay, where Tab and a screen reader find it.
+heading and toolbar stay. Firefox scrolls such a page as well as a short one, and has none at rest.
 
 - **It is never seen that way.** The scroll itself wakes what it leads to, in the event the browser tells of it in and
   so before that frame is painted: what is within a window and a quarter, and what six more such steps would bring
-  there. An `IntersectionObserver` does the same for what moves without a scroll.
+  there. Where several come near at once, only those wait that are still out of view three steps on. An
+  `IntersectionObserver` does the same for what moves without a scroll; a browser without one has no card rest.
 - **Nothing measures it.** A draw wakes the card first (`performUpdate`), and so do another size of its own, a font that
   has loaded and leaving the page. Every `ResizeObserver` is made by `watchSizes` (`utils/rests.ts`, and `todos/rests.ts`
   for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes back.
 - **It is as it was.** The scroll positions in it are kept, as Safari has some of them back short of where they were. Its
-  height is measured again after the window has another, as a card's height may go by that.
-- **Somebody goes through the page.** Tab and a search by the keyboard wake every card for five minutes. A dashboard
-  being edited has none at rest, and a printed one shows every card whole, as the rules are for a screen alone.
+  height is measured again after the window has another, as a card's height may go by that, and a card as wide as what is
+  in it never rests.
+- **Somebody goes through the page.** Tab and a search by the keyboard wake every card for five minutes. So does a scroll
+  that no finger, wheel or key made (`Page._scrolled`): a screen reader has what it comes to scrolled into view, and no
+  press of its own is heard. Until the first such scroll it is among the cards near the window, which are whole. Whatever
+  order it goes in, a card at rest has its heading and, at its end, an element of its name to come to (`FarCard.prepare`),
+  and that scroll brings the card back before the next step. A dashboard being edited has none at rest, nor has one
+  being printed.
 - **It costs little.** Cards rest one at a time, once a scroll and the draws are over, or two windows behind in a scroll
   that goes on. A page with one card has no listener, timer or observer for it, and full size takes no part.
 

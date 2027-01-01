@@ -56,7 +56,8 @@ of the day keep themselves up to date.
 
 On a dashboard with several of these cards, one well out of view keeps its place, its title and its toolbar, and its days are
 drawn again before it comes into view. That keeps a long dashboard smooth to scroll, in Safari above all. Searching the page
-with Ctrl+F or ⌘F looks through every card; **Find on Page** in a phone's menu finds only what is near the screen.
+with Ctrl+F or ⌘F looks through every card, and so does a screen reader; **Find on Page** in a phone's menu may find only what is
+near the screen.
 
 ## ⚠️ When a Calendar Fails to Load
 

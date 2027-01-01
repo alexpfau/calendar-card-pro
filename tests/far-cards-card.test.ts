@@ -54,6 +54,15 @@ const tell = (inside: Node, width: number, height: number) => {
 
 beforeEach(() => {
   watched = [];
+  vi.stubGlobal('CSS', { ...CSS, supports: (name: string) => name !== '-moz-appearance' });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
   setYearImporter(() => Promise.resolve(YearFile as never));
   vi.stubGlobal(
     'ResizeObserver',
@@ -84,6 +93,12 @@ beforeEach(() => {
 const frameOf = (card: CardUnderTest) => card.shadowRoot!.querySelector<HTMLElement>('ha-card')!;
 const rests = (card: CardUnderTest) => frameOf(card).hasAttribute(RESTS);
 
+/** By hand, so the page is looked over. */
+const scrolls = () => {
+  window.dispatchEvent(new Event('wheel'));
+  document.dispatchEvent(new Event('scroll'));
+};
+
 /** A card well below the window, with another in it. */
 const far = async (rest: Record<string, unknown> = {}) => {
   const given = { card_height: '760px', ...rest };
@@ -92,7 +107,7 @@ const far = async (rest: Record<string, unknown> = {}) => {
   await settle(card, REST);
   vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 9000, 900, 760));
   frameOf(card).style.height = '760px';
-  document.dispatchEvent(new Event('scroll'));
+  scrolls();
   return card;
 };
 
@@ -102,7 +117,10 @@ const markup = (card: CardUnderTest) => {
   const frame = copy.querySelector<HTMLElement>('ha-card')!;
   frame.removeAttribute(RESTS);
   frame.style.removeProperty('--calendar-card-rest-height');
-  return [...copy.children].map((each) => each.outerHTML).join('');
+  return [...copy.children]
+    .filter((each) => each.localName !== 'span')
+    .map((each) => each.outerHTML)
+    .join('');
 };
 
 describe('a card far out of the window', () => {
@@ -154,6 +172,33 @@ describe('a card far out of the window', () => {
     expect([...seen(card).slice(1), list(card).scrollTop]).toEqual(at);
   });
 
+  it('is measured anew as the theme changes, which its height may go by', async () => {
+    const card = await far();
+    await settle(card, 1000);
+    const height = () => frameOf(card).style.getPropertyValue('--calendar-card-rest-height');
+    expect(height()).toContain('760px');
+    const { getComputedStyle } = window;
+    window.getComputedStyle = (each) =>
+      each === frameOf(card)
+        ? Object.create(frameOf(card).style, { height: { value: '820px' } })
+        : getComputedStyle(each);
+    card.hass = { ...card.hass!, themes: { darkMode: true } } as typeof card.hass;
+    await settle(card);
+    expect(rests(card)).toBe(false);
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+    expect(height()).toContain('820px');
+  });
+
+  it('ends with its name for a screen reader, after the card itself', async () => {
+    const card = await far();
+    await settle(card, 1000);
+    const end = [...card.shadowRoot!.children].find((each) => each.localName === 'span')!;
+    expect(end.hasAttribute('hidden')).toBe(false);
+    expect(end.textContent).toMatch(/^Month/);
+    expect(frameOf(card).compareDocumentPosition(end)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('keeps its boxes while the dashboard is edited', async () => {
     const card = await far();
     await settle(card, 1000);
@@ -196,7 +241,7 @@ describe('a card far out of the window', () => {
     await mount({}, 900, weeks);
     vi.spyOn(card, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 9000, 900, 760));
     frameOf(card).style.height = '760px';
-    document.dispatchEvent(new Event('scroll'));
+    scrolls();
     await settle(card, 1000);
     expect(rests(card)).toBe(true);
     const month = (card as unknown as { _month: { fitWeekdays(): void } })._month;
