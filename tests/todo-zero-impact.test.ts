@@ -495,8 +495,8 @@
  * the language that named them, and the search says "Wide Month" beside the five settings of a date's
  * month.
  *
- * The upper half of the tray around a week over lanes (backlog item 1117) changes the card's
- * stylesheet fingerprint in every record, `reconfigured-from-a-list` by hand, and no other line:
+ * The tray around a week over lanes, drawn whole (backlog item 1117), changes the card's stylesheet
+ * fingerprint in every record, `reconfigured-from-a-list` by hand, and no other line:
  * no card here opens a day over lanes.
  */
 

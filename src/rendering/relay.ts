@@ -105,7 +105,7 @@ const ALL_DAY_ROW = '.grid-allday-row';
 /** What both views draw, though not in the same place where the heading wraps in one of them. */
 const SHARED = ['.date-navigation', '.month-weekdays', TITLE] as const;
 
-/** What of a week's tray stands behind the weekdays over it. */
+/** The tray of a week under weekdays, which reaches up behind those. */
 const TRAY = '.week-tray';
 
 /**
@@ -409,13 +409,10 @@ export class Relay {
     return card && planOf(card, this._going, this._headingGoes);
   }
 
-  /**
-   * What of the heading is the view's that leaves, its words too where they name something else after. And
-   * the tray behind a day's weekdays, which the month's then cover with a ground of their own.
-   */
+  /** What of the heading is the view's that leaves, its words too where they name something else after. */
   private get _headingGoes(): HTMLElement[] {
     const { under, renames } = this._move!;
-    return [OWN, TRAY, ...(under === 'month' || renames ? [TITLE] : [])].flatMap((each) =>
+    return [OWN, ...(under === 'month' || renames ? [TITLE] : [])].flatMap((each) =>
       this._all(each),
     );
   }
@@ -444,6 +441,7 @@ export class Relay {
     const ground = groundOf(plan.card);
     this._clear();
     const allDay = this._all(ALL_DAY_ROW);
+    const trays = this._trayGoes;
     const layer = new LeavingLayer(plan, root as ShadowRoot, ground, !move.into);
     // Before anything plays there: from here on what ends the move finds the card's elements in it.
     this._fresh = { view: sourceOf(move), to: targetOf(move), layer };
@@ -471,6 +469,9 @@ export class Relay {
       if (el.getRootNode() === root) continue;
       const within = { ends: CROSSED, waits: true };
       layer.motions.play(el, 'opacity', fades(1, 0, within), this._clock);
+    }
+    for (const el of trays) {
+      layer.motions.play(el, 'opacity', fades(1, 0, HEADING_GOES), this._clock);
     }
     layer.copies.forEach((copy, at) => {
       const from = this._headed.get(plan.copies[at].el) ?? 1;
@@ -875,6 +876,15 @@ export class Relay {
       this._write(el, 'opacity', '0');
       this._motions.play(el, 'opacity', fades(from, 0, HEADING_GOES), this._clock);
     }
+    for (const el of this._trayGoes) {
+      this._write(el, 'opacity', '0');
+      this._motions.play(el, 'opacity', fades(1, 0, HEADING_GOES), this._clock);
+    }
+  }
+
+  /** The tray of a day's week on its way out: as it is asked to, for the month's weekdays cover it with the draw. */
+  private get _trayGoes(): HTMLElement[] {
+    return this._move!.into ? [] : this._all(TRAY);
   }
 
   /** Where the pieces are cut that stand across an edge of what scrolls, as far as they move. */
@@ -1104,7 +1114,7 @@ export class Relay {
       // What closes over the sheet does so at full strength, but for what is new in its place.
       for (const { els, fades, isAll } of sides) if (fades === 'early' || isAll) fade(els);
       const settles = move.over === 'month' ? { ends: CROSSED } : { starts: ALL_DAY };
-      if (move.into && view === 'day') fade(this._all(`.week-row, ${TRAY}`), settles);
+      if (move.into && view === 'day') fade(this._all('.week-row'), settles);
       if (view === 'day') fade(this._all(ALL_DAY_ROW), { starts: ALL_DAY });
     }
     const strengths = fading.map(([el]) => Number(getComputedStyle(el).opacity || 1));

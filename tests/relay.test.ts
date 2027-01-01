@@ -728,22 +728,25 @@ describe('a relay', () => {
     expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
   });
 
-  it('has both halves of a tray around a week come with its dates, and the upper go as it is asked', async () => {
+  it('has the tray behind a day’s weekdays go as it is asked to, before the month’s cover it', async () => {
     const tray = GRID.replace(
-      '<div class="week-row"',
-      `<div class="month-weekdays week-band over-lanes" ${box('0 50 350 20')}>
-        <div class="week-tray" ${box('0 44 350 26')}></div></div><div class="week-row"`,
+      '</div>\n  <div class="content-container"',
+      `<div class="week-tray" ${box('0 44 350 66')}></div></div>\n  <div class="content-container"`,
     );
     relay.begin(INTO);
     await heldFor();
     draw(tray);
-    const [upper, lower] = ['.week-tray', '.week-row'].map((each) => of(each, 'opacity')[0].way);
-    expect(upper).toEqual(lower);
-    expect(of('.week-band', 'opacity')).toEqual([]);
+    // It comes with the row that holds it.
+    expect(card.querySelector('.week-row > .week-tray')).not.toBeNull();
+    expect(of('.week-row', 'opacity')).toHaveLength(1);
+    expect(of('.week-tray', 'opacity')).toEqual([]);
     relay.stop();
-    // The month's weekdays cover it with the draw, so it can't wait for that.
     relay.begin(BACK);
-    expect(ends(of('.week-tray', 'opacity')[0])[1]).toBe('0');
+    const way = of('.week-tray', 'opacity')[0].way;
+    expect(Number(way[way.length - 1])).toBeLessThan(Number(way[0]) - 0.1);
+    await heldFor();
+    draw(MONTH);
+    expect(ends(of('.week-tray', 'opacity', true)[0])[1]).toBe('0');
     relay.stop();
   });
 

@@ -1978,9 +1978,6 @@ export function renderWeekdays(
   day?: { readonly narrow: boolean; readonly overLanes: boolean },
 ): TemplateResult {
   const mark = TextDirection.languageMark(language, hass);
-  const before = gutter
-    ? html`<div class="month-weekday-gutter" aria-hidden="true"></div>`
-    : nothing;
   return html`<div
     class=${
       day
@@ -1999,7 +1996,7 @@ export function renderWeekdays(
       day ? styleMap({ '--calendar-card-font-size-weekday': config.weekday_font_size }) : nothing
     }
   >
-    ${day?.overLanes ? [html`<div class="week-tray"></div>`, before] : before}
+    ${gutter ? html`<div class="month-weekday-gutter" aria-hidden="true"></div>` : nothing}
     ${starts.map(
       (start) =>
         html`<div
