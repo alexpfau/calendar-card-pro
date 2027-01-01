@@ -241,6 +241,18 @@ describe('a to-do with a time', () => {
     expect(messages()).toEqual(['Moved to Fri 14:10']);
   });
 
+  it('stays in the hours drawn, wherever in it the finger took it', async () => {
+    await mount();
+    await lift('parcel', [X(1), Y(14, 30)], [X(1), Y(7)]);
+    expect(text(carried())).toContain('· 7:10');
+    point(haCard(), 'pointermove', [X(1), Y(14, 30)]);
+    await letGo([X(1), Y(14, 30)]);
+    await lift('parcel', [X(1), Y(14)], [X(1), Y(21, 59)]);
+    expect(text(carried())).toContain('· 21:55');
+    await letGo([X(1), Y(21, 59)]);
+    expect(sent()).toEqual([{ item: 'parcel', due_datetime: '2026-06-18T21:55:00+00:00' }]);
+  });
+
   it('is dragged by a mouse at once, but not by its ring, which checks it off', async () => {
     await mount();
     const ring = own('parcel').querySelector('.todo-line-ring')!;
