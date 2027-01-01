@@ -119,6 +119,17 @@ export class WeekCount {
     return Math.floor(FormatUtils.getCalendarDayDiff(this._origin.day, day) / 7);
   }
 
+  /**
+   * The first day of a day's week, wherever that is: no number is asked for it, which lays the track anew
+   * for a day far off. Two such days asked for in every draw did so in turns, and no draw was the last.
+   *
+   * @param day - The day
+   * @returns The first day of its week
+   */
+  weekOf(day: Date): Date {
+    return ViewConfig.monthRowsStart(day, this._firstWeekday());
+  }
+
   /** A week's first day. */
   weekStart(number: number): Date {
     return Dates.addDays(this._origin!.day, number * 7);
