@@ -417,7 +417,7 @@ describe('what the passing time alone asks for', () => {
       });
       return Object.assign(one, { draw });
     });
-    settle(2000);
+    settle(4000);
     for (const { far, draw } of all) {
       expect(far.putsOff(draw)).toBe(true);
       // Another minute's, before it drew.
@@ -488,6 +488,21 @@ describe('what the passing time alone asks for', () => {
     touch('touchend', []);
     settle(3000);
     expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  // Begun at either of the two steps a card takes.
+  it.each([0, 60])('waits for the many a scroll has woken, begun %i ms later', (later) => {
+    const all = owing(...Array.from({ length: 30 }, (_, at) => 2700 + at * 100));
+    settle(later);
+    scrollTo(20);
+    const drawn = () => all.filter(({ draw }) => draw.mock.calls.length > 0).length;
+    for (let ms = 0; ms < 5000; ms += 5) {
+      settle(5);
+      // Never two that are awake and still to draw.
+      const waiting = all.filter(({ far, draw }) => !far.rests && !draw.mock.calls.length);
+      expect(waiting.length).toBeLessThanOrEqual(1);
+    }
+    expect(drawn()).toBeGreaterThan(15);
   });
 
   it('is left alone in a tab nobody sees, and done once the time asks again', () => {
