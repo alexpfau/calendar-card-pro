@@ -27,7 +27,7 @@ import * as GridTimeFit from '../utils/grid-time-fit';
 import * as GridTitleFit from '../utils/grid-title-fit';
 import * as GridWeatherFit from '../utils/grid-weather-fit';
 import * as Logger from '../utils/logger';
-import { watchSizes } from '../utils/rests';
+import { isAnew, measureSoon, watchSizes } from '../utils/rests';
 import { TitleMotionController } from '../utils/title-motion-controller';
 import { isScrollPauseOnlyMutation, observeTypographyAncestors } from '../utils/typography-watch';
 
@@ -138,7 +138,7 @@ export class GridController {
   }
 
   gridDisclosureObserver: ResizeObserver | null = null;
-  gridDisclosureRaf: number | null = null;
+  gridDisclosureRaf: (() => void) | null = null;
   gridDisclosureReleaseRaf: number | null = null;
   gridDisclosureTargets = new Map<Element, HTMLElement>();
   gridDisclosureDirty = new Set<HTMLElement>();
@@ -439,10 +439,8 @@ export class GridController {
     this.gridDisclosureTargets.clear();
     this.gridDisclosureDirty.clear();
 
-    if (this.gridDisclosureRaf !== null) {
-      cancelAnimationFrame(this.gridDisclosureRaf);
-      this.gridDisclosureRaf = null;
-    }
+    this.gridDisclosureRaf?.();
+    this.gridDisclosureRaf = null;
     if (this.gridDisclosureReleaseRaf !== null) {
       cancelAnimationFrame(this.gridDisclosureReleaseRaf);
       this.gridDisclosureReleaseRaf = null;
@@ -774,7 +772,7 @@ export class GridController {
     }
     if (this.gridDisclosureRaf !== null) return;
 
-    this.gridDisclosureRaf = requestAnimationFrame(() => {
+    this.gridDisclosureRaf = measureSoon(this._host.renderRoot(), () => {
       this.gridDisclosureRaf = null;
       // A deferred fonts.ready can resolve after stop/disconnect. Match the weather
       // and entity-color guards: never apply disclosure safety on a detached card or
@@ -832,6 +830,7 @@ export class GridController {
           this._gridDisclosureObservedSizes.set(entry.target, next);
           if (
             previous === undefined ||
+            isAnew(entry.target) ||
             previous.width !== next.width ||
             previous.height !== next.height
           ) {

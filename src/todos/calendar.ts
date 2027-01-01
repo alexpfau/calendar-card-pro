@@ -58,7 +58,7 @@ import {
   settledOverdueCount,
   splitByLane,
 } from './project';
-import { watchSizes } from './rests';
+import { measureSoon, watchSizes } from './rests';
 import { readOnly, ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
@@ -289,15 +289,20 @@ export function createCalendar(
    */
   let besideWatch: ResizeObserver | undefined;
   const besideOf = new WeakMap<Element, Element>();
-  const besideDue = new Set<Element>();
-  let besideFrame: number | undefined;
+  /** What is due, by what its card is drawn in: a card at rest has its own wait alone. */
+  const besideDue = new Map<Node, Set<Element>>();
   const placeSoon = (after: Element) => {
-    besideDue.add(after);
-    if (besideFrame !== undefined) return;
-    besideFrame = requestAnimationFrame(() => {
-      besideFrame = undefined;
-      for (const due of besideDue) placeBeside(due);
-      besideDue.clear();
+    const root = after.getRootNode();
+    const waiting = besideDue.get(root);
+    if (waiting) {
+      waiting.add(after);
+      return;
+    }
+    const due = new Set([after]);
+    besideDue.set(root, due);
+    measureSoon(root as ShadowRoot, () => {
+      besideDue.delete(root);
+      due.forEach(placeBeside);
     });
   };
   const watchBeside = (after: Element) => {

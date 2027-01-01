@@ -2367,13 +2367,18 @@ moved (`src/utils/hass-relevance.ts`). Two consequences for new code:
 ### A card far out of view has no boxes
 
 On a page with several cards, one more than a window and a half away rests: its body is `display: none`
-(`src/rendering/far-cards.ts`). Two consequences for new code:
+(`src/rendering/far-cards.ts`). Three consequences for new code:
 
 - **Make a `ResizeObserver` with `watchSizes`** (`utils/rests.ts`, or `todos/rests.ts` in the to-do file),
   never with `new`. It says nothing of an element at rest, whose size would read 0 and be remembered.
   `tests/far-cards-card.test.ts` fails on any other.
-- **What measures the body outside a draw**, from a timer or an event of the window's, wakes the card
-  first (`this._far.wake()`). A draw does that by itself.
+- **What measures the body outside a draw and can't wait**, from a timer or an event of the window's, wakes
+  the card first (`this._far.wake()`). A draw does that by itself.
+- **Measure in a later frame through `measureSoon`** (the same two files), never in a
+  `requestAnimationFrame` of your own. The card may have come to rest in between, and what it measures
+  then is kept as it wakes: Grid's titles were blank that way until the card's width changed. A pass that
+  runs at once from a promise or a window's event asks `onceBoxed` first. And change no text in the card's
+  shadow root as it rests, which what watches the titles would measure all of them for at the next wake.
 
 ## Editor (`src/rendering/editor/`)
 

@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import {
@@ -20,8 +20,8 @@ import {
 } from './helpers/month-run-lab';
 import type { FarCard } from '../src/rendering/far-cards';
 import { cardStyles } from '../src/rendering/styles';
-import { watchSizes as watchTodoSizes } from '../src/todos/rests';
-import { ANEW, RESTS, hasBoxes, watchSizes } from '../src/utils/rests';
+import { measureSoon as measureTodosSoon, watchSizes as watchTodoSizes } from '../src/todos/rests';
+import { ANEW, BOXED, RESTS, hasBoxes, measureSoon, watchSizes } from '../src/utils/rests';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
 
@@ -102,12 +102,14 @@ const looks = (card: CardUnderTest) => {
 };
 
 /** A card well below the window, with another in it. */
-const far = async (rest: Record<string, unknown> = {}) => {
+const far = async (rest: Record<string, unknown> = {}, width = 900) => {
   const given = { card_height: '760px', ...rest };
-  await mount({}, 900, given);
-  const card = await mount({}, 900, given);
+  await mount({}, width, given);
+  const card = await mount({}, width, given);
   await settle(card, REST);
-  vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 9000, 900, 760));
+  vi.spyOn(card, 'getBoundingClientRect').mockImplementation(
+    () => new DOMRect(0, 9000, width, 760),
+  );
   frameOf(card).style.height = '760px';
   looks(card);
   return card;
@@ -174,6 +176,33 @@ describe('a card far out of the window', () => {
     expect([...seen(card).slice(1), list(card).scrollTop]).toEqual(at);
   });
 
+  it('has what a draw measures in the frames after before it rests, whatever was due before', async () => {
+    const card = await far();
+    await settle(card, 1000);
+    for (const wait of [300, 300]) {
+      card.requestUpdate();
+      await settle(card, wait);
+      expect(rests(card)).toBe(false);
+    }
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+  });
+
+  it('comes to rest while Home Assistant goes on telling of what it does not draw', async () => {
+    const card = await far();
+    const draws = vi.spyOn(card as unknown as { updated(): void }, 'updated');
+    for (let news = 0; news < 20; news++) {
+      const lamp = { entity_id: 'light.lamp', state: String(news), attributes: {} };
+      card.hass = {
+        ...card.hass,
+        states: { ...card.hass.states, 'light.lamp': lamp },
+      } as unknown as typeof card.hass;
+      await settle(card, 100);
+    }
+    expect(draws).not.toHaveBeenCalled();
+    expect(rests(card)).toBe(true);
+  });
+
   it('is measured anew as the theme changes, which its height may go by', async () => {
     const card = await far();
     await settle(card, 1000);
@@ -200,7 +229,7 @@ describe('a card far out of the window', () => {
     await settle(card, 1000);
     const end = [...card.shadowRoot!.children].find((each) => each.localName === 'span')!;
     expect(end.hasAttribute('hidden')).toBe(false);
-    expect(end.textContent).toMatch(/^Month/);
+    expect(end.shadowRoot!.textContent).toMatch(/^Month/);
     expect(frameOf(card).compareDocumentPosition(end)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
@@ -281,6 +310,248 @@ describe('a card far out of the window', () => {
     document.body.prepend(card);
     await settle(card, 2000);
     expect(rests(card)).toBe(true);
+  });
+});
+
+describe('what measures a card later than in its draw', () => {
+  const titles = { scroll_long_titles: true, title_max_lines: 1 };
+  const grid = (mode: string) => ({ view: 'time_grid', time_grid: { mode } });
+  const agenda = (mode: string, rest = {}) => ({ view: 'agenda', agenda: { mode, ...rest } });
+
+  /** A font that is loading, and what has it arrive. */
+  const fontOnItsWay = () => {
+    let arrive = () => {};
+    const ready = new Promise<void>((resolve) => (arrive = resolve));
+    const fonts = Object.assign(new EventTarget(), { ready, status: 'loading' });
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    return () => {
+      fonts.status = 'loaded';
+      arrive();
+    };
+  };
+
+  /** Notes what in a card's body is asked for its size or style, by whether it had boxes then. */
+  const readsOf = (card: CardUnderTest) => {
+    const reads = { awake: 0, resting: [] as string[] };
+    const note = (item: Element) => {
+      const body = item.closest('ha-card > :not(.header-container)');
+      if (!body || body.parentElement !== frameOf(card)) return;
+      if (rests(card)) reads.resting.push(item.className);
+      else reads.awake++;
+    };
+    const { getComputedStyle } = window;
+    window.getComputedStyle = (item, ...rest) => {
+      note(item);
+      return getComputedStyle(item, ...rest);
+    };
+    for (const name of ['getBoundingClientRect', 'getClientRects'] as const) {
+      const real = (vi.isMockFunction(Element.prototype[name])
+        ? vi.mocked(Element.prototype[name]).getMockImplementation()!
+        : Element.prototype[name]) as unknown as () => never;
+      vi.spyOn(Element.prototype, name).mockImplementation(function (this: Element) {
+        note(this);
+        return real.call(this);
+      });
+    }
+    for (const name of ['offsetWidth', 'offsetHeight', 'clientHeight'] as const) {
+      const real = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)!;
+      Object.defineProperty(HTMLElement.prototype, name, {
+        configurable: true,
+        get(this: HTMLElement) {
+          note(this);
+          return real.get!.call(this) as number;
+        },
+      });
+    }
+    return reads;
+  };
+
+  afterEach(() => {
+    document.documentElement.removeAttribute('class');
+    delete (document as { fonts?: unknown }).fonts;
+  });
+
+  const theme = () => void (document.documentElement.className = 'dark');
+  /** WebKit tells of one by its promise alone, which wakes no card. */
+  const font = (arrive: () => void) => arrive();
+
+  it.each([
+    ['Grid, several days', grid('days'), theme],
+    ['Grid, one day', grid('day'), theme],
+    ['List, titles that scroll', agenda('list', titles), theme],
+    ['List, titles cut after two lines', agenda('list', { title_max_lines: 2 }), theme],
+    ['Summary', agenda('summary'), font],
+  ])('waits for its boxes in %s, and does it then', async (_name, rest, ask) => {
+    const arrive = fontOnItsWay();
+    const card = await far(rest);
+    await settle(card, 1000);
+    const reads = readsOf(card);
+    /** How much of its body is measured as it wakes, and in the frames after. */
+    const wakes = async () => {
+      expect(rests(card)).toBe(true);
+      reads.awake = 0;
+      (card as unknown as { _far: FarCard })._far.wake();
+      await settle(card, 50);
+      return reads.awake;
+    };
+    const unasked = await wakes();
+    looks(card);
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+    reads.resting = [];
+
+    ask(arrive);
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+    expect(reads.resting).toEqual([]);
+    expect(await wakes()).toBeGreaterThan(unasked);
+  });
+
+  it.each([
+    ['its weekdays, as a font arrives', 'fitWeekdays', {}],
+    [
+      'a list that grows, in a window of another height',
+      'syncMonthListFit',
+      { card_height: 'auto', card_max_height: '90vh' },
+    ],
+  ] as const)('waits for its boxes in a narrow month for %s', async (_name, pass, rest) => {
+    const arrive = fontOnItsWay();
+    const real = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return this.matches('.month-weekday') ? new DOMRect(0, 0, 40, 20) : real.call(this);
+    });
+    const card = await far({ view: 'month', month: { mode: 'full_month' }, ...rest }, 300);
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+    const { _far, _month } = card as unknown as {
+      _far: FarCard;
+      _month: Record<typeof pass, () => void>;
+    };
+    const resting: boolean[] = [];
+    const fit = _month[pass];
+    vi.spyOn(_month, pass).mockImplementation(function (this: unknown) {
+      resting.push(rests(card));
+      fit.call(this);
+    });
+    arrive();
+    window.dispatchEvent(new Event('resize'));
+    await settle(card);
+    expect(resting).toEqual([]);
+    _far.wake();
+    expect(resting).toEqual([false]);
+  });
+
+  it('fits the titles of Grid again as it wakes with its text in another font', async () => {
+    const card = await far(grid('days'));
+    tell(frameOf(card), 300, 40);
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+    tell(frameOf(card), 0, 0);
+    const { _far, _grid } = card as unknown as {
+      _far: FarCard;
+      _grid: { applyGridDisclosureSafety(): void };
+    };
+    const fits = vi.spyOn(_grid, 'applyGridDisclosureSafety');
+    _far.wake();
+    tell(frameOf(card), 300, 40);
+    await settle(card, 50);
+    expect(fits).not.toHaveBeenCalled();
+
+    looks(card);
+    await settle(card, 2000);
+    expect(rests(card)).toBe(true);
+    tell(frameOf(card), 0, 0);
+    fits.mockClear();
+    frameOf(card).querySelector<HTMLElement>('.event-title')!.style.letterSpacing = '2px';
+    _far.wake();
+    tell(frameOf(card), 300, 40);
+    await settle(card, 50);
+    expect(fits).toHaveBeenCalled();
+  });
+
+  it('asks for a frame of its own only where a far card keeps nothing it measures in it', () => {
+    const src = join(process.cwd(), 'src');
+    const asks = (readdirSync(src, { recursive: true }) as string[])
+      .map((file) => file.split('\\').join('/'))
+      .filter((file) => file.endsWith('.ts') && !file.startsWith('rendering/editor/'))
+      .filter((file) => readFileSync(join(src, file), 'utf8').includes('requestAnimationFrame('));
+    // One that fits something to its size goes through `measureSoon`. These move what somebody looks at,
+    // draw the card, which wakes it, are of a panel over the page, or keep nothing where there is no size.
+    expect(asks.sort()).toEqual([
+      'calendar-card-pro.ts',
+      'rendering/day-panel.ts',
+      'rendering/edge-scroll.ts',
+      'rendering/filter-controller.ts',
+      'rendering/glide.ts',
+      'rendering/grid-controller.ts',
+      'rendering/notice.ts',
+      'rendering/opened-day.ts',
+      'rendering/opened-month.ts',
+      'rendering/overlay.ts',
+      'rendering/reading-place.ts',
+      'rendering/reading-trace.ts',
+      'rendering/relay.ts',
+      'rendering/tile-trace.ts',
+      'rendering/visit-fence.ts',
+      'todos/drag.ts',
+      'todos/resize.ts',
+      'todos/rests.ts',
+      'todos/sidebar.ts',
+      'todos/slide.ts',
+      'todos/view.ts',
+      'utils/after-paint.ts',
+      'utils/rests.ts',
+      'utils/switch-motion.ts',
+      'utils/title-motion-controller.ts',
+      'year/dates.ts',
+      'year/still.ts',
+    ]);
+  });
+
+  it.each([
+    ['the card', measureSoon],
+    ['the to-do file', measureTodosSoon],
+  ])('is dropped or done once, in %s', (_name, soon) => {
+    const root = document.createElement('div');
+    const frame = document.createElement('ha-card');
+    root.append(frame);
+    const measure = vi.fn();
+    // A frame is up to 31 ms here, as the page's clock was set back.
+    const pass = (ms = 40) => vi.advanceTimersByTime(ms);
+    const wakes = () => {
+      frame.removeAttribute(RESTS);
+      frame.dispatchEvent(new Event(BOXED));
+    };
+
+    soon(root, measure);
+    pass();
+    expect(measure).toHaveBeenCalledTimes(1);
+
+    soon(root, measure)();
+    pass();
+    expect(measure).toHaveBeenCalledTimes(1);
+
+    // Come to rest before the frame, and again before the one after it woke.
+    soon(root, measure);
+    frame.setAttribute(RESTS, '');
+    pass(500);
+    wakes();
+    frame.setAttribute(RESTS, '');
+    pass(500);
+    expect(measure).toHaveBeenCalledTimes(1);
+    wakes();
+    pass();
+    wakes();
+    pass();
+    expect(measure).toHaveBeenCalledTimes(2);
+
+    frame.setAttribute(RESTS, '');
+    const drop = soon(root, measure);
+    pass();
+    drop();
+    wakes();
+    pass();
+    expect(measure).toHaveBeenCalledTimes(2);
   });
 });
 
