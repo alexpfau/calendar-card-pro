@@ -166,18 +166,32 @@ export const weekRowStyles: CSSResult = css`
 
   /* Over lanes the dates would read as their heads, seven over seven names, so the week is an object of
      its own there: one tray in the toolbar's gray, no wider than its dates need, whose steps are
-     never those of the lanes. */
+     never those of the lanes. Under weekdays of their own it reaches up behind those (.week-tray), by
+     an element that comes and goes with the dates while the weekdays stay (relay.ts). */
   .week-band.over-lanes,
   .week-row.over-lanes {
     box-sizing: border-box;
     width: min(100%, 576px);
     margin-inline: auto;
     padding-inline: 6px;
+  }
+
+  .week-row.over-lanes,
+  .week-tray {
     border-radius: 22px;
     background: var(--calendar-card-toolbar-fill);
   }
 
   .week-band.over-lanes {
+    position: relative;
+    z-index: 0;
+  }
+
+  /* With as much air over the weekdays as there is under the dates' marks. */
+  .week-tray {
+    position: absolute;
+    z-index: -1;
+    inset: -6px 0 0;
     border-end-start-radius: 0;
     border-end-end-radius: 0;
   }
@@ -204,6 +218,23 @@ export const weekRowStyles: CSSResult = css`
 
     .week-row.over-lanes {
       outline: 1px solid CanvasText;
+    }
+
+    /* One line around both halves, and none where they meet. */
+    .week-tray,
+    .week-row.with-week-band.over-lanes {
+      box-sizing: border-box;
+      border: 1px solid CanvasText;
+      outline: none;
+    }
+
+    .week-tray {
+      border-block-end: none;
+    }
+
+    .week-row.with-week-band.over-lanes {
+      border-block-start: none;
+      padding-inline: 5px;
     }
 
     @media (hover: hover) {

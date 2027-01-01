@@ -162,6 +162,17 @@ describe('the week over an opened day', () => {
     await card.pressDate(19);
     expect(card.root.querySelector('.grid-lane-heads')).not.toBeNull();
     expect(row(card)!.classList.contains('over-lanes')).toBe(true);
+    // Its upper half, behind the weekdays: in the gray of the lower one, which has to be known there too.
+    const tray = card.root.querySelector('.week-band.over-lanes > .week-tray')!;
+    const fills = (each: Element) =>
+      declarations(cardStyles.cssText)
+        .filter(({ property }) => /^(background|--calendar-card-toolbar-fill)$/.test(property))
+        .filter(({ selectors }) =>
+          selectors.includes(each === tray ? '.week-tray' : '.week-row.over-lanes'),
+        )
+        .map(({ at, property, value }) => [at, property, value]);
+    expect(fills(tray)).toEqual(fills(row(card)!));
+    expect(fills(tray)).toHaveLength(3);
     await card.clickOn(on(card, '2026-03-20'));
     expect([card.day(), row(card)!.classList.contains('over-lanes')]).toEqual(['2026-03-20', true]);
   });

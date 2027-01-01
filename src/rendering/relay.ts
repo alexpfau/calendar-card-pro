@@ -104,6 +104,9 @@ const ALL_DAY_ROW = '.grid-allday-row';
 /** What both views draw, though not in the same place where the heading wraps in one of them. */
 const SHARED = ['.date-navigation', '.month-weekdays', TITLE] as const;
 
+/** What of a week's tray stands behind the weekdays over it. */
+const TRAY = '.week-tray';
+
 /**
  * How much of a move's time may be over once the view that comes is there: an eighth of the way for one
  * that is uncovered, and less for one that closes, which would show with a leap. From the sides it is more:
@@ -403,10 +406,13 @@ export class Relay {
     return card && planOf(card, this._going, this._headingGoes);
   }
 
-  /** What of the heading is the view's that leaves, its words too where they name something else after. */
+  /**
+   * What of the heading is the view's that leaves, its words too where they name something else after. And
+   * the tray behind a day's weekdays, which the month's then cover with a ground of their own.
+   */
   private get _headingGoes(): HTMLElement[] {
     const { under, renames } = this._move!;
-    return [OWN, ...(under === 'month' || renames ? [TITLE] : [])].flatMap((each) =>
+    return [OWN, TRAY, ...(under === 'month' || renames ? [TITLE] : [])].flatMap((each) =>
       this._all(each),
     );
   }
@@ -1077,7 +1083,7 @@ export class Relay {
       // What closes over the sheet does so at full strength, but for what is new in its place.
       for (const { els, fades, isAll } of sides) if (fades === 'early' || isAll) fade(els);
       const settles = move.over === 'month' ? { ends: CROSSED } : { starts: ALL_DAY };
-      if (move.into && view === 'day') fade(this._all('.week-row'), settles);
+      if (move.into && view === 'day') fade(this._all(`.week-row, ${TRAY}`), settles);
       if (view === 'day') fade(this._all(ALL_DAY_ROW), { starts: ALL_DAY });
     }
     const strengths = fading.map(([el]) => Number(getComputedStyle(el).opacity || 1));

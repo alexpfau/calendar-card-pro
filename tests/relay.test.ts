@@ -570,6 +570,25 @@ describe('a relay', () => {
     expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
   });
 
+  it('has both halves of a tray around a week come with its dates, and the upper go as it is asked', async () => {
+    const tray = GRID.replace(
+      '<div class="week-row"',
+      `<div class="month-weekdays week-band over-lanes" ${box('0 50 350 20')}>
+        <div class="week-tray" ${box('0 44 350 26')}></div></div><div class="week-row"`,
+    );
+    relay.begin(INTO);
+    await heldFor();
+    draw(tray);
+    const [upper, lower] = ['.week-tray', '.week-row'].map((each) => of(each, 'opacity')[0].way);
+    expect(upper).toEqual(lower);
+    expect(of('.week-band', 'opacity')).toEqual([]);
+    relay.stop();
+    // The month's weekdays cover it with the draw, so it can't wait for that.
+    relay.begin(BACK);
+    expect(ends(of('.week-tray', 'opacity')[0])[1]).toBe('0');
+    relay.stop();
+  });
+
   it('has what stood in the heading gone before anything else shows there', async () => {
     relay.begin(INTO);
     const goes = of('.day-way-back', 'opacity')[0];
