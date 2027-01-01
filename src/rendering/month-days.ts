@@ -901,6 +901,7 @@ export class MonthDays {
       this._shift(box, more);
       place.top = top + more;
       place.at = target + more;
+      this._alongBy(target + more - at);
       this._scrollTo(box, target + more);
       this._keepWheel(box, at);
       if (under !== undefined) this._read(box);
@@ -935,6 +936,7 @@ export class MonthDays {
     if (!isStuck) this._hearLater(box.scrollTop);
     this._shift(box, more);
     this._place = { ...this._place!, top: this._place!.top + more, at };
+    this._alongBy(more);
     this._scrollTo(box, at);
   }
 
@@ -1560,14 +1562,14 @@ export class MonthDays {
     if (box && index >= 0 && this._ready(box, tops![index])) this._keep();
   }
 
+  /** Has a turn under way count the list as moved along with its days, which is none of a hand's way. */
+  private _alongBy(px: number): void {
+    if (this._turnsTo) this._turnsTo = { ...this._turnsTo, from: this._turnsTo.from + px };
+  }
+
   private _scrollTo(box: HTMLElement, top: number): void {
     this._fill(box, top);
-    const was = box.scrollTop;
-    if (Math.abs(was - top) >= 1) box.scrollTop = top;
-    // Along with its days, which is none of a hand's way.
-    if (this._turnsTo) {
-      this._turnsTo = { ...this._turnsTo, from: this._turnsTo.from + box.scrollTop - was };
-    }
+    if (Math.abs(box.scrollTop - top) >= 1) box.scrollTop = top;
     this._put = this._isUnheard ? null : box.scrollTop;
     this._landing.stop();
     if (this._slid) this._aim = this._put;
