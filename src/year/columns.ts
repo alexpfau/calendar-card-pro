@@ -141,7 +141,6 @@ const classesOf = (name: string, more: Readonly<Record<string, boolean>>) =>
 export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
   /** How many months stood side by side as they were last drawn. */
   private _count: number | undefined;
-  private _look: Look | undefined;
   /** How much larger its text comes out than it is asked for, as a browser that enlarges text alone has it. */
   private _ink = 1;
   /** Where each month's events stand, and what that was worked out from. */
@@ -260,7 +259,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
   override leave(): void {
     super.leave();
     this._still.end();
-    this._seen = this._look = this._count = this._sinksTo = undefined;
+    this._seen = this._count = this._sinksTo = undefined;
   }
 
   /** The years leave memory, and what was worked out from them with them. */
