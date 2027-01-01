@@ -1835,8 +1835,7 @@ export class GridEditsController {
         ? move.grab.minute
         : GridMove.preciseMinuteAt(this._hoursOf(day.element), this._onHours(y), startMin, endMin),
     };
-    if (move.todo) point.minute = this._withinHours(move, point.minute, startMin, endMin);
-    const times = GridMove.movedTimes(move.times, move.grab, point);
+    const times = GridMove.movedTimes(move.times, move.grab, point, day.band);
     move.under = day.element;
     move.blocked = times === undefined;
     if (!times) {
@@ -1844,29 +1843,6 @@ export class GridEditsController {
       return;
     }
     this._moveTo(move, shown, times);
-  }
-
-  /**
-   * Keeps a to-do within the hours drawn: with no length, it would be seen nowhere before the first or
-   * after the last, which a pointer at their edge that grabbed it by its foot or head would take it to.
-   *
-   * @param move - The move
-   * @param minute - Where the pointer is
-   * @param startMin - Where the hours begin
-   * @param endMin - Where they end
-   * @returns The minute nearest to it that leaves the to-do in them
-   */
-  private _withinHours(
-    { times: { start }, grab }: TodoDrag,
-    minute: number,
-    startMin: number,
-    endMin: number,
-  ): number {
-    const step = Constants.UI.ADD_SLOT_MINUTES;
-    const own = GridUtils.minutesFromMidnight(start);
-    const first = grab.minute + Math.ceil((startMin - own) / step) * step;
-    const last = grab.minute + Math.floor((endMin - 1 - own) / step) * step;
-    return Math.max(first, Math.min(last, minute));
   }
 
   /** Draws what a press moves at other times. */
