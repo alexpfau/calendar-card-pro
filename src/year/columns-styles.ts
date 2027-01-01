@@ -282,7 +282,6 @@ export const columnsStyles = css`
     padding-inline-start: calc(3px * var(--year-scale));
     color: var(--secondary-text-color);
     font-size: calc(10px * var(--year-scale));
-    font-style: normal;
   }
 
   /* A day that is over steps back by its weight and its color, and stays as readable as a weekday. */
