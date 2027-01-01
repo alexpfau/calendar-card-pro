@@ -15,7 +15,7 @@ import { drawnScale } from './edge-fade';
 import { notchOf, paceOf } from './glide';
 import { stripStart } from './grid';
 import { LANDING, type Way, landsOn } from './landing';
-import { type Leg, bent, framesOf, lasts, placeAt, speedAt } from './slide-path';
+import { type Leg, bent, framesOf, lasts, moved, placeAt, scaled, speedAt } from './slide-path';
 import { swipeMs } from './swipe';
 import { prefersReducedMotion } from '../utils/media';
 
@@ -34,6 +34,12 @@ const SETS_OUT = 2;
 /** How much later than it should a slide is taken to have ended, where the browser says nothing of it. */
 const OVERDUE = 200;
 
+/**
+ * How far a picture may be behind the clock, in milliseconds: a browser's frame has the time it was due, and a
+ * page that was busy gets to it late.
+ */
+const LAGS = 100;
+
 /** What of the grid belongs to a day, and so moves with the days: all but what stays or runs under all of them. */
 const STAYS = [
   '.grid-head',
@@ -51,6 +57,8 @@ const HELD = '.grid-day-body .grid-new-event[data-lifted] > *';
 
 /** What the track tells of itself. */
 export interface GridTrackHost {
+  /** The first and the last day a hand may have come first, which all in view then are drawn for. */
+  reach(): readonly [number, number];
   /** Hears where a hand has the days, by the number of the first in view, with the part of it out of view. */
   moved(at: number): void;
   /**
@@ -172,7 +180,19 @@ export class GridTrack {
     return this._step > 0 ? this._base + px / this._step : this._goal;
   }
 
-  /** The day the strip is laid out for, which it stays while they are on their way. */
+  /**
+   * From where to where they are on their way, by the number of the first in view: where they are by now, or
+   * in a picture that is late, and where they come to, which a hand may have moved on already.
+   */
+  get span(): readonly [number, number] {
+    if (this._step === 0) return [this._goal, this._goal];
+    const slide = this._slide;
+    const was = slide && placeAt(slide.legs, Math.max(0, this._time - LAGS)) + slide.by;
+    const all = [this._shift, this._px, was ?? this._px].map((px) => this._base + px / this._step);
+    return [Math.min(...all), Math.max(...all)];
+  }
+
+  /** The day the strip is laid out for. */
   get base(): number {
     return this._base;
   }
@@ -227,36 +247,48 @@ export class GridTrack {
     const sign = isRtl ? -1 : 1;
     const isNew = area !== this._area;
     if (isNew) this._bind(area);
-    const by = this._step > 0 ? step / this._step : 1;
-    const turned = sign !== this._sign;
+    if (this._step > 0 && (step !== this._step || sign !== this._sign)) this._fit(step, sign);
     this._step = step;
     this._sign = sign;
-    const slide = this._slide;
-    if (slide && (by !== 1 || turned)) {
-      // The way there is another at this width: they go on from where they are, in the time they had left.
-      const at = (this._hand ? this._px : this._shift) * by;
-      const { left } = this;
-      this._halt();
-      this._px = at;
-      if (!this._hand) this._go(this._goal, Math.max(FRAME, left));
-    } else this._px *= by;
     if (isNew) this._settle(this._goal);
     this.keep();
     // What was drawn since goes along with the rest.
-    if (this._slide || this._px !== 0) this._carry();
+    if (this._slide || this._px !== 0 || this._parts.length > 0) this._carry();
+  }
+
+  /** Has the days stand, or go on, at another width or the other way round, each as far on its way as it was. */
+  private _fit(step: number, sign: 1 | -1): void {
+    const by = step / this._step;
+    const slide = this._slide;
+    if (this._stroke && this._hand) {
+      // What a finger moved them stays what it moved, in pixels.
+      const from = this._down - this._base;
+      this._px = from * step + (this._px - from * this._step) * sign * this._sign;
+    } else this._px *= by;
+    this._sign = sign;
+    if (!slide) return;
+    slide.legs = scaled(slide.legs, by);
+    slide.by = this._px - slide.legs[slide.legs.length - 1].to;
+    if (this._heldAt !== null) this._heldAt *= by;
+    this._reframe(slide);
   }
 
   /**
-   * Lays the strip for the day a hand has come to, before it is drawn, where that is so many days away or more:
-   * a wheel goes on without an end, past all the strip has room for.
+   * Lays the strip for the day they come to, before it is drawn, where that is so many days away or more: a
+   * wheel and swipe after swipe go on without an end, past all the strip has room for.
    *
    * @param days - How many
    */
   rebase(days: number): void {
-    if (this._slide || Math.abs(this._px) < days * this._step || this._step === 0) return;
+    if (Math.abs(this._px) < days * this._step || this._step === 0) return;
     const by = Math.round(this._px / this._step);
+    const px = by * this._step;
     this._base += by;
-    this._px -= by * this._step;
+    this._px -= px;
+    if (this._heldAt !== null) this._heldAt -= px;
+    if (!this._slide) return;
+    this._slide.legs = moved(this._slide.legs, -px);
+    this._reframe(this._slide);
   }
 
   /**
@@ -514,9 +546,10 @@ export class GridTrack {
   ): Animation | undefined {
     if (typeof part.animate !== 'function') return undefined;
     const { frames, duration } = this._framesOf(slide, by);
-    const motion = part.animate(frames, { duration });
+    const motion = part.animate(frames, { duration, fill: 'backwards' });
     motion.finished?.catch(() => undefined);
-    // By when the slide began. Without a time of its own Safari on a phone has it stand for a frame of the page's.
+    // By when the slide began, by the clock. Without a time of its own Safari on a phone has it stand for a
+    // frame of the page's; and where a frame began before that, it has yet to begin (`fill`).
     motion.startTime = slide.began;
     return motion;
   }
@@ -524,7 +557,8 @@ export class GridTrack {
   /** They are there: the strip is laid for that day, and no piece of it is moved any more. */
   private _arrives(slide: Slide): void {
     if (this._slide !== slide) return;
-    if (this._hand || this._waits) {
+    const isElsewhere = Math.abs((this._goal - this._base) * this._step - this._px) > 1;
+    if (this._hand || isElsewhere) {
       // A hand moved them since, and has them from here, or the day it left them for is still to be drawn.
       this._ends(slide);
       return;
@@ -562,7 +596,10 @@ export class GridTrack {
   }
 
   /** A hand has the days so far on, in pixels, and where they are still on their way, off that by as much. */
-  private _put(px: number): void {
+  private _put(to: number): void {
+    // No farther than what is drawn goes: the rest of the way comes with the days there.
+    const [first, last] = this._host.reach().map((day) => (day - this._base) * this._step);
+    const px = Math.max(Math.min(first, this._px), Math.min(Math.max(last, this._px), to));
     const slide = this._slide;
     this._follows?.();
     this._follows = undefined;
@@ -609,7 +646,7 @@ export class GridTrack {
       clearTimeout(this._quiet);
       // A wheel it comes down on leaves them for the day it would have by itself.
       this._from = this.lands;
-      this._down = this._slide && !this._hand ? this._from : this.at;
+      this._down = this._step > 0 ? this._base + this._px / this._step : this._goal;
     }
     const { signal } = this._listens;
     for (const { identifier, target } of touches) {
@@ -645,7 +682,8 @@ export class GridTrack {
     if (stroke.axis === null && Math.max(across, upright) >= SLOP) {
       stroke.axis = across > upright ? 'x' : 'y';
       // From where it was told, as a browser does: nothing jumps by what it took to tell.
-      stroke.from = this._px === 0 ? stroke.x + Math.sign(x - stroke.x) * SLOP : stroke.x;
+      stroke.from =
+        this._px === 0 && !this._slide ? stroke.x + Math.sign(x - stroke.x) * SLOP : stroke.x;
       if (stroke.axis === 'x') stroke.scale = drawnScale(this._area!);
     }
     const now = performance.now();

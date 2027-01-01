@@ -175,5 +175,8 @@
   "moreNow": "+{count} orain",
   "calendarUnavailable": "ez dago erabilgarri: {name}",
   "laneUnavailable": "Ez dago erabilgarri",
-  "laneUnavailableSpoken": "egutegia ez dago erabilgarri"
+  "laneUnavailableSpoken": "egutegia ez dago erabilgarri",
+  "timePickerHour": "Ordua",
+  "timePickerMinute": "Minutua",
+  "timePickerDone": "Eginda"
 }

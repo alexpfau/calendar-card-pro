@@ -51,6 +51,7 @@ let shown: string[];
 let notices: string[];
 const picker = { remove: vi.fn() };
 const openDateFieldPicker = vi.fn((_field, _value, _options) => picker as never);
+const openTimeFieldPicker = vi.fn((_field, _value, _options) => picker as never);
 /** Draws every message, or none, as in a browser that can't. */
 const showNotice = vi.fn((_host, _notice, _stands) => false);
 
@@ -69,7 +70,7 @@ beforeEach(async () => {
       arrive = (file = {}) => {
         resolve({
           STAMP: 'DIALOGS_STAMP',
-          install: () => ({ openDateFieldPicker, showNotice }),
+          install: () => ({ openDateFieldPicker, openTimeFieldPicker, showNotice }),
           ...file,
         });
         return settled();
@@ -421,7 +422,7 @@ describe('a file that cannot be used', () => {
     press(card, 'Football');
     expect(asked).toHaveLength(2);
     expect(asked[1]).toMatch(/\?dialogs_retry=1$/);
-    const install = vi.fn(() => ({ openDateFieldPicker, showNotice }));
+    const install = vi.fn(() => ({ openDateFieldPicker, openTimeFieldPicker, showNotice }));
     await late({ install });
     expect([shown, notices.length]).toEqual([[EVENT_POPOVER_TAG], 1]);
     // The second attempt's file comes as well, and its elements are defined already.

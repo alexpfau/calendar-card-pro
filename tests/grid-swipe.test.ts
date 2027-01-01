@@ -173,8 +173,8 @@ describe('a finger that comes down while they are on their way', () => {
     await card.settle(6 * FRAME);
     const { _track: track } = card.card._gridRun;
     expect(track.glides).toBe(true);
-    expect(track._shift / track._step).toBeGreaterThan(0.3);
-    expect(track._shift / track._step).toBeLessThan(1);
+    expect(track.span[0]).toBeGreaterThan(0.3);
+    expect(track.span[0]).toBeLessThan(1);
     return { card, body, track };
   };
 
@@ -485,6 +485,7 @@ function onTrack(isRtl = false, tells: Partial<GridTrackHost> = {}) {
     held: () => {},
     pressHeld: () => false,
     startOf: (day) => -100 * day,
+    reach: () => [-1e3, 1e3],
     swiped: (from, _down, _at, speed) => {
       speeds.push(speed);
       return from;
@@ -567,6 +568,42 @@ describe('the days on their way', () => {
     }
     expect(least).toBeGreaterThanOrEqual(at - 0.01);
     expect([track.at, track.glides]).toEqual([20, false]);
+    track.leave();
+  });
+
+  it('set off at once, and do not wait for the page to draw again', async () => {
+    const { area, track } = onTrack();
+    const body = area.querySelector<HTMLElement>('.grid-day-body')!;
+    track.goTo(11, 240, 1);
+    await vi.advanceTimersByTimeAsync(FRAME / 2);
+    expect(Math.abs(shiftOf(body))).toBeGreaterThan(2);
+    expect(shiftOf(body)).toBeCloseTo(-(track.at - 10) * 100, 1);
+    track.leave();
+  });
+
+  it.each([
+    ['another width', 50, false],
+    ['the other way round', 100, true],
+    ['both', 150, true],
+  ])('stay under a finger that has them on their way at %s', async (_, step, isRtl) => {
+    const { area, track } = onTrack();
+    const body = area.querySelector<HTMLElement>('.grid-day-body')!;
+    track.goTo(11);
+    await vi.advanceTimersByTimeAsync(4 * FRAME);
+    touch(area, 'touchstart', [200, 300]);
+    touch(area, 'touchmove', [170, 300]);
+    const plays = vi.spyOn(body, 'animate');
+    // So much of the day behind them, and 30 px to the left by the finger.
+    const gone = (-shiftOf(body) - 30) / 100;
+    expect(gone).toBeGreaterThan(0.05);
+    track.lay(area, step, isRtl);
+    expect(shiftOf(body)).toBeCloseTo((isRtl ? 1 : -1) * gone * step - 30, 1);
+    touch(area, 'touchmove', [165, 300]);
+    expect(shiftOf(body)).toBeCloseTo((isRtl ? 1 : -1) * gone * step - 35, 1);
+    await vi.advanceTimersByTimeAsync(300);
+    // There, and the finger's way from there.
+    expect(shiftOf(body)).toBeCloseTo((isRtl ? 1 : -1) * step - 35, 1);
+    expect(plays).not.toHaveBeenCalled();
     track.leave();
   });
 

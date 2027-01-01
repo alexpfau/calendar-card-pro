@@ -167,5 +167,8 @@
   "moreNow": "+{count} most",
   "calendarUnavailable": "nem elérhető: {name}",
   "laneUnavailable": "Nem elérhető",
-  "laneUnavailableSpoken": "a naptár nem elérhető"
+  "laneUnavailableSpoken": "a naptár nem elérhető",
+  "timePickerHour": "Óra",
+  "timePickerMinute": "Perc",
+  "timePickerDone": "Kész"
 }

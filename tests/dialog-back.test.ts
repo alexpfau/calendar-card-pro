@@ -11,6 +11,7 @@ import { FakeHistory, fakeHistory } from './helpers/fake-history';
 import type * as Types from '../src/config/types';
 import { type HistoryDay, dayHistory } from '../src/interaction/day-history';
 import type { PopoverParams } from '../src/interaction/popover-model';
+import { openDateFieldPicker } from '../src/rendering/date-field-picker';
 import type { DayPanelHandle, DayPanelParams, DayPanelSource } from '../src/rendering/day-panel';
 import {
   DATE_PICKER_TAG,
@@ -21,6 +22,7 @@ import {
 } from '../src/rendering/dialog-names';
 import type { OverlayParams } from '../src/rendering/overlay';
 import type { SearchPanelParams } from '../src/rendering/search-panel';
+import { openTimeFieldPicker } from '../src/rendering/time-picker';
 import * as Zone from '../src/utils/zone';
 import { createZoneEngine } from '../src/zone/engine';
 import '../src/dialogs/index';
@@ -491,6 +493,39 @@ describe('the browser’s Back and an open dialog', () => {
     expect(isOpen(overlay)).toBe(false);
     await expectNothingLeft([overlay]);
   });
+
+  it.each(['date', 'time'])(
+    'closes a to-do’s %s picker in full size before full size, and takes nothing of it',
+    async (which) => {
+      const { overlay, card } = await page().fullSize();
+      const field = card.shadowRoot!.appendChild(document.createElement('button'));
+      const pick = vi.fn();
+      const look = { dark: false, language: 'en', pick };
+      const picker = (which === 'date'
+        ? openDateFieldPicker(field, '2026-11-03', {
+            ...look,
+            calendar: { firstDay: 1, todayColor: 'red', tints: {}, isWeekend: () => false },
+          })
+        : openTimeFieldPicker(field, '10:00', {
+            ...look,
+            title: 'Time',
+            at: (value) => new Date(`2026-11-03T${value}:00`),
+            hour24: true,
+          })) as unknown as Dialog;
+      await settle();
+      expect(isOpen(picker)).toBe(true);
+      if (which === 'time') {
+        picker.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')[16].click();
+        await picker.updateComplete;
+      }
+      await back();
+      expect([picker.isConnected, isOpen(overlay)]).toEqual([false, true]);
+      expect(pick).not.toHaveBeenCalled();
+      await back();
+      expect(isOpen(overlay)).toBe(false);
+      await expectNothingLeft([overlay]);
+    },
+  );
 
   it('closes the details over an opened day, whose own entry the next Back takes', async () => {
     const on = page();

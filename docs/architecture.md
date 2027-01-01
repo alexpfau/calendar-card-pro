@@ -145,6 +145,8 @@ src/
 │   ├── way-back.ts               # The way back from a day or month opened in the card, and Escape
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
 │   ├── activation.ts             # Marks rendered events and days as tap targets
+│   ├── picker-shell.ts           # What the date and time pickers share, and how a field opens one
+│   ├── time-picker.ts            # The time picker of every form
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events
 │   ├── popover-shell.ts          # The popover's shell: opening, placing, its look, closing
 │   ├── pinch-zoom.ts             # The part of a pinch-zoomed page in sight, for placing

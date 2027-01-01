@@ -684,6 +684,8 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   both hidden and measured with the rest. Every pass works the days out from those widths alone,
   whichever day an event is drawn on. Where one is given another, the card groups once more before
   anything is painted, and the next pass finds the same. One from another day takes only room left there.
+  A day that isn't drawn has nothing on it. Only where days scroll on may it be one further out than those
+  drawn by now, which is taken for as full as it was when it last was (`_stood`).
 - **Every snippet is rendered, and the width hides some.** `SummaryController` lays the days out
   after a render and before anything is painted, once more for a new width and once fonts have
   loaded. A snippet is measured once for as long as what it says and the card's fonts stay the same,
@@ -1004,6 +1006,11 @@ state on the card and nowhere else.
   So the same motion gets new keyframes: another swipe, an arrow or a key has it go on from where it is by the clock,
   as fast as it is. A finger that comes down doesn't slow it either. The days come to where they were going, and it moves
   them on top of that, from its first pixel on (`Slide.by`). What slowed them would be seen late as well, and so as a jump.
+- **However fast the days go, all in view is drawn.** From where they are to where they come to (`GridTrack.span`) is drawn
+  in one, and only what the page has by now counts (`GridRun._there`), not what the card was asked to draw. A hand takes
+  them no farther than that (`reach`), ‹, › and a swipe wait for it, and a page far away is set beside the one in view in
+  the draw that has it (`_leads`). A way that would leave the columns has the strip laid anew while they slide (`rebase`),
+  which moves the keyframes by as much and so nothing in the picture.
 - **The hours move with the room over them** (`hours-shift.ts`). A day with all-day events may need rows the one before had
   none of. They are laid out in that one draw, and the grid as a whole then moves from where the hours stood to where they
   stand, in the time the days have left, while the dates and the rows move against it: a browser doesn't reliably play two

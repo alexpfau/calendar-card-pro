@@ -110,8 +110,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   that cannot move (`liftedForNothing`). Its derived click is owed by `clickOwner`, the event a
   touch was handed to where it was read from under the finger.
 - **A press ends where its ground moved.** An hour is told by where it lies. So a press that may draw
-  or move remembers the days and where they and their hours stand (`GridEditsController.pressBegan`),
-  whatever is scrolled, and ends once any of it differs as it lifts, moves or lets go
+  or move remembers the days in view and where they and their hours stand (`GridEditsController.pressBegan`),
+  whatever is scrolled and whatever days a draw adds beside them (`_bodiesShown`), and ends once any of it differs as it lifts, moves or lets go
   (`draftStillShown`): nothing is written, and neither its tap nor its form runs (`_dropPress`). So
   does a press whose capturing element left the page. The band keeps its rows and the hours their
   scroll while a press is held (`GridRoom.released`), so fewer updates move anything.

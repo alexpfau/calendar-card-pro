@@ -175,5 +175,8 @@
   "moreNow": "+{count} tagad",
   "calendarUnavailable": "nepieejams: {name}",
   "laneUnavailable": "Nav pieejams",
-  "laneUnavailableSpoken": "kalendārs nav pieejams"
+  "laneUnavailableSpoken": "kalendārs nav pieejams",
+  "timePickerHour": "Stundas",
+  "timePickerMinute": "Minūtes",
+  "timePickerDone": "Gatavs"
 }

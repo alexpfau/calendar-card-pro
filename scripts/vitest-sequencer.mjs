@@ -79,6 +79,7 @@ export const WEIGHTS = {
   'tests/todo-list-switcher.test.ts': 84,
   'tests/dates-said.test.ts': 80,
   'tests/grid-swipe.test.ts': 72,
+  'tests/grid-swipe-fast.test.ts': 110,
   'tests/editor-search-aliases.test.ts': 70,
   'tests/month-run.test.ts': 69,
   'tests/reading-place.test.ts': 69,

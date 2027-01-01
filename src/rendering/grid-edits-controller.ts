@@ -339,9 +339,7 @@ export class GridEditsController {
   /** Where each day's hours begin in the card, how high they are, and where the first begins on screen. */
   private _hoursNow(): HoursAt {
     const card = this._host.element().getBoundingClientRect();
-    const boxes = [...this._host.renderRoot().querySelectorAll('.grid-day-body')].map((body) =>
-      body.getBoundingClientRect(),
-    );
+    const boxes = this._bodiesShown().map((body) => body.getBoundingClientRect());
     return {
       days: boxes.map(({ top, height }) => ({ top: top - card.top, height })),
       onScreen: boxes[0]?.top ?? 0,
@@ -414,15 +412,16 @@ export class GridEditsController {
   /** A day's hours as the press found them, wherever they have scrolled since (`_ownRoom`). */
   private _hoursOf(body: Element): HourBox {
     const { top, height } = body.getBoundingClientRect();
-    const bodies = [...this._host.renderRoot().querySelectorAll('.grid-day-body')];
-    const own = this._roomNow()[bodies.indexOf(body)];
+    const room = this._roomNow();
+    // A day beside those in view has its hours level with theirs.
+    const own = room[this._bodiesShown().indexOf(body)] ?? room[0];
     return { top: top - (own?.top ?? 0), height: height - (own?.height ?? 0) };
   }
 
   /** Where the card, its days, their hours and the sidebar stand in the window. */
   private _standsNow(): number[] {
     const root = this._host.renderRoot();
-    const body = root.querySelector('.grid-day-body');
+    const [body] = this._bodiesShown();
     const card = root.querySelector('ha-card')?.getBoundingClientRect();
     const sidebar = root.querySelector('.todo-dock > .todo-sidebar')?.getBoundingClientRect();
     return [
@@ -445,13 +444,13 @@ export class GridEditsController {
   }
 
   /**
-   * The days a grid shows, and where they and their hours stand. An all-day event is drawn by its day
+   * The days in view, and where they and their hours stand. An all-day event is drawn by its day
    * alone, and a to-do without a time moved by it, so there the hours don't count.
    *
    * @returns The days, their boxes, and what scrolls them
    */
   private _groundNow(): GridGround {
-    const bodies = [...this._host.renderRoot().querySelectorAll('.grid-day-body')];
+    const bodies = this._bodiesShown();
     const scrolls = new Map<Element, GridScroll>();
     let at: Node | null = bodies[0] ?? null;
     while (at) {
@@ -486,15 +485,34 @@ export class GridEditsController {
 
   /** The days the grid shows, in its order: of those that slide, not the ones beside them. */
   private _daysShown(): Array<number | string> {
+    return this._bodiesInView().map((body) => {
+      const slot = Activation.daySlotOn(body);
+      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
+    });
+  }
+
+  private _bodiesInView(): Element[] {
     const inView = this._host.slidDays();
-    return [...this._host.renderRoot().querySelectorAll('.grid-day-body')].flatMap(
-      (body): Array<number | string> => {
-        const slot = Activation.daySlotOn(body);
-        if (slot?.kind !== 'time') return [''];
-        const at = inView ? getCalendarDayDiff(inView.start, new Date(slot.timestamp)) : 0;
-        return at >= 0 && at < (inView?.days ?? 1) ? [GridDraft.dayOf(slot.timestamp)] : [];
-      },
-    );
+    const bodies = [...this._host.renderRoot().querySelectorAll('.grid-day-body')];
+    if (!inView) return bodies;
+    return bodies.filter((body) => {
+      const slot = Activation.daySlotOn(body);
+      if (slot?.kind !== 'time') return true;
+      const at = getCalendarDayDiff(inView.start, new Date(slot.timestamp));
+      return at >= 0 && at < inView.days;
+    });
+  }
+
+  /**
+   * What a press tells where the days stand by: the days in view, or all there are while none of those
+   * is drawn. Any draw may add days beside them or take some away, a finger on the days alone asks for
+   * more, and that moves nothing under it.
+   */
+  private _bodiesShown(): Element[] {
+    const inView = this._bodiesInView();
+    return inView.length > 0
+      ? inView
+      : [...this._host.renderRoot().querySelectorAll('.grid-day-body')];
   }
 
   /**

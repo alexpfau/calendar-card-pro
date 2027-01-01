@@ -6,17 +6,9 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { DATE_PICKER_TAG } from './dialog-names';
 import { fadeEdges, measureEdges } from './edge-fade';
 import { weekdayName } from './month';
-import {
-  selectedDayFill,
-  selectedDayInk,
-  todayTileFill,
-  todayTileInk,
-  todayTileWhite,
-} from './month-marks';
-import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
-import * as Shell from './popover-shell';
+import { todayTileFill, todayTileInk, todayTileWhite } from './month-marks';
+import { type PickerParams, PickerShell } from './picker-shell';
 import { monthRowsStart } from '../config/view';
-import type { PopoverAnchor } from '../interaction/popover-model';
 import { intlLocales } from '../translations/intl-locales';
 import { languageDirection } from '../translations/language-codes';
 import { type CardTranslations, getTranslations } from '../translations/localize';
@@ -32,8 +24,6 @@ const MONTHS = 12;
 const MIN_YEAR = 1000;
 const MAX_YEAR = 9999;
 const WIDTH = 420;
-const REPEAT_PRESS_MS = 1000;
-const REPEAT_PRESS_SLOP = 4;
 
 /** The calendar conventions shared by the heading and form pickers. */
 export interface DatePickerCalendar {
@@ -45,80 +35,26 @@ export interface DatePickerCalendar {
 }
 
 /** The date in view and the card's date conventions, captured when the picker opens. */
-export interface DatePickerParams extends DatePickerCalendar {
-  /** The card that opens it (`utils/open-dialogs.ts`). */
-  opener?: Element;
-  anchor?: PopoverAnchor;
-  /** Whether a key opened it, so it shows the day it starts on where its view leaves that out. */
-  keyboard?: boolean;
-  /** The activating control when it differs from the anchor used for positioning. */
-  openerRect?: DOMRectReadOnly;
-  dark: boolean;
-  feedback?: PointerFeedback;
-  language: string;
+export interface DatePickerParams extends PickerParams, DatePickerCalendar {
   date: Date;
   /** Focus the opening date without presenting it as picked in an empty field. */
   unselected?: boolean;
   pick: (day: Date) => void;
-  attach?: (close: () => void) => () => undefined;
-  /** Draws over another dialog, whose text must not show through the picker. */
-  embedded?: boolean;
-  /** Runs once the modal is gone, including its closing motion and focus return. */
-  didClose?: () => void;
 }
 
 /** The card's calendar picker, with one day tab stop and a direct choice of month or year. */
-export class DatePicker extends Shell.PopoverShell {
-  @state() private _params?: DatePickerParams;
+export class DatePicker extends PickerShell<DatePickerParams> {
   @state() private _day = new Date();
   @state() private _level: Level = 'days';
   @state() private _firstYear = 0;
   protected readonly _logName = 'Date picker';
   protected readonly _panelWidth = WIDTH;
-  protected override readonly _pagingKeysFirst = false;
 
-  protected get _opener(): Element | undefined {
-    return this._params?.opener;
-  }
-
-  protected get _anchor(): PopoverAnchor | undefined {
-    return this._params?.anchor;
-  }
-
-  protected override get _feedback(): PointerFeedback {
-    return this._params?.feedback ?? FULL_FEEDBACK;
-  }
-
-  protected _clear(): void {
-    const didClose = this._params?.didClose;
-    this._params = undefined;
-    if (didClose) queueMicrotask(didClose);
-  }
-
-  /** Opens afresh on the supplied date, even if the manager is reusing the element. */
-  public showDialog(params: DatePickerParams): void {
-    if (this._closing) this._closeNow();
-    this._params = params;
+  protected _begin(params: DatePickerParams): void {
     // Older event dates can be stored outside the picker's range. Open on a usable day without
     // changing the stored date unless another day is chosen.
     this._day = this._inRange(params.date) ? params.date : startOfDay(new Date());
     this._level = 'days';
-    this._onClosed = params.attach?.(() => this.closeDialog());
-    // One beside a form's field is the form's to close.
-    if (params.embedded) {
-      this._wantOpen = true;
-      this.requestUpdate();
-    } else this._opens();
-  }
-
-  /** Whether it is playing its way out, and counts as closed for whoever opened it. */
-  public get isClosing(): boolean {
-    return this._closing;
-  }
-
-  /** The dialog manager's Back action cancels without picking a day. */
-  public closeDialog(): boolean {
-    return this._closing || this._finish();
   }
 
   private _format(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
@@ -185,40 +121,18 @@ export class DatePicker extends Shell.PopoverShell {
   }
 
   private _pick(day: Date, event: MouseEvent): void {
-    if (!this._params || this._closing) return;
-    const rect = this._params.openerRect ?? this._params.anchor?.rect;
-    // The picker can open over its trigger. Ignore a repeat press there, not a choice elsewhere.
-    if (
-      event.detail > 0 &&
-      rect &&
-      Date.now() - this._openedAt < REPEAT_PRESS_MS &&
-      event.clientX >= rect.left - REPEAT_PRESS_SLOP &&
-      event.clientX <= rect.right + REPEAT_PRESS_SLOP &&
-      event.clientY >= rect.top - REPEAT_PRESS_SLOP &&
-      event.clientY <= rect.bottom + REPEAT_PRESS_SLOP
-    )
-      return;
+    if (!this._params || this._closing || this._isRepeatPress(event)) return;
     this._guardRepeatPress(event, true);
     this._params.pick(day);
     this._finish();
   }
 
-  private readonly _cancel = (event: MouseEvent): void => {
-    if (this._closing) return;
-    this._guardRepeatPress(event, true);
-    this.closeDialog();
-  };
-
-  private _key(event: KeyboardEvent): void {
+  protected _key(event: KeyboardEvent): void {
     this._keepKeys(event);
     const params = this._params;
     if (
       !params ||
-      event.defaultPrevented ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      Shell.isComposing(event) ||
+      !this._takesKey(event) ||
       !(event.target instanceof HTMLElement) ||
       !event.target.matches('.day')
     )
@@ -241,10 +155,6 @@ export class DatePicker extends Shell.PopoverShell {
     if (!this._inRange(next)) return;
     this._day = next;
     this._focusGrid();
-  }
-
-  protected override get _spokenLanguage(): string {
-    return this._params?.language ?? '';
   }
 
   private _renderDays(params: DatePickerParams, words: CardTranslations) {
@@ -293,7 +203,7 @@ export class DatePicker extends Shell.PopoverShell {
             return html` <button
               type="button"
               role="gridcell"
-              class="day"
+              class="pick day"
               ?data-weekend=${params.isWeekend(date)}
               aria-selected=${key === selected ? 'true' : 'false'}
               data-key=${key}
@@ -386,90 +296,48 @@ export class DatePicker extends Shell.PopoverShell {
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${path}></path></svg>
       </button>`;
-    return html` <dialog
-      class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${params.embedded ? ' embedded' : ''}"
-      ?data-placed=${this._sheet || !!this._place}
-      style=${Shell.placedStyle(this._sheet, this._place, this._lift)}
-      aria-labelledby="picker-title"
-      @cancel=${(event: Event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        this.closeDialog();
-      }}
-      @pointerdown=${(event: PointerEvent) => {
-        this._backdropDown = event.target === this._dialog;
-      }}
-      @click=${(event: MouseEvent) => {
-        if (this._isBackdropPress(event)) this._cancel(event);
-      }}
-      @keydown=${this._key}
-    >
-      <div
-        class="panel ${this._scrolls ? 'scrolls' : ''}"
-        lang=${params.language}
-        dir=${languageDirection(params.language)}
-        style="${this._roomStyle}${this._place?.arrow ? `transform-origin:${Shell.arrowPoint(this._place.arrow)}` : ''}"
-      >
-        <div class="panel-body" ${fadeEdges(Shell.BODY_FADES)}>
-          ${Shell.renderGrabber(this._sheet)}
-          <h2 id="picker-title" data-sheet-drag>${words.datePickerTitle}</h2>
-          <div class="controls">
-            ${arrow(-1, words.datePickerPrevious, mdiChevronLeft)}
-            <div class="periods">
-              ${jump('months', month, words.datePickerMonth)}${jump('years', year, words.datePickerYear)}
-            </div>
-            ${arrow(1, words.datePickerNext, mdiChevronRight)}
+    return this._renderFrame(
+      params,
+      html`<h2 id="picker-title" data-sheet-drag>${words.datePickerTitle}</h2>
+        <div class="controls">
+          ${arrow(-1, words.datePickerPrevious, mdiChevronLeft)}
+          <div class="periods">
+            ${jump('months', month, words.datePickerMonth)}${jump('years', year, words.datePickerYear)}
           </div>
-          <div id="period-status" class=${years ? 'year-range' : 'visually-hidden'} role="status">
-            ${period}
-          </div>
-          <div
-            class="picker-choices"
-            style=${styleMap({
-              ...params.tints,
-              '--calendar-card-today-indicator-color': params.todayColor,
-            })}
-          >
-            ${days ? this._renderDays(params, words) : this._renderChoices(years, params.language, words)}
-          </div>
-          <div class="foot">
-            <button
-              type="button"
-              class="today"
-              @click=${(event: MouseEvent) => this._pick(startOfDay(new Date()), event)}
-            >
-              ${Paging.todayWord(params.language)}
-            </button>
-            <button type="button" @click=${this._cancel}>${words.datePickerCancel}</button>
-          </div>
+          ${arrow(1, words.datePickerNext, mdiChevronRight)}
         </div>
-      </div>
-      ${Shell.renderBeak(this._place?.arrow)}
-    </dialog>`;
+        <div id="period-status" class=${years ? 'year-range' : 'visually-hidden'} role="status">
+          ${period}
+        </div>
+        <div
+          class="picker-choices"
+          style=${styleMap({
+            ...params.tints,
+            '--calendar-card-today-indicator-color': params.todayColor,
+          })}
+        >
+          ${days ? this._renderDays(params, words) : this._renderChoices(years, params.language, words)}
+        </div>
+        <div class="foot">
+          <button
+            type="button"
+            class="btn words finish today"
+            @click=${(event: MouseEvent) => this._pick(startOfDay(new Date()), event)}
+          >
+            ${Paging.todayWord(params.language)}
+          </button>
+          <button type="button" class="btn end words cancel" @click=${this._cancel}>
+            ${words.datePickerCancel}
+          </button>
+        </div>`,
+    );
   }
 
   static styles = [
-    Shell.shellStyles,
-    Shell.cellStyles,
-    Shell.bodyStyles,
+    ...PickerShell.styles,
     css`
-      .embedded.light {
-        --pop-bg: var(--pop-solid);
-      }
-      .embedded.dark {
-        --pop-bg: var(--pop-solid);
-      }
       .panel {
         width: ${WIDTH}px;
-      }
-      .panel-body {
-        gap: 8px;
-      }
-      h2 {
-        margin: 0;
-        padding: 1px 3px;
-        font-size: 15px;
-        font-weight: 650;
       }
       .controls {
         display: grid;
@@ -481,29 +349,6 @@ export class DatePicker extends Shell.PopoverShell {
         display: flex;
         justify-content: center;
         gap: 6px;
-      }
-      button {
-        min-width: 44px;
-        min-height: 44px;
-        font: inherit;
-        color: var(--text);
-        touch-action: manipulation;
-      }
-      .step,
-      .foot button {
-        border: 0;
-        border-radius: 999px;
-        background: var(--button);
-        padding: 0;
-      }
-      .step {
-        display: grid;
-        place-items: center;
-      }
-      .step svg {
-        width: 21px;
-        height: 21px;
-        fill: currentColor;
       }
       [dir='rtl'] .step svg {
         transform: scaleX(-1);
@@ -557,35 +402,11 @@ export class DatePicker extends Shell.PopoverShell {
         color: var(--dim-text);
         font-size: 11px;
       }
-      .day {
-        display: grid;
-        width: 100%;
-        place-items: center;
-        border: 0;
-        padding: 0;
-        background: transparent;
-      }
       .day[data-weekend] {
         background: var(--calendar-card-month-weekend, transparent);
       }
-      .day span {
-        display: grid;
-        place-items: center;
-        min-width: 30px;
-        min-height: 30px;
-        border-radius: 9px;
-      }
       .day[data-outside] {
         color: var(--dim-text);
-      }
-      .picker-choices {
-        --primary-text-color: var(--text);
-        --calendar-card-background-color: Canvas;
-      }
-      .day[aria-selected='true'] span {
-        color: ${selectedDayInk};
-        background: ${selectedDayFill};
-        font-weight: 650;
       }
       .day[aria-current='date'] span {
         background: var(--calendar-card-today-indicator-color);
@@ -598,18 +419,6 @@ export class DatePicker extends Shell.PopoverShell {
           background: ${todayTileFill};
           color: ${todayTileWhite};
         }
-      }
-      @media (hover: hover) {
-        :is(.step, .day, .foot button):hover {
-          background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
-        }
-      }
-      :is(.step, .day, .foot button):active {
-        background-image: linear-gradient(var(--press-wash), var(--press-wash));
-      }
-      button:focus-visible {
-        outline: 2px solid var(--accent-ink);
-        outline-offset: -2px;
       }
       .choice-grid {
         display: grid;
@@ -625,30 +434,6 @@ export class DatePicker extends Shell.PopoverShell {
         color: var(--dim-text);
         text-align: center;
         font-size: 13px;
-      }
-      .foot {
-        position: sticky;
-        bottom: calc(-1 * var(--panel-end));
-        display: flex;
-        gap: 8px;
-        justify-content: space-between;
-        margin: -3px -14px calc(-1 * var(--panel-end));
-        padding: 6px 14px var(--panel-end);
-      }
-      .scrolls .foot {
-        background: var(--pop-solid);
-      }
-      .foot button {
-        padding: 0 16px;
-        font-weight: 600;
-      }
-      /* The accent's ink reads on the glass; on a button's own gray, and that washed while it is
-         pressed, it takes the text's ink in, more of it where the gray is lighter than the glass. */
-      .foot .today {
-        color: color-mix(in oklab, var(--accent-ink) 85%, var(--text));
-      }
-      .dark .foot .today {
-        color: color-mix(in oklab, var(--accent-ink) 50%, var(--text));
       }
       @media (max-width: 374px) {
         .controls {
@@ -703,20 +488,12 @@ export class DatePicker extends Shell.PopoverShell {
           border-block: 1px dotted GrayText;
           margin-block: -1px;
         }
-        .day[aria-selected='true'] span {
-          forced-color-adjust: none;
-          background: Highlight;
-          color: HighlightText;
-        }
         .day[aria-current='date'] span {
           border: 2px solid LinkText;
         }
         .period[aria-expanded='true'],
         .choice[data-current] {
           border: 1px solid Highlight;
-        }
-        button:focus-visible {
-          outline-color: CanvasText;
         }
       }
     `,

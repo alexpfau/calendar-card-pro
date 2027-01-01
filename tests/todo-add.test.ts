@@ -8,7 +8,7 @@
  * Friday, November 20, 2026, 10:00 UTC. Every name is invented.
  */
 
-import { css, html } from 'lit';
+import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
@@ -20,6 +20,7 @@ import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker'
 import { labelsAlike } from './helpers/field-labels';
 import { headingDatePicker } from './helpers/heading-date-picker';
 import { pickView } from './helpers/pick-view';
+import { choicesOf, openTimePicker, pickTime } from './helpers/time-picker';
 import { dueRow, dueWords } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -27,8 +28,8 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type * as PopoverModel from '../src/interaction/popover-model';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { modeSwitchStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
-import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -172,13 +173,13 @@ async function shown(card: Card, at: Home, into?: Popover): Promise<Popover> {
 }
 
 const modes = (root: ShadowRoot) =>
-  [...root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')].map((each) => [
+  [...root.querySelectorAll<HTMLButtonElement>('.mode-switch button')].map((each) => [
     text(each),
     each.getAttribute('aria-pressed'),
   ]);
 
 const modeButton = (root: ShadowRoot, words: string) =>
-  [...root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')].find(
+  [...root.querySelectorAll<HTMLButtonElement>('.mode-switch button')].find(
     (each) => text(each) === words,
   )!;
 
@@ -319,8 +320,8 @@ describe('the add form shared with a to-do', () => {
     await press(card, '.add-event-button');
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
-    expect(root.querySelector('.todo-add-switch')?.getAttribute('role')).toBe('group');
-    expect(root.querySelector('.todo-add-switch')?.getAttribute('aria-label')).toBe('Add');
+    expect(root.querySelector('.mode-switch')?.getAttribute('role')).toBe('group');
+    expect(root.querySelector('.mode-switch')?.getAttribute('aria-label')).toBe('Add');
     expect(modes(root)).toEqual([
       ['Event', 'true'],
       ['To-do', 'false'],
@@ -708,7 +709,7 @@ describe('the add form shared with a to-do', () => {
       const row = () => root.querySelector<HTMLButtonElement>('button.cell.time.field')!;
       const said = () => row().querySelector('.field-label > .when')!.textContent;
       expect(said()).toBe(day + span);
-      root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')[1].click();
+      root.querySelectorAll<HTMLButtonElement>('.mode-switch button')[1].click();
       await settle([popover, card]);
       expect(said()).toBe(day + due);
       // Its label is its name alone, now that the day and time lead it.
@@ -798,16 +799,8 @@ describe('the add form shared with a to-do', () => {
     expect(fold()!.getAttribute('aria-expanded')).toBe('true');
     expect(text(fold())).toBe('Tomorrow, 9:00');
 
-    const time = async (value: string) => {
-      const field = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-      field.value = value;
-      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-      await settle([popover, card]);
-    };
-    // A due that cannot be saved stays open.
-    await time('');
-    expect(fold()).toBeNull();
-    await time('15:30');
+    await pickTime(root.querySelector<HTMLButtonElement>('.todo-due .time-field')!, '15:30');
+    await settle([popover, card]);
     await click(fold()!);
     expect(dueWords(root)).toBe('Tomorrow, 15:30');
     expect(root.activeElement).toBe(dueRow(root));
@@ -845,7 +838,7 @@ describe('the add form shared with a to-do', () => {
       await settle([card]);
       const popover = await shown(card, at);
       const root = popover.shadowRoot!;
-      root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')[1].click();
+      root.querySelectorAll<HTMLButtonElement>('.mode-switch button')[1].click();
       await settle([popover, card]);
       expect(dueRow(root)!.querySelector('.time-part')!.textContent).toBe(mark + words + mark);
       expect(dueRow(root)!.getAttribute('aria-label')).toMatch(new RegExp(`${words}$`));
@@ -902,7 +895,7 @@ describe('the add form shared with a to-do', () => {
     time.checked = true;
     time.dispatchEvent(new Event('change'));
     await settle([popover, card]);
-    expect(root.querySelector('.todo-due .fields input')!.classList).toContain('clock-field');
+    expect(root.querySelector('.todo-due .fields .time-field')).not.toBeNull();
   });
 
   it('dates an undated to-do with a day chosen in the event’s form', async () => {
@@ -936,16 +929,14 @@ describe('the add form shared with a to-do', () => {
     await press(card, '.toolbar-start .add-event-button');
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
-    expect(root.querySelector('.todo-due input[type="time"]')).toBeNull();
+    expect(root.querySelector('.todo-due .time-field')).toBeNull();
     modeButton(root, 'Event').click();
     await settle([popover, card]);
     await setEventStart(popover, card, '2026-11-25');
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
     // Five days out at 10:00: this hour, on that day.
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')?.value).toBe(
-      '10:00',
-    );
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .time-field')?.value).toBe('10:00');
   });
 
   it.each([
@@ -971,25 +962,25 @@ describe('the add form shared with a to-do', () => {
       modeButton(root, 'Event').click();
       await settle([popover, card]);
       await setEventStart(popover, card, '2026-11-25');
-      const steps = () =>
-        [...root.querySelectorAll<HTMLInputElement>('input[type="time"]')].map((each) =>
-          each.getAttribute('step'),
-        );
-      expect(steps()).toEqual([String(minutes * 60), String(minutes * 60)]);
+      const offered = async (field: HTMLButtonElement) => {
+        const picker = await openTimePicker(field);
+        const minute = choicesOf(picker, 'Minute')[1].textContent?.trim();
+        const fine = picker.shadowRoot!.querySelectorAll('.reading .step').length;
+        picker.closeDialog();
+        await settle([popover, card]);
+        return [minute, fine];
+      };
+      const expected = [`:${String(Math.max(minutes, 5)).padStart(2, '0')}`, minutes === 1 ? 2 : 0];
+      for (const field of root.querySelectorAll<HTMLButtonElement>('.time-field')) {
+        expect(await offered(field)).toEqual(expected);
+      }
       modeButton(root, 'To-do').click();
       await settle([popover, card]);
-      expect(steps()).toEqual([String(minutes * 60)]);
-      // A minute typed off the step keeps the field's step while it has focus, so Chromium's
-      // two-digit entry is not started over, then steps by single minutes once the field is left.
-      const time = () => root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-      time().dispatchEvent(new Event('focus'));
-      time().value = '10:07';
-      time().dispatchEvent(new Event('input'));
+      const time = root.querySelector<HTMLButtonElement>('.todo-due .time-field')!;
+      expect(await offered(time)).toEqual(expected);
+      await pickTime(time, '10:07');
       await settle([popover, card]);
-      expect([time().value, time().getAttribute('step')]).toEqual(['10:07', String(minutes * 60)]);
-      time().dispatchEvent(new Event('blur'));
-      await settle([popover, card]);
-      expect([time().value, time().getAttribute('step')]).toEqual(['10:07', '60']);
+      expect(time.value).toBe('10:07');
     },
   );
 
@@ -1332,7 +1323,7 @@ describe('a card whose calendars take no new events', () => {
     expect(params.shared).toBeUndefined();
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
-    expect(root.querySelector('.todo-add-switch')).toBeNull();
+    expect(root.querySelector('.mode-switch')).toBeNull();
     expect(dueWords(root)).toBe('Today');
     // The form says what + said: its title field, its heading and the dialog all read Add to-do.
     const title = root.querySelector('textarea.title')!;
@@ -1442,7 +1433,7 @@ describe('a write that finishes after its showing', () => {
     await vi.advanceTimersByTimeAsync(1000);
     await settle([popover, card]);
     expect(root.querySelector('dialog')?.open).toBe(true);
-    expect(root.querySelector('.todo-add-switch')).not.toBeNull();
+    expect(root.querySelector('.mode-switch')).not.toBeNull();
   });
 });
 
@@ -1473,20 +1464,20 @@ describe('the Event | To-do switch’s shape', () => {
   });
 
   it('draws its track and its modes as pills, whatever height the pointer gives them', () => {
-    const sheet = todoStyles(css).cssText;
-    for (const selector of ['.todo-add-switch', '.todo-add-mode']) {
+    const sheet = modeSwitchStyles.cssText;
+    for (const selector of ['.mode-switch', '.mode-choice']) {
       expect(at(sheet, selector, 'border-radius'), selector).toEqual(['999px']);
     }
-    expect(at(sheet, '.todo-add-mode', 'min-block-size', ['@media (pointer: coarse)'])).toEqual([
+    expect(at(sheet, '.mode-choice', 'min-block-size', ['@media (pointer: coarse)'])).toEqual([
       '44px',
     ]);
   });
 
   it('draws its track and the shown mode where colors are forced, which drop their fills', () => {
-    const sheet = todoStyles(css).cssText;
+    const sheet = modeSwitchStyles.cssText;
     const forced = ['@media (forced-colors: active)'];
-    expect(at(sheet, '.todo-add-switch', 'outline', forced)).toEqual(['1px solid CanvasText']);
-    const pressed = ".todo-add-mode[aria-pressed='true']:not(:focus-visible)";
+    expect(at(sheet, '.mode-switch', 'outline', forced)).toEqual(['1px solid CanvasText']);
+    const pressed = ".mode-choice[aria-pressed='true']:not(:focus-visible)";
     expect(at(sheet, pressed, 'outline', forced)).toEqual(['2px solid Highlight']);
     expect(at(sheet, pressed, 'outline-offset', forced)).toEqual(['-2px']);
   });

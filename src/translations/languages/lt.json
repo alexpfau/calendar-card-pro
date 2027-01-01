@@ -175,5 +175,8 @@
   "moreNow": "+{count} dabar",
   "calendarUnavailable": "nepasiekiama: {name}",
   "laneUnavailable": "Nepasiekiama",
-  "laneUnavailableSpoken": "kalendorius nepasiekiamas"
+  "laneUnavailableSpoken": "kalendorius nepasiekiamas",
+  "timePickerHour": "Valanda",
+  "timePickerMinute": "Minutė",
+  "timePickerDone": "Atlikta"
 }
