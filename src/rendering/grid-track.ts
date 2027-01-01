@@ -454,7 +454,8 @@ export class GridTrack {
       this._isPressed = false;
       this._catch();
       clearTimeout(this._quiet);
-      [this._from, this._down] = [this._goal, this.at];
+      // A wheel it comes down on leaves them for the day it would have by itself.
+      [this._from, this._down] = [this.lands, this.at];
     }
     const { signal } = this._listens;
     for (const { identifier, target } of touches) {

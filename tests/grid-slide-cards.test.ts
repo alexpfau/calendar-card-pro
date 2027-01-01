@@ -214,6 +214,17 @@ describe('a day opened over them', () => {
         },
       ],
       [
+        'before a wheel that a tap ends',
+        2,
+        async (card: Mounted) => {
+          pick(card, FAR);
+          await card.settle(FRAME);
+          wheel(card, 200);
+          await card.settle(FRAME);
+          new Finger(card).lifts();
+        },
+      ],
+      [
         'as a wheel ends',
         FAR,
         async (card: Mounted) => {
