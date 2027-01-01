@@ -683,6 +683,8 @@ describe('a Summary’s days', () => {
       entries.splice(0, entries.length, ...left);
       await (card as unknown as { refreshEvents(): Promise<void> }).refreshEvents();
       await settle([card]);
+      // The days left are laid out anew with the next width, where none of them changed.
+      await resize(card, 231);
       expect(annas(card)).toEqual(['10 A Trip Dec 9 – 10']);
     },
   );
