@@ -1539,7 +1539,12 @@ export class MonthDays {
 
   private _scrollTo(box: HTMLElement, top: number): void {
     this._fill(box, top);
-    if (Math.abs(box.scrollTop - top) >= 1) box.scrollTop = top;
+    const was = box.scrollTop;
+    if (Math.abs(was - top) >= 1) box.scrollTop = top;
+    // Along with its days, which is none of a hand's way.
+    if (this._turnsTo) {
+      this._turnsTo = { ...this._turnsTo, from: this._turnsTo.from + box.scrollTop - was };
+    }
     this._put = this._isUnheard ? null : box.scrollTop;
     this._landing.stop();
     if (this._slid) this._aim = this._put;
