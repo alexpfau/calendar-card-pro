@@ -98,9 +98,11 @@ the warning names a fault to fix.
   height nobody told of is put right as the day gets its boxes, out of sight, by the lead over the first day.
   A month's draw is the other thing a scroll has no time for, so another month's name and days, and events that
   come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`).
-- **`tile-trace.ts`** is what a scroll through days leaves on the weeks. The day come to is the stylesheet's to grow. Each
-  day the scroll passed, those between two scrolls the card heard of included, plays its tile's whole course as one
-  animation, handed to the browser at once with what it waits for, so it runs while the page is busy. A hand's
+- **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up to the full and
+  shrinks again, those between two scrolls the card heard of included, in the order they are passed. Each step is an
+  effect of its own, handed to the browser at once with what it waits for, so it runs while the page is busy. None is
+  taken back once it may be seen, since a busy page can't know how far a tile has got on the screen: a growth ends in
+  being full and goes on being that, and the shrink is another effect over it that shows nothing until then. Both are taken off by what has played rather than by the clock, which goes on while the page stands still. A hand's
   scroll leaves no day it passed dark, however many at once; where the card or a key takes the list there
   (`MonthDays.leaps`) only the last few play. A day pressed is marked at once, and the card draws four frames
   later, for the last of two presses: Safari shows nothing of a motion a draw comes before it has taken over.

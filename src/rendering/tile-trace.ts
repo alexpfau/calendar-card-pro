@@ -1,24 +1,20 @@
 /**
- * The trace a scroll through days leaves on the weeks (backlog item 1084): each day it goes past grows its
- * tile as far as `TURN` and shrinks it from there, whether the scroll stayed on it, left it before its
- * tile had grown or passed it between two scrolls the page heard of. Several are on their way at once.
+ * The trace a scroll through days leaves on the weeks (backlog items 1084 and 1118): each day it goes past
+ * lights up, its tile growing to the full, and shrinks again, whether the scroll stayed on it, left it before
+ * its tile had grown or passed it between two scrolls the page heard of. Several are on their way at once.
  *
- * Every course is handed to the browser whole, with what it waits for, so a page too busy to hear of the
- * next scroll for a third of a second still shows each day in between. The stylesheet grows and shrinks a
- * tile as its day is selected or not (`styles/month.ts`), which is all there is for a draw; what is played
- * here goes over that, and ends where it does.
+ * Every step is handed to the browser whole, with what it waits for, so a page too busy to hear of the next
+ * scroll for a third of a second still shows each day in between. And none is taken back once it may be seen:
+ * a busy page can't know how far a tile has got on the screen. A tile's growth ends in being full, and goes on
+ * being that; what follows is another effect over it, which shows nothing of itself until the one under it is
+ * through. Should it begin late, as on a busy page, the tile is full a little longer.
+ *
+ * The stylesheet grows and shrinks a tile as its day is selected or not (`styles/month.ts`), which is all
+ * there is for a draw; what is played here goes over that, and ends where it does.
  */
 
 import { TILE_GROW, TILE_REST, TILE_SHRINK } from './day-tile';
 import { staysStill } from '../utils/switch-motion';
-
-/** Where a passed day's tile turns: how long it has grown by then, and how far, as a share. */
-export const TURN = {
-  at: 107,
-  grown: 0.893,
-  /** The part of `TILE_GROW`'s curve up to there, by itself. */
-  easing: 'cubic-bezier(0.245, 0, 0.134, 0.683)',
-} as const;
 
 /**
  * How far apart days passed at once set out, in milliseconds: spread over the time they took, and closer
@@ -34,16 +30,29 @@ const pose = (grown: number): Keyframe => ({
   opacity: grown,
 });
 
-/** A passed day's course: to where it turns and back. */
-const COURSE = TURN.at + TILE_SHRINK.duration;
-const KEYFRAMES: Keyframe[] = [
-  { ...pose(0), easing: TURN.easing },
-  { ...pose(TURN.grown), offset: TURN.at / COURSE, easing: TILE_SHRINK.easing },
-  pose(0),
-];
+/**
+ * How long a tile goes on being full, or gone, once it is, in milliseconds: more than any page is busy. An
+ * effect that is over Safari drops on a busy page, and shows what is under it.
+ */
+const STAYS = 3000;
 
-/** How a tile left on its way goes on to where it turns. */
-const GO_ON = 'cubic-bezier(0.2, 0.6, 0.4, 1)';
+/** A way a tile goes, how long it takes, and being there from then on. */
+interface Way {
+  readonly frames: Keyframe[];
+  readonly takes: number;
+}
+function wayOf(
+  from: number,
+  to: number,
+  { duration, easing }: { readonly duration: number; readonly easing: string },
+): Way {
+  const there = { ...pose(to), offset: duration / (duration + STAYS) };
+  return { frames: [{ ...pose(from), easing }, there, pose(to)], takes: duration };
+}
+const GROWS = wayOf(0, 1, TILE_GROW);
+const SHRINKS = wayOf(1, 0, TILE_SHRINK);
+/** What a day that stood selected is before it shrinks, whatever the stylesheet does by then. */
+const STANDS: Way = { frames: [pose(1), pose(1)], takes: 0 };
 
 /** The most a course waits for the page's own work, and a draw for a frame, in milliseconds. */
 const WAITS_MOST = 180;
@@ -87,11 +96,35 @@ function afterFrame(then: (took: number) => void, frames = 1): () => void {
   return cancel;
 }
 
-/** A tile on its way, and until when, by its own clock, it has yet to turn. */
-interface Course {
+/** A way handed over, and how long it waits from its start. */
+interface Step {
   readonly motion: Animation;
-  readonly grows: number;
+  readonly waits: number;
+  readonly takes: number;
 }
+
+/** A tile on its way: all that plays on it, the last that lights it up, and what has it shrink after that. */
+interface Course {
+  all: Animation[];
+  lights: Step;
+  dims: Step | null;
+  /** What takes it all off again once it is through. */
+  ends?: ReturnType<typeof setTimeout>;
+}
+
+/**
+ * When a step begins, by the page's clock, or would if it set out now. On the screen it is never sooner, and
+ * on a busy page later.
+ */
+const beginsAt = ({ motion, waits }: Step): number =>
+  (typeof motion.startTime === 'number' ? motion.startTime : performance.now()) + waits;
+const endsAt = (step: Step): number => beginsAt(step) + step.takes;
+
+/**
+ * How far a step has really come, in milliseconds after it began, or before that where negative. An effect's
+ * own time stands still while the page is busy, whatever the clock says.
+ */
+const playedOf = ({ motion, waits }: Step): number => Number(motion.currentTime ?? 0) - waits;
 
 export class TileTrace {
   /** When a scroll last came to another day. */
@@ -128,8 +161,7 @@ export class TileTrace {
     this._timesTiles?.();
     this._draws?.();
     this._timesScroll = this._timesTiles = this._draws = undefined;
-    for (const { motion } of this._live.values()) motion.cancel();
-    this._live.clear();
+    for (const tile of [...this._live.keys()]) this._end(tile);
     this._at = -Infinity;
   }
 
@@ -155,19 +187,30 @@ export class TileTrace {
     const to = tiles[tiles.length - 1];
     const some = to ?? left;
     if (!some || staysStill(some)) return;
-    if (left) this._leave(left);
     const passed = tiles.slice(1, -1).filter((tile) => tile !== null);
     const played = isLeap ? passed.slice(-LEAPS_OVER) : passed;
-    const each = Math.min(APART.most, Math.max(APART.least, since / (played.length + 1)));
-    const apart = Math.min(each, APART.inAll / played.length);
+    // Turned around: what has yet to light up does so in the order it is passed now.
+    for (const tile of to ? [...played, to] : played) if (this._isToCome(tile)) this._end(tile);
+    const soonest = now + this._expects();
+    if (left) this._dim(left);
+    // A hand's scroll lights them up in that order, the one come to last. A leap and a press wait for none.
+    const before = left && !isLeap ? this._live.get(left) : undefined;
+    const after = before ? beginsAt(before.lights) + APART.least : 0;
+    const count = played.length;
+    const each = Math.min(APART.most, Math.max(APART.least, since / (count + 1)));
+    // Those that wait for one before them are closer together instead, so that the last is no later for it.
+    const spread = Math.min(each * count, APART.inAll);
+    const waited = Math.min(after + APART.least * count, soonest + APART.inAll);
+    const last = Math.max(soonest + spread, waited);
+    const first = Math.min(Math.max(soonest, after), last);
+    const apart = count > 0 ? (last - first) / count : 0;
+    // Nor before the one ahead of it, which may have a shrink to wait for.
+    let ahead = 0;
     played.forEach((tile, index) => {
-      const live = this._live.get(tile);
-      if (!live) this._play(tile, KEYFRAMES, { duration: COURSE }, TURN.at, index * apart);
-      // One that has yet to turn lights the day up already, and one on its way back grows again.
-      else if (Number(live.motion.currentTime ?? 0) >= live.grows) this._leave(tile);
+      ahead = Math.max(ahead, this._light(tile, Math.max(ahead, first + index * apart)));
+      this._dim(tile);
     });
-    // From where it is, where it was come by a moment ago.
-    if (to) this._play(to, [this._poseOf(to), pose(1)], TILE_GROW, TILE_GROW.duration);
+    if (to) this._light(to, isLeap ? soonest : Math.max(ahead, last), true);
     this._timesTiles?.();
     this._timesTiles = afterFrame((took) => {
       this._timesTiles = undefined;
@@ -192,7 +235,7 @@ export class TileTrace {
       draw();
       return;
     }
-    this.pass(tiles);
+    this.pass(tiles, true);
     mark();
     this._draws = afterFrame(() => {
       this._draws = undefined;
@@ -200,51 +243,96 @@ export class TileTrace {
     }, TAKES_OVER);
   }
 
-  /**
-   * One left before it had grown goes on from where it is to where it turns. By what is painted rather
-   * than by the clock: on a page that was busy meanwhile it may not have set out yet.
-   */
-  private _leave(tile: HTMLElement): void {
-    const from = this._poseOf(tile);
-    const left = 1 - Number(from.opacity) / TURN.grown;
-    if (left > 0) {
-      const grows = TURN.at * left;
-      const duration = grows + TILE_SHRINK.duration;
-      const turn = { ...pose(TURN.grown), offset: grows / duration, easing: TILE_SHRINK.easing };
-      this._play(tile, [{ ...from, easing: GO_ON }, turn, pose(0)], { duration }, grows);
-    } else this._play(tile, [from, pose(0)], TILE_SHRINK, 0);
-  }
-
-  /** Where a tile is painted now. */
-  private _poseOf(tile: HTMLElement): Keyframe {
-    const { transform, opacity } = getComputedStyle(tile);
-    return { transform, opacity };
+  /** Whether a tile is to light up, and nothing of that can be on the screen yet. */
+  private _isToCome(tile: HTMLElement): boolean {
+    const live = this._live.get(tile);
+    if (!live || live.all[0] !== live.lights.motion) return false;
+    return performance.now() < beginsAt(live.lights);
   }
 
   /**
-   * Plays a course, over the one the tile is on.
+   * Lights a day up, or leaves it lit.
    *
-   * @param tile - The tile
-   * @param frames - Its poses
-   * @param timing - How long it takes
-   * @param grows - How long of that it grows
-   * @param after - How long after the others it sets out
+   * @param tile - Its tile
+   * @param at - When, at the soonest
+   * @param stays - Whether the scroll stays on it
+   * @returns When it does
    */
+  private _light(tile: HTMLElement, at: number, stays = false): number {
+    let live = this._live.get(tile);
+    if (!live) {
+      const lights = this._play(tile, GROWS, at, 'both');
+      live = { all: [lights.motion], lights, dims: null };
+      this._live.set(tile, live);
+    } else if (live.dims && performance.now() >= beginsAt(live.dims)) {
+      // Out of the shrink it is in, which shows until then, and lies over all before it once it has begun.
+      const { motion } = live.dims;
+      const under = playedOf(live.dims) > 0 ? live.all.filter((each) => each !== motion) : [];
+      under.forEach((each) => each.cancel());
+      live.all = live.all.filter((each) => !under.includes(each));
+      live.lights = this._play(tile, GROWS, Math.max(at, endsAt(live.dims)));
+      live.all.push(live.lights.motion);
+      live.dims = null;
+    } else if (stays && live.dims) {
+      // Nothing is seen of its shrinking yet: it stays full.
+      live.all.pop()?.cancel();
+      live.dims = null;
+    }
+    if (stays) this._endsAfter(tile, live.lights);
+    return beginsAt(live.lights);
+  }
+
+  /**
+   * Has a day shrink once it has lit up, or as soon as that shows where it stood selected.
+   *
+   * @param tile - Its tile
+   */
+  private _dim(tile: HTMLElement): void {
+    let live = this._live.get(tile);
+    if (!live) {
+      const lights = this._play(tile, STANDS, 0, 'both');
+      live = { all: [lights.motion], lights, dims: null };
+      this._live.set(tile, live);
+    }
+    if (live.dims) return;
+    const shows = performance.now() + this._expects();
+    live.dims = this._play(tile, SHRINKS, Math.max(shows, endsAt(live.lights)));
+    live.all.push(live.dims.motion);
+    this._endsAfter(tile, live.dims);
+  }
+
+  /** Plays a way over what the tile shows, which goes on until that begins. */
   private _play(
     tile: HTMLElement,
-    frames: Keyframe[],
-    timing: KeyframeAnimationOptions,
-    grows: number,
-    after = 0,
-  ): void {
-    // It waits at its first pose, over what the stylesheet does by then.
-    const delay = this._expects() + after;
-    const motion = tile.animate(frames, { ...timing, delay, fill: 'backwards' });
-    this._live.get(tile)?.motion.cancel();
-    this._live.set(tile, { motion, grows: delay + grows });
-    const over = (): void => {
-      if (this._live.get(tile)?.motion === motion) this._live.delete(tile);
-    };
-    motion.finished?.then(over, over);
+    { frames, takes }: Way,
+    at: number,
+    fill: FillMode = 'forwards',
+  ): Step {
+    const delay = Math.max(0, at - performance.now());
+    const motion = tile.animate(frames, { duration: takes + STAYS, delay, fill });
+    motion.finished?.catch(() => undefined);
+    return { motion, waits: delay, takes };
+  }
+
+  /**
+   * Takes a tile's course off once its last step is through and the stylesheet has the tile where that leaves
+   * it. Both by what has played rather than by the clock: taken off sooner, a tile would jump.
+   */
+  private _endsAfter(tile: HTMLElement, step: Step): void {
+    const live = this._live.get(tile)!;
+    clearTimeout(live.ends);
+    const left = Math.max(0, step.takes - playedOf(step));
+    live.ends = setTimeout(() => {
+      const others = tile.getAnimations?.().some((each) => !live.all.includes(each));
+      if (playedOf(step) < step.takes || others) this._endsAfter(tile, step);
+      else this._end(tile);
+    }, left + REACHES);
+  }
+
+  private _end(tile: Element): void {
+    const live = this._live.get(tile);
+    clearTimeout(live?.ends);
+    live?.all.forEach((motion) => motion.cancel());
+    this._live.delete(tile);
   }
 }
