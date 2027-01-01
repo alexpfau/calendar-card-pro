@@ -14,7 +14,7 @@ import type { TemplateResult } from 'lit';
 import { canonicalToken, limitedGate, notesLimit, toggleAssignee } from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
-import { type Due, type DueState, NO_DUE, dueState, timeFieldStep } from './due';
+import { type Due, type DueState, NO_DUE, dueState } from './due';
 import { caretOffset } from './edit';
 import {
   ICON_CHEVRON,
@@ -43,7 +43,15 @@ import { faces, peopleNames, personTile, priorityMarks } from './people';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
-import { completedWhen, dueLong, fill, laidOut, relativeDay, timePassedText } from './text';
+import {
+  completedWhen,
+  dueLong,
+  fill,
+  laidOut,
+  relativeDay,
+  timePassedText,
+  timeText,
+} from './text';
 import {
   type Change,
   FEATURE,
@@ -59,6 +67,7 @@ import { Zone } from './zone';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { ChoiceOption } from '../rendering/choice-menu';
 import type { OpenDateField } from '../rendering/date-field';
+import type { OpenTimeField } from '../rendering/time-picker';
 
 /** A due as the form edits it: a switch for the date, its value, and the time's. */
 export interface DueDraft {
@@ -136,10 +145,8 @@ export const requiresTime = (list: ListModel): boolean =>
 
 /**
  * A due draft with the time a list requires started where its date is on and it has no time yet,
- * at the hour Time starts at (`startTime`). Safari's time field holds no value until every part is
- * set, AM or PM included, so a blank one reached Save only once all of them were typed; started
- * whole, every key typed over it does. It is called only as the time comes to be required, never
- * as the form is drawn, so a time cleared by hand stays cleared.
+ * at the hour Time starts at (`startTime`). It is called as the form comes to need one, never as it
+ * is drawn.
  *
  * @param draft - The draft
  * @param list - The list it goes to
@@ -415,24 +422,11 @@ export function oneLine(box: HTMLTextAreaElement): string {
   return flat;
 }
 
-/**
- * The `step` a popover's due time had as it took focus, which it keeps until it is left
- * (`timeFieldStep`): a step changed under Chromium's two-digit entry starts the minutes over, so
- * "4" then "7" from 19:05 made 19:07, by way of 19:04, off the step. Each popover holds its own,
- * which `dispose` lets go, and it holds only while the field it was taken from is on the page: a
- * field removed while it has focus sends no `blur`.
- */
-interface HeldStep {
-  input?: HTMLInputElement;
-  step?: number;
-}
-
 /** What a session draws its rows with. */
 interface Parts {
   readonly session: Session;
-  readonly update: () => void;
-  readonly held: HeldStep;
   readonly openDate?: OpenDateField;
+  readonly openTime?: OpenTimeField;
 }
 
 /**
@@ -508,8 +502,7 @@ function dueRow(
  * @param list - The list it writes to
  * @param draft - The due as drafted
  * @param set - Takes a new draft
- * @param touched - Marks a field left empty while it is required or switched on, for its error ink
- * @param wasTouched - Whether one was
+ * @param touched - Whether a save was tried without a time the list needs, for its error ink
  * @param fold - Folds it to its row; absent where no row stands for it, as in the add form undated
  * @returns The rows
  */
@@ -518,39 +511,21 @@ function dueEditor(
   list: ListModel,
   draft: DueDraft,
   set: (change: (current: DueDraft) => DueDraft) => void,
-  touched: () => void,
-  wasTouched: boolean,
+  touched: boolean,
   fold?: () => void,
 ): TemplateResult {
   const { html, nothing } = parts.session.kit.lit;
   const held = dueFrom(draft, list);
   const label = parts.session.ha('ui.components.todo.item.due', 'Due date');
   const needsTime = requiresTime(list);
-  const timeShown = draft.on && ((draft.timeOn && list.keeps.time) || needsTime);
-  // A field that left the page, or a time no longer drawn, lets its step go.
-  if (!timeShown || !parts.held.input?.isConnected) {
-    parts.held.input = undefined;
-    parts.held.step = undefined;
-  }
   const strings = parts.session.strings();
-  const resolve = (time: string) => {
-    // The field shows a time a clock change moved, before it is added. Anything but a whole time,
-    // a blank field above all, is left as it is: `''` reads as hour 0 and no minute.
+  // A time as it falls on the due's day, which a clock change can move.
+  const at = (time: string): Date | undefined => {
     const [y, m, d] = draft.date.split('-').map(Number);
-    if (!y || !/^\d{2}:\d{2}$/.test(time)) return time;
     const [hh, mm] = time.split(':').map(Number);
-    const at = Zone.at(y, m - 1, d, hh, mm);
-    return `${pad(Zone.hours(at))}:${pad(Zone.minutes(at))}`;
+    return y ? Zone.at(y, m - 1, d, hh, mm) : undefined;
   };
-  // Time is read as it is typed into (`input`) and as the browser commits it
-  // (`change`, with every key in Chromium, only once the field is left in Safari): read on `change`
-  // alone, Safari showed no Save while the viewer was still in the field, and a press outside, which
-  // leaves the field and closes the popover in one gesture, threw it away. The draft holds what the
-  // field holds, so drawing it again never moves what is being typed.
-  const setTime = (ev: Event) =>
-    set((current) => ({ ...current, time: (ev.target as HTMLInputElement).value }));
-  // Safari's empty time reads as one already set on the popover's translucent field.
-  const look = (value: string) => (value ? 'clock-field' : 'clock-field todo-blank');
+  const day = draft.time ? at(draft.time) : undefined;
   const lit = parts.session.kit.lit;
   const language = parts.session.host.language();
   const locale = parts.session.host.hass()?.locale;
@@ -594,38 +569,20 @@ function dueEditor(
                 })}
                 ${
                   (draft.timeOn && list.keeps.time) || needsTime
-                    ? html`<input
-                        type="time"
-                        step=${
-                          parts.held.step ??
-                          timeFieldStep(draft.time, parts.session.host.config().minute_step)
-                        }
-                        class=${look(draft.time)}
-                        aria-label=${strings.time}
-                        aria-required=${needsTime ? 'true' : nothing}
-                        .value=${draft.time}
-                        @focus=${(ev: Event) => {
-                          parts.held.input = ev.target as HTMLInputElement;
-                          parts.held.step = timeFieldStep(
-                            draft.time,
-                            parts.session.host.config().minute_step,
-                          );
-                        }}
-                        @input=${setTime}
-                        @change=${setTime}
-                        @blur=${(ev: Event) => {
-                          parts.held.input = undefined;
-                          parts.held.step = undefined;
-                          // A time a clock change skips shows as it resolves once the field is
-                          // left, before it is added. Given back while the field was still being
-                          // typed in, the next key went into the hour it moved to: "2" then "P"
-                          // on a spring day read 3 PM.
-                          const shown = resolve((ev.target as HTMLInputElement).value);
-                          if (shown !== draft.time) set((current) => ({ ...current, time: shown }));
-                          if (!draft.time) touched();
-                          parts.update();
-                        }}
-                      />`
+                    ? parts.session.kit.timeField({
+                        ids: ['todo-time-label', 'todo-time-value'],
+                        label: strings.time,
+                        value: draft.time,
+                        text: day ? timeText(day.getTime(), parts.session.clock()) : '–:–',
+                        language,
+                        onOpen: (field) =>
+                          parts.openTime?.(
+                            field,
+                            draft.time || startTime(draft.date, parts.session.clock().now),
+                            { title: strings.time, at },
+                            (time) => set((current) => ({ ...current, time })),
+                          ),
+                      })
                     : nothing
                 }
               </span>
@@ -654,9 +611,7 @@ function dueEditor(
             }
             ${
               held === null
-                ? html`<div
-                    class=${wasTouched ? 'sub todo-required todo-error' : 'sub todo-required'}
-                  >
+                ? html`<div class=${touched ? 'sub todo-required todo-error' : 'sub todo-required'}>
                     ${parts.session.ha('ui.common.error_required', 'Required')}
                   </div>`
                 : nothing
@@ -895,7 +850,7 @@ export function itemSession(
 ): TodoPopoverSession {
   let update = () => {};
   let openDate: OpenDateField | undefined;
-  const held: HeldStep = {};
+  let openTime: OpenTimeField | undefined;
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
   /** Draws again, then does something with what was drawn. */
@@ -1402,9 +1357,10 @@ export function itemSession(
   };
 
   return {
-    attach(root, redraw, picker) {
+    attach(root, redraw, datePicker, timePicker) {
       update = redraw;
-      openDate = picker;
+      openDate = datePicker;
+      openTime = timePicker;
       open = true;
       drawnIn = root;
       session.attach(root);
@@ -1427,11 +1383,10 @@ export function itemSession(
       session.filterWatchers.delete(watch);
       update = () => {};
       openDate = undefined;
+      openTime = undefined;
       open = false;
       drawnIn?.removeEventListener('pointerdown', followPress, true);
       for (const type of PRESS_ENDS) window.removeEventListener(type, followPress, true);
-      held.input = undefined;
-      held.step = undefined;
     },
     render(closeIt, detailsExit) {
       const { html, nothing } = session.kit.lit;
@@ -1739,15 +1694,11 @@ export function itemSession(
             ? nothing
             : canDue && dueOpen
               ? dueEditor(
-                  { session, update, held, openDate },
+                  { session, openDate, openTime },
                   shape,
                   dueDraft,
                   (change) => {
                     draft = { ...draft, due: change(draft.due ?? dueDraft) };
-                    update();
-                  },
-                  () => {
-                    touched = true;
                     update();
                   },
                   touched,
@@ -2079,7 +2030,7 @@ export function addSession(
 ): TodoPopoverSession {
   let update = () => {};
   let openDate: OpenDateField | undefined;
-  const held: HeldStep = {};
+  let openTime: OpenTimeField | undefined;
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
   let listId: string | undefined = seed.listId;
@@ -2306,12 +2257,13 @@ export function addSession(
   };
 
   return {
-    attach(root, redraw, picker) {
+    attach(root, redraw, datePicker, timePicker) {
       update = () => {
         redraw();
         repaint();
       };
-      openDate = picker;
+      openDate = datePicker;
+      openTime = timePicker;
       drawnIn = root;
       session.attach(root);
     },
@@ -2351,8 +2303,7 @@ export function addSession(
       update = () => {};
       repaint();
       openDate = undefined;
-      held.input = undefined;
-      held.step = undefined;
+      openTime = undefined;
     },
     render(closeIt) {
       const { html, nothing } = session.kit.lit;
@@ -2439,7 +2390,7 @@ export function addSession(
               })
             : form?.keeps.date
               ? dueEditor(
-                  { session, update, held, openDate },
+                  { session, openDate, openTime },
                   form,
                   due,
                   (change) => {
@@ -2448,10 +2399,6 @@ export function addSession(
                     timeSet ||= next.timeOn !== due.timeOn || next.time !== due.time;
                     due = next;
                     dueSet = true;
-                    update();
-                  },
-                  () => {
-                    touched = true;
                     update();
                   },
                   touched,

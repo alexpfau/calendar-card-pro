@@ -88,6 +88,7 @@ import * as Render from './rendering/render';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import * as TextScale from './rendering/text-scale';
+import { openTimeFieldPicker } from './rendering/time-picker';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
@@ -2370,13 +2371,26 @@ class CalendarCardPro extends LitElement {
         this._heldSidebarList = key;
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
-      openDatePicker: (field, value, pick, didClose, openerRect) => {
+      openDatePicker: (field, value, pick, didClose, openerRect, keyboard) => {
         const picker = openDateFieldPicker(field, value, {
-          dark: this._panelsDark(),
-          language: this.effectiveLanguage,
+          ...this._fieldPickerLook(),
           calendar: this._datePickerCalendar(),
           openerRect,
-          ...this._panelFeedback,
+          keyboard,
+          pick,
+          didClose,
+        });
+        return picker && (() => picker.remove());
+      },
+      openTimePicker: (field, value, ask, pick, didClose, openerRect, keyboard) => {
+        const picker = openTimeFieldPicker(field, value, {
+          ...this._fieldPickerLook(),
+          ...ask,
+          hour24: FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
+          twoDigitHours: Boolean(this.effectiveConfig.time_two_digit_hours),
+          minuteStep: this.config.minute_step,
+          openerRect,
+          keyboard,
           pick,
           didClose,
         });
@@ -16507,6 +16521,15 @@ class CalendarCardPro extends LitElement {
     };
   }
 
+  /** How a picker beside a to-do's field draws. */
+  private _fieldPickerLook() {
+    return {
+      dark: this._panelsDark(),
+      language: this.effectiveLanguage,
+      ...this._panelFeedback,
+    };
+  }
+
   /** Builds the Month conventions the heading, event and to-do pickers share. */
   private _datePickerCalendar(now = new Date()): DatePicker.DatePickerCalendar {
     const month =
@@ -16563,6 +16586,7 @@ class CalendarCardPro extends LitElement {
         ...(pressed && { pointerType: pressed.pointerType }),
         below: true,
       },
+      keyboard: pressed === undefined,
       dark: this._panelsDark(),
       ...this._panelFeedback,
       pick: (day) => {

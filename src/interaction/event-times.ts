@@ -185,6 +185,20 @@ export function withTime(date: Date, value: string): Date | undefined {
 }
 
 /**
+ * An event's end at another time of day. It keeps its day, but for one that would then come before a
+ * start on that same day: from 22:00, 01:00 is the next day's.
+ *
+ * @param times - The span
+ * @param value - The end's new time, `HH:mm`
+ * @returns The end, or undefined when the value is not a time
+ */
+export function endAt(times: EventTimes, value: string): Date | undefined {
+  const end = withTime(times.end, value);
+  if (!end || end >= times.start || dateValue(end) !== dateValue(times.start)) return end;
+  return withTime(addDaysKeepingTime(times.end, 1), value);
+}
+
+/**
  * The span with a new start, keeping its length, as calendars do: moving a meeting moves its
  * end with it. An all-day event keeps its number of days.
  *

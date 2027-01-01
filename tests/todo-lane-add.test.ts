@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { choiceAt, choose } from './helpers/choice';
+import { pickTime } from './helpers/time-picker';
 import { dueRow, dueWords } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -201,14 +202,14 @@ const laneCell = (card: Card, lane: string) =>
   [...card.shadowRoot!.querySelectorAll<HTMLElement>(`.lane-cell[data-lane="${lane}"]`)].pop()!;
 
 const modes = (root: ShadowRoot) =>
-  [...root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')].map((each) => [
+  [...root.querySelectorAll<HTMLButtonElement>('.mode-switch button')].map((each) => [
     text(each),
     each.getAttribute('aria-pressed'),
   ]);
 
 /** Presses a half of the shared form's switch, Event or To-do. */
 async function switchTo(popover: Popover, card: Card, words: string): Promise<void> {
-  [...popover.shadowRoot!.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')]
+  [...popover.shadowRoot!.querySelectorAll<HTMLButtonElement>('.mode-switch button')]
     .find((each) => text(each) === words)!
     .click();
   await settle([popover, card]);
@@ -321,7 +322,7 @@ describe('a press in a list’s own lane', () => {
     expect(last().dialogParams.shared?.mode).toBe('event');
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
-    [...root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')]
+    [...root.querySelectorAll<HTMLButtonElement>('.mode-switch button')]
       .find((each) => text(each) === 'To-do')!
       .click();
     await settle([popover, card]);
@@ -503,17 +504,13 @@ describe('a tap in a list’s own slice of Grid', () => {
     await settle([popover, card]);
     dueRow(root)!.click();
     await settle([popover, card]);
-    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-    time.value = '11:00';
-    time.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    await pickTime(root.querySelector<HTMLButtonElement>('.todo-due .time-field')!, '11:00');
     await settle([popover, card]);
     for (const id of [GROCERIES, CHORES]) {
       choose(root, '.cell.calendar', id);
       await settle([popover, card]);
     }
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')?.value).toBe(
-      '11:00',
-    );
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .time-field')?.value).toBe('11:00');
   });
 
   it('adds a to-do anywhere where no calendar takes a new event, the lane’s own in its lane', async () => {
@@ -758,9 +755,7 @@ describe('a tap in a list’s own slice of Grid', () => {
         // What the to-do half alone holds: its time, and a list that keeps none.
         dueRow(root)!.click();
         await settle([popover, card]);
-        const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-        time.value = '08:30';
-        time.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+        await pickTime(root.querySelector<HTMLButtonElement>('.todo-due .time-field')!, '08:30');
         choose(root, '.cell.calendar', GROCERIES);
         await settle([popover, card]);
 

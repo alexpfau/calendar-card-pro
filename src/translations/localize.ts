@@ -37,6 +37,9 @@ export type CardTranslations = Types.Translations &
     datePickerPrevious: string;
     datePickerNext: string;
     datePickerCancel: string;
+    timePickerHour: string;
+    timePickerMinute: string;
+    timePickerDone: string;
   };
 
 /**

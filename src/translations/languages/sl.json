@@ -68,5 +68,8 @@
   "datePickerWeek": "Teden",
   "datePickerPrevious": "Nazaj",
   "datePickerNext": "Naprej",
-  "datePickerCancel": "Prekliči"
+  "datePickerCancel": "Prekliči",
+  "timePickerHour": "Ura",
+  "timePickerMinute": "Minuta",
+  "timePickerDone": "Končano"
 }

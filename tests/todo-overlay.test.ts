@@ -917,7 +917,7 @@ describe('the full-size card of a card with lists', () => {
     await settle([card]);
     const form = await shown(card, at);
     const mode = (root: ShadowRoot, words: string) =>
-      all(root, '.todo-add-switch button').find((each) => text(each) === words)!;
+      all(root, '.mode-switch button').find((each) => text(each) === words)!;
     mode(form.shadowRoot!, 'To-do').click();
     await settle([form, card]);
     const title = form.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;

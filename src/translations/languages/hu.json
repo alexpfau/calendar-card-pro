@@ -68,5 +68,8 @@
   "datePickerWeek": "Hét",
   "datePickerPrevious": "Előző",
   "datePickerNext": "Következő",
-  "datePickerCancel": "Mégse"
+  "datePickerCancel": "Mégse",
+  "timePickerHour": "Óra",
+  "timePickerMinute": "Perc",
+  "timePickerDone": "Kész"
 }

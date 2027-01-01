@@ -1047,6 +1047,189 @@ export const cellStyles = css`
   }
 `;
 
+/** A panel's foot and its buttons: the one a panel is for filled, every other its words alone. */
+export const footStyles = css`
+  .foot {
+    position: sticky;
+    bottom: calc(-1 * var(--panel-end));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: -3px -14px calc(-1 * var(--panel-end));
+    padding: 6px 14px var(--panel-end);
+  }
+  .scrolls .foot {
+    background: var(--pop-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    backdrop-filter: blur(28px) saturate(170%);
+    box-shadow: inset 0 0.5px 0 var(--pop-edge);
+  }
+  .foot .end {
+    margin-inline-start: auto;
+  }
+  .btn {
+    height: 28px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--button);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  /* The foot's and a question's buttons are the To-dos view's add row's (backlog item 757):
+     pills 36px tall, 44px where a finger presses them, the filled one with Add's wider sides.
+     The rest keep the rule above: the round close and back, and what the keyboard reveals. */
+  .foot .btn,
+  .ask .btn {
+    height: auto;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 18px;
+  }
+  .foot .btn.primary,
+  .foot .btn.danger {
+    padding: 0 16px;
+  }
+  .ask .btn {
+    width: 100%;
+  }
+  @media (pointer: coarse) {
+    .foot .btn,
+    .ask .btn {
+      min-height: 44px;
+      border-radius: 22px;
+    }
+  }
+  /* Only the button a dialog is for keeps a fill; Cancel, Close and the foot's Delete are their
+     words alone, as the add row's Cancel and the edit row's Done are. Cancel steps back in the
+     dim ink, Close finishes in the accent's ink as Done does, and Delete, which only asks,
+     keeps the text's. Their wash still answers the pointer behind the words. */
+  .btn.words {
+    background-color: transparent;
+  }
+  .btn.words.cancel {
+    color: var(--dim-text);
+  }
+  .btn.words.finish {
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .btn.primary {
+    background: var(--accent);
+    color: var(--accent-on);
+  }
+  /* A button answers the pointer and a press as the card's controls do (backlog item 558): the
+     accent's wash laid over its own fill; one filled with the accent or with red with black
+     laid over it, so the white words keep their contrast, which only grows. */
+  @media (hover: hover) {
+    .btn:hover {
+      background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+    }
+    .btn.primary:hover {
+      background-image: linear-gradient(var(--accent-hover), var(--accent-hover));
+    }
+  }
+  .btn:active {
+    background-image: linear-gradient(var(--press-wash), var(--press-wash));
+  }
+  .btn.primary:active {
+    background-image: linear-gradient(var(--accent-press), var(--accent-press));
+  }
+`;
+
+/** A switch between two or three ways a panel can stand, as the add form's Event | To-do. */
+export const modeSwitchStyles = css`
+  /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
+     mode raised on it, as a segmented control is. 44px tall where a finger presses it. A pill
+     holding pills, the shape the toolbar's view switcher draws: the track and each mode are
+     rounded to half their height, which 999px is at any height, so a mode's ends sit inside
+     the track's at its padding however tall the pointer makes them. */
+  .mode-switch {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--cell);
+  }
+
+  .mode-choice {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    min-block-size: 28px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mode-choice:disabled {
+    cursor: default;
+  }
+
+  .light .mode-choice[aria-pressed='true'] {
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  }
+
+  .dark .mode-choice[aria-pressed='true'] {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* The mode not shown answers the pointer and a press as the view switcher's segments do, a
+     step of the accent over the track, here the popover's washes, which are those same steps.
+     The card takes the native highlight away, which was all a press on it drew. */
+  @media (hover: hover) {
+    .mode-choice:not([aria-pressed='true']):not(:disabled):hover {
+      background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+    }
+  }
+
+  .mode-choice:not([aria-pressed='true']):not(:disabled):active {
+    background-image: linear-gradient(var(--press-wash), var(--press-wash));
+  }
+
+  @media (pointer: coarse) {
+    .mode-choice {
+      min-block-size: 44px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    /* Its track and its shown mode, which their fills drew, as the sidebar's mode is drawn. */
+    .mode-switch {
+      outline: 1px solid CanvasText;
+    }
+    .mode-choice[aria-pressed='true']:not(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    /* Under the pointer and pressed, as every control answers there (backlog item 732). */
+    @media (hover: hover) {
+      .mode-choice[aria-pressed='true']:hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+    .mode-choice[aria-pressed='true']:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+  }
+`;
+
+/** A field that leads a panel, such as an event's title: its words, larger than the rest. */
+export const leadFieldStyles = css`
+  font-size: 21px;
+  font-weight: 500;
+  padding: 12px 14px;
+`;
+
 //-----------------------------------------------------------------------------
 // SCROLLING
 //-----------------------------------------------------------------------------
@@ -1274,7 +1457,7 @@ export abstract class PopoverShell extends LitElement {
    * Whether the last input in the panel was a press rather than a key, which gives focus back
    * without the keyboard's ring once it closes (`_returnFocus`).
    */
-  private _pressedLast = false;
+  protected _pressedLast = false;
 
   /**
    * Where the panel was placed beside its press when it opened, its height then, and what an

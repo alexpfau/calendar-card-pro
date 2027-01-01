@@ -76,5 +76,8 @@
   "datePickerWeek": "Εβδομάδα",
   "datePickerPrevious": "Προηγούμενο",
   "datePickerNext": "Επόμενο",
-  "datePickerCancel": "Ακύρωση"
+  "datePickerCancel": "Ακύρωση",
+  "timePickerHour": "Ωρα",
+  "timePickerMinute": "Λεπτό",
+  "timePickerDone": "Τέλος"
 }

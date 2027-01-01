@@ -68,5 +68,8 @@
   "datePickerWeek": "Uke",
   "datePickerPrevious": "Forrige",
   "datePickerNext": "Neste",
-  "datePickerCancel": "Avbryt"
+  "datePickerCancel": "Avbryt",
+  "timePickerHour": "Time",
+  "timePickerMinute": "Minutt",
+  "timePickerDone": "Ferdig"
 }

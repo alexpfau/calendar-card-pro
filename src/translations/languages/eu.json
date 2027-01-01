@@ -76,5 +76,8 @@
   "datePickerWeek": "Astea",
   "datePickerPrevious": "Aurrekoa",
   "datePickerNext": "Hurrengoa",
-  "datePickerCancel": "Utzi"
+  "datePickerCancel": "Utzi",
+  "timePickerHour": "Ordua",
+  "timePickerMinute": "Minutua",
+  "timePickerDone": "Eginda"
 }

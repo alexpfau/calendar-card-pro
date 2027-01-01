@@ -68,5 +68,8 @@
   "datePickerWeek": "Týden",
   "datePickerPrevious": "Předchozí",
   "datePickerNext": "Další",
-  "datePickerCancel": "Zrušit"
+  "datePickerCancel": "Zrušit",
+  "timePickerHour": "Hodina",
+  "timePickerMinute": "Minuta",
+  "timePickerDone": "Hotovo"
 }

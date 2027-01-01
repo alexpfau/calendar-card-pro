@@ -68,5 +68,8 @@
   "datePickerWeek": "Vecka",
   "datePickerPrevious": "Föregående",
   "datePickerNext": "Nästa",
-  "datePickerCancel": "Avbryt"
+  "datePickerCancel": "Avbryt",
+  "timePickerHour": "Timme",
+  "timePickerMinute": "Minut",
+  "timePickerDone": "Klar"
 }

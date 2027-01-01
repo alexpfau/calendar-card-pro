@@ -68,5 +68,8 @@
   "datePickerWeek": "Тиждень",
   "datePickerPrevious": "Назад",
   "datePickerNext": "Далі",
-  "datePickerCancel": "Скасувати"
+  "datePickerCancel": "Скасувати",
+  "timePickerHour": "Година",
+  "timePickerMinute": "Хвилина",
+  "timePickerDone": "Готово"
 }

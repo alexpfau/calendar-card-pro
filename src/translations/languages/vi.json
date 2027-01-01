@@ -68,5 +68,8 @@
   "datePickerWeek": "Tuần",
   "datePickerPrevious": "Trước",
   "datePickerNext": "Sau",
-  "datePickerCancel": "Hủy"
+  "datePickerCancel": "Hủy",
+  "timePickerHour": "Giờ",
+  "timePickerMinute": "Phút",
+  "timePickerDone": "Xong"
 }

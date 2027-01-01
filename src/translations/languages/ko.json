@@ -68,5 +68,8 @@
   "datePickerWeek": "주",
   "datePickerPrevious": "이전",
   "datePickerNext": "다음",
-  "datePickerCancel": "취소"
+  "datePickerCancel": "취소",
+  "timePickerHour": "시",
+  "timePickerMinute": "분",
+  "timePickerDone": "완료"
 }

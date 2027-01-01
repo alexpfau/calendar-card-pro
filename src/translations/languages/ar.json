@@ -81,5 +81,8 @@
   "datePickerWeek": "أسبوع",
   "datePickerPrevious": "السابق",
   "datePickerNext": "التالي",
-  "datePickerCancel": "إلغاء"
+  "datePickerCancel": "إلغاء",
+  "timePickerHour": "الساعات",
+  "timePickerMinute": "الدقائق",
+  "timePickerDone": "تم"
 }

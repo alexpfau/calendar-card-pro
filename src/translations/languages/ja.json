@@ -68,5 +68,8 @@
   "datePickerWeek": "週",
   "datePickerPrevious": "前へ",
   "datePickerNext": "次へ",
-  "datePickerCancel": "キャンセル"
+  "datePickerCancel": "キャンセル",
+  "timePickerHour": "時",
+  "timePickerMinute": "分",
+  "timePickerDone": "完了"
 }

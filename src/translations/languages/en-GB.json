@@ -68,5 +68,8 @@
   "datePickerWeek": "Week",
   "datePickerPrevious": "Previous",
   "datePickerNext": "Next",
-  "datePickerCancel": "Cancel"
+  "datePickerCancel": "Cancel",
+  "timePickerHour": "Hour",
+  "timePickerMinute": "Minute",
+  "timePickerDone": "Done"
 }

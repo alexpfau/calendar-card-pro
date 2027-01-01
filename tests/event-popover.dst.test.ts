@@ -42,5 +42,5 @@ it('keeps the end clock time when the picker moves an event across a clock chang
   await pickEventDate(startDate, getLocalDateKey(atTen(day)));
 
   expect(endDate.value).toBe(getLocalDateKey(atTen(day + 1)));
-  expect(root.querySelectorAll<HTMLInputElement>('input[type="time"]')[1].value).toBe('10:00');
+  expect(root.querySelectorAll<HTMLButtonElement>('.time-field')[1].value).toBe('10:00');
 });

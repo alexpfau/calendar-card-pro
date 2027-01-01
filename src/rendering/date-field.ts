@@ -2,6 +2,7 @@ import { mdiCalendarBlankOutline } from '@mdi/js';
 import { type TemplateResult, html, nothing, svg } from 'lit';
 
 import { DatePicker, type DatePickerCalendar, type DatePickerParams } from './date-picker';
+import { type FieldPickerOptions, openFieldPicker } from './picker-shell';
 import { dateValue, parseDate } from '../interaction/event-times';
 import { intlLocales } from '../translations/intl-locales';
 import { startOfDay } from '../utils/dates';
@@ -48,25 +49,27 @@ function numericDate(date: Date, language: string, format: string | undefined): 
   return order.join(find('literal') ?? '') + suffix;
 }
 
-/** The event and to-do popovers' shared date button. */
-export function renderDateField(field: DateField): TemplateResult {
-  const {
-    ids: [labelId, valueId],
-    label,
-    value,
-    language,
-    numericLanguage,
-    format,
-  } = field;
-  const date = parseDate(value);
-  const short = date ? numericDate(date, numericLanguage, format) : value;
-  const full = date
-    ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(date)
-    : short;
+/** What a field's button draws: its value, its end icon and its name. */
+interface FieldButton extends Pick<DateField, 'ids' | 'label' | 'value' | 'onOpen'> {
+  className: string;
+  /** Its icon at the end, where it has one. */
+  icon?: string;
+  language: string;
+  /** What a screen reader says after the label. */
+  spoken: string;
+  shown: string | TemplateResult;
+  shownLanguage?: string;
+  onFocus?: () => void;
+  onBlur?: (event: FocusEvent) => void;
+}
+
+/** A field of a form as a button, which opens its picker. */
+function renderFieldButton(field: FieldButton): TemplateResult {
+  const [labelId, valueId] = field.ids;
   return html`<button
     type="button"
-    class="date-field"
-    value=${value}
+    class=${field.className}
+    value=${field.value}
     aria-labelledby=${`${labelId} ${valueId}`}
     aria-haspopup="dialog"
     @focus=${field.onFocus ?? nothing}
@@ -75,65 +78,72 @@ export function renderDateField(field: DateField): TemplateResult {
       if (ev.currentTarget instanceof HTMLButtonElement) field.onOpen(ev.currentTarget);
     }}
   >
-    <span class="visually-hidden" id=${labelId}>${label}</span>
-    <span class="visually-hidden" id=${valueId} lang=${language}>${full}</span>
-    <bdi
-      aria-hidden="true"
-      lang=${!date ? language : format === 'system' ? nothing : numericLanguage}
-      >${short}</bdi
-    ><svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      ${svg`<path d=${mdiCalendarBlankOutline}></path>`}
-    </svg>
+    <span class="visually-hidden" id=${labelId}>${field.label}</span>
+    <span class="visually-hidden" id=${valueId} lang=${field.language}>${field.spoken}</span>
+    <bdi aria-hidden="true" lang=${field.shownLanguage ?? nothing}>${field.shown}</bdi>${
+      field.icon
+        ? html`<svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            ${svg`<path d=${field.icon}></path>`}
+          </svg>`
+        : nothing
+    }
   </button>`;
 }
 
-type FieldPickerOptions = Pick<DatePickerParams, 'dark' | 'feedback' | 'language' | 'didClose'> & {
-  calendar: DatePickerCalendar;
-  openerRect?: DOMRectReadOnly;
-  pick: (value: string) => void;
-  focus?: (field: HTMLButtonElement) => void;
-};
+/** The event and to-do popovers' shared date button. */
+export function renderDateField(field: DateField): TemplateResult {
+  const { value, language, numericLanguage, format } = field;
+  const date = parseDate(value);
+  const short = date ? numericDate(date, numericLanguage, format) : value;
+  const full = date
+    ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(date)
+    : short;
+  return renderFieldButton({
+    ...field,
+    className: 'date-field',
+    icon: mdiCalendarBlankOutline,
+    spoken: full,
+    shown: short,
+    shownLanguage: !date ? language : format === 'system' ? undefined : numericLanguage,
+  });
+}
+
+/** Their shared time button, beside the date's. */
+export function renderTimeField(
+  field: Pick<DateField, 'ids' | 'label' | 'value' | 'language' | 'onOpen'> & {
+    /** The time as the card writes it. */
+    text: string;
+  },
+): TemplateResult {
+  return renderFieldButton({
+    ...field,
+    className: 'time-field',
+    spoken: field.text,
+    shown: field.text,
+    shownLanguage: field.language,
+  });
+}
 
 /** Opens a picker beside a field without letting its dialog events reach the surrounding form. */
 export function openDateFieldPicker(
   field: HTMLButtonElement,
   value: string,
-  options: FieldPickerOptions,
+  options: FieldPickerOptions & { calendar: DatePickerCalendar },
 ): DatePicker | undefined {
-  const zone = Zone.currentRevision();
   const date = value ? parseDate(value) : startOfDay(new Date());
   if (!date) {
     Logger.warn('Date field: no readable day', value);
     return undefined;
   }
-  const root = field.getRootNode();
-  if (!(root instanceof ShadowRoot)) return undefined;
-  const focus =
-    options.focus ?? ((button: HTMLButtonElement) => button.focus({ preventScroll: true }));
-  if (root.activeElement !== field) focus(field);
-  const picker = new DatePicker();
-  picker.addEventListener('dialog-closed', (ev) => ev.stopPropagation());
-  const rect = field.getBoundingClientRect();
-  picker.showDialog({
-    ...options.calendar,
-    dark: options.dark,
-    feedback: options.feedback,
-    language: options.language,
-    anchor: { x: rect.x + rect.width / 2, y: rect.bottom, rect, below: true },
-    openerRect: options.openerRect,
-    date,
-    unselected: !value,
-    embedded: true,
-    pick: (day) => {
-      if (field.isConnected && Zone.currentRevision() === zone) options.pick(dateValue(day));
-    },
-    didClose: () => {
-      if (!picker.isConnected) return;
-      if (field.isConnected && root.activeElement !== field) focus(field);
-      picker.remove();
-      options.didClose?.();
-    },
-  });
-  root.append(picker);
-  return picker;
+  return openFieldPicker<DatePickerParams, DatePicker>(
+    field,
+    options,
+    () => new DatePicker(),
+    (pick) => ({
+      ...options.calendar,
+      date,
+      unselected: !value,
+      pick: (day) => pick(dateValue(day)),
+    }),
+  );
 }

@@ -68,5 +68,8 @@
   "datePickerWeek": "שבוע",
   "datePickerPrevious": "הקודם",
   "datePickerNext": "הבא",
-  "datePickerCancel": "ביטול"
+  "datePickerCancel": "ביטול",
+  "timePickerHour": "שעה",
+  "timePickerMinute": "דקה",
+  "timePickerDone": "סיום"
 }

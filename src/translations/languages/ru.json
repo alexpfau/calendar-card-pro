@@ -76,5 +76,8 @@
   "datePickerWeek": "Неделя",
   "datePickerPrevious": "Назад",
   "datePickerNext": "Вперёд",
-  "datePickerCancel": "Отмена"
+  "datePickerCancel": "Отмена",
+  "timePickerHour": "Час",
+  "timePickerMinute": "Минута",
+  "timePickerDone": "Готово"
 }

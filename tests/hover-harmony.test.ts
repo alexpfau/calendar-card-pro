@@ -274,9 +274,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // item 757).
       'todos | .todo-button.todo-confirm-cancel:not([disabled]):hover | clear',
       'todos | .todo-button.todo-confirm-cancel:not([disabled]):active | clear',
-      // The add form's Event | To-do switch, a segment over its track as the view switcher's.
-      "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):hover | wash",
-      "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):active | wash",
       // The List Switcher's avatars, on the sidebar's panel (backlog item 904); a mouse dragging the
       // row sideways presses none.
       'todos | .todo-sb-switcher:not([data-dragging]) .todo-sb-choice:hover | wash',
@@ -375,23 +372,26 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // Choices and dates use the same wash on their field buttons.
       "event popover | .choice-option:not([aria-disabled='true']):hover | wash",
       "event popover | .choice-option:not([aria-disabled='true']):active | wash",
+      // The add form's Event | To-do switch, and the time picker's AM | PM, a segment over its track as the view switcher's.
+      "event popover | .mode-choice:not([aria-pressed='true']):not(:disabled):hover | wash",
+      "event popover | .mode-choice:not([aria-pressed='true']):not(:disabled):active | wash",
       'event popover | .row-choice:hover | wash',
-      'event popover | .date-field:hover | wash',
+      'event popover | :is(.date-field, .time-field):hover | wash',
       'event popover | .row-choice:active | wash',
-      'event popover | .date-field:active | wash',
+      'event popover | :is(.date-field, .time-field):active | wash',
       // A merged duplicate's calendar, which opens its own copy (backlog item 861).
       'event popover | .calendar .one.copy:hover | wash',
       'event popover | .calendar .one.copy:active | wash',
       'event popover | .btn:hover | wash',
+      'event popover | .btn.primary:hover | away from its text',
+      'event popover | .btn:active | wash',
+      'event popover | .btn.primary:active | away from its text',
       'event popover | .day:hover | wash',
       'event popover | .pin:hover | wash',
-      'event popover | .btn.primary:hover | away from its text',
       'event popover | .day.on:hover | away from its text',
       'event popover | .btn.danger:hover | own red',
-      'event popover | .btn:active | wash',
       'event popover | .day:active | wash',
       'event popover | .pin:active | wash',
-      'event popover | .btn.primary:active | away from its text',
       'event popover | .day.on:active | away from its text',
       'event popover | .btn.danger:active | own red',
       'event popover | button.done:active | wash',
