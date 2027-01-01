@@ -94,6 +94,10 @@ export interface OpenedDayHost {
   columnsPart(pressed: Element): RowPlace | null;
   /** What takes focus on the way back to it, where the day's own date is out of view. */
   columnsPartControl(part: RowPlace): HTMLElement | undefined;
+  /** Has List's columns bring an item into view, no further than it takes. */
+  columnsBring(item: HTMLElement): void;
+  /** Gives focus in List's columns, which stay where they stand for it. */
+  columnsStay(focus: () => void): void;
   config(): Types.Config;
   effectiveLanguage(): string;
   emptyDays(): MonthRender.EmptyDays;
@@ -601,7 +605,10 @@ export class OpenedDayController {
   revealDay(day: Date, keyboard = false): void {
     const key = FormatUtils.getLocalDateKey(day);
     const behind = this._behind;
-    if (behind && this._host.daysRunOn()) {
+    // Of List's columns one can be pressed that is cut off at the edge, and is on no page of theirs.
+    const stays =
+      behind?.pressed === true && behind.day === key && this._host.layoutView() === 'list';
+    if (behind && (stays || this._host.daysRunOn())) {
       // Days that scroll on stand where they stood, whatever page this one needed loaded. One turned to
       // that is not among them goes to the top, as a date picked does.
       if (behind.day !== key && !this._host.daysStoodOver(day)) this._pages.goToDay(day);
@@ -633,8 +640,7 @@ export class OpenedDayController {
         this._host.layoutView() === 'month' &&
         this._behind?.day !== key &&
         !this._host.monthHolds(day);
-      const range = this._pages.pageRange(this._pages.pageRequested);
-      if (elsewhere || !Paging.rangeContains(range, day)) this._pages.goToDay(day);
+      if (elsewhere || !this._pages.holds(day)) this._pages.goToDay(day);
       else this._host.columnsShow(key);
     }
     if (this._host.layoutView() === 'month') {
@@ -1381,6 +1387,7 @@ export class OpenedDayController {
     if (area && target && !stands) {
       this._host.measureArea();
       bringIntoArea(area, target);
+      this._host.columnsBring(target);
     }
     const card = this._card;
     // What the opening moved the dashboard by goes back, unless the reader moved it since.
@@ -1394,7 +1401,12 @@ export class OpenedDayController {
       if (!stands && !onScreen(target))
         target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
-    focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
+    this._host.columnsStay(() =>
+      focusOn(
+        target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card,
+        focus.ring,
+      ),
+    );
   }
 
   /** Gives the way back the focus it is owed as a day opens, once it stands where it stays. */

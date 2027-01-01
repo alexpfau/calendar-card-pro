@@ -16,6 +16,7 @@
  * controller.
  */
 
+import { dayControlOn } from './activation';
 import { ColumnsFit, type ColumnsFitHost, columnsSize } from './columns-fit';
 import type { FadePins } from './edge-fade';
 import { drawnScale, inSizeRound, measureEdges } from './edge-fade';
@@ -747,18 +748,20 @@ export class ListColumnsController {
 
   /**
    * Keeps Tab to the columns in view, and those out of it from a screen reader. The next one may show an
-   * edge, which can still be pressed.
+   * edge, which can still be pressed, and keeps the focus a date there has.
    */
   private _veil(list: HTMLElement, run: ListRun): void {
     const end = run.top + run.size!.inView;
-    const focused = run.held ? this._host.focusedInCard() : null;
+    const focused = this._host.focusedInCard();
     let column = this._drawn!.run!.from;
     let isLater = false;
     for (const box of list.children) {
       if (box.matches('.list-break')) column += 1;
       sayOnce(box, isLater);
       isLater ||= column >= run.top && box.matches('.list-part');
-      const isIn = (column >= run.top && column < end) || box.contains(focused);
+      const isIn =
+        (column >= run.top && column < end) ||
+        ((run.held || column === end) && box.contains(focused));
       veil(box, isIn, isIn || column === end);
     }
     this._veiled = run.top;
@@ -790,7 +793,7 @@ export class ListColumnsController {
     }
     const focused = this._host.focusedInCard();
     const column = focused && !run.held ? this._columnOf(list, focused) : null;
-    if (column !== null && (column < run.top || column >= run.top + run.size!.inView)) {
+    if (column !== null && (column < run.top || column > run.top + run.size!.inView)) {
       (this._itemFrom(list, run.top) ?? area).focus({ preventScroll: true });
     }
     measureEdges(area);
@@ -1258,8 +1261,29 @@ export class ListColumnsController {
     return Math.min(this._mostScrolled, this._going ?? this._firstOfPage);
   }
 
+  /** Whether focus leaves the columns where they stand, as it is given (`stay`). */
+  private _stays = false;
+
+  /**
+   * Gives focus without bringing its column into view: back from a day, they stand as they were left.
+   *
+   * @param focus - Gives it
+   */
+  stay(focus: () => void): void {
+    const area = this._area;
+    const left = area?.scrollLeft;
+    this._stays = true;
+    focus();
+    this._stays = false;
+    // The edge keeps a ring clear of itself (`edge-fade.ts`).
+    if (area && area.scrollLeft !== left) area.scrollLeft = left!;
+  }
+
   /** Brings a focused item's column wholly into view. */
   private readonly _onFocus = (ev: FocusEvent): void => {
+    // A date pressed opens its day from where it is, in a column cut off as well.
+    const pressed = ev.target as Element;
+    if (this._stays || (dayControlOn(pressed) && !pressed.matches(':focus-visible'))) return;
     const area = this._area;
     const list = area?.querySelector<HTMLElement>('.list-columns');
     const column = list && this._inView > 0 && this._columnOf(list, ev.target as Element);

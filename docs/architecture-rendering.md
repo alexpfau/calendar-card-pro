@@ -485,7 +485,10 @@ The columns come in two kinds. Kept to pages (`scroll: off`, a limit, `skip_firs
 - **A day opened over it** (`opened-day.ts`) takes the list off the page, so the columns let go of the
   events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way
   back places nothing until they stand again (`unsettled`). A date that goes on opens its day too, for
-  a pointer alone.
+  a pointer alone. A date in a column cut off at the edge opens its day from there, and Back leads to the
+  columns as they stood (`revealDay`): neither the press nor the focus that comes back slides them
+  (`stay`), and the date keeps that focus. A day turned to meanwhile is brought into view by no more
+  columns than it takes where its page holds it (`PagesController.holds`), and comes first otherwise.
 
 ### Columns Without an End
 

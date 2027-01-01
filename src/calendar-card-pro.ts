@@ -2685,6 +2685,8 @@ class CalendarCardPro extends LitElement {
       columnsToDay: (day) => this._endless?.toDay(day),
       columnsPart: (pressed) => this._listColumns?.partGoingOn(pressed) ?? null,
       columnsPartControl: (part) => this._listColumns?.partControl(part),
+      columnsBring: (item) => this._listColumns?.showItem(item),
+      columnsStay: (focus) => (this._listColumns ? this._listColumns.stay(focus) : focus()),
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => {
         this._steps.forget();
