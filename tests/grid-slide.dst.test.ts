@@ -5,6 +5,8 @@
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { withMotions } from './helpers/motions';
+import { drag } from './helpers/slid-card';
 import { column, wholeDayCard } from './helpers/whole-day-card';
 import { clearPageStore } from '../src/utils/events';
 
@@ -24,6 +26,8 @@ const dayOf = (date: Date) => wall(date, { month: 'numeric', day: 'numeric' });
 const hourOf = (date: Date) => wall(date, { hour: '2-digit', minute: '2-digit' });
 
 const DONE = 1200;
+
+withMotions();
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -62,15 +66,7 @@ it.each([
   await card.settle(DONE);
   // Two days on at a time, over the change and past it.
   for (let turned = 1; turned <= 4; turned += 1) {
-    const area = card.area();
-    const finger = { identifier: 1, target: area };
-    const touch = (type: string) =>
-      area.dispatchEvent(Object.assign(new Event(type), { changedTouches: [finger] }));
-    touch('touchstart');
-    area.scrollLeft += 200;
-    await card.settle(200);
-    touch('touchend');
-    await card.settle(DONE);
+    await drag(card, 200);
 
     const all = [...card.card.shadowRoot.querySelectorAll('.grid-day-body')].map((body) => ({
       left: body.getBoundingClientRect().left,

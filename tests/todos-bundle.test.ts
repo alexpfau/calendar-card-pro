@@ -335,6 +335,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Two more words of the card's own, and how long the fade is at either end of Grid's hours (backlog
   // item 1051). 266 was held for another branch.
   267: ['ef5ea947ce9f4946'],
+  // What lies beside those in view without being scrolled past, as Grid's days do (backlog item 1119).
+  268: ['366bc04a36cf95ce'],
 };
 
 describe('the kit version', () => {

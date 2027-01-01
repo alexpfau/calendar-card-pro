@@ -192,7 +192,10 @@ export class GridDays {
     const shown = this._host.calendarsShown();
     return this._loads.some(
       (load) =>
-        load.first <= day && untilOf(load) > day && !shown.some((id) => load.failed.includes(id)),
+        load.first <= day &&
+        untilOf(load) > day &&
+        // One still to answer is no failure yet.
+        shown.every((id) => load.loadedAt[id] !== undefined && !load.failed.includes(id)),
     );
   }
 

@@ -126,6 +126,7 @@ export class GridRun {
     rests: () => this._stood(),
     startOf: (day) => this._startOf(day),
     pressHeld: () => this._host.pressHeld(),
+    taken: () => (this._over = this._asked),
     held: (isHeld) => {
       if (isHeld) {
         this._waits?.();
@@ -200,8 +201,11 @@ export class GridRun {
   /** Whether those drawn last were of an opened day, and whether that has just changed. */
   private _isOpened = false;
   private _isOther = false;
-  /** The day last offered as the page (`_hold`), `YYYY-MM-DD`. */
-  private _offered = '';
+  /**
+   * The opened day asked for as these days set off, `YYYY-MM-DD`, so that the one they come to takes its
+   * place only where nobody has asked for another since.
+   */
+  private _over = '';
 
   /** Whether the update under way only added days beside those there, all of which are as they were. */
   onlyAdds = false;
@@ -242,7 +246,13 @@ export class GridRun {
     const host = this._host;
     if (!host.dayIsOpen()) return host.pageRequested() !== host.pageShown();
     // The one these days came to is no other: they go on from there before its events are in.
-    return host.dayPending() && Paging.pageKey(host.dayAsked()!) !== this._offered;
+    return host.dayPending() && this._asked !== Paging.pageKey(this._dayOf(this._rests));
+  }
+
+  /** The opened day asked for, `YYYY-MM-DD`, or none. */
+  private get _asked(): string {
+    const day = this._host.dayAsked();
+    return day ? Paging.pageKey(day) : '';
   }
 
   /**
@@ -593,10 +603,9 @@ export class GridRun {
     if (this._days.hold(this._dayOf(first), 6 * count, day, page)) {
       this._host.requestUpdate();
     }
-    // An opened day is offered once: while it loads, somebody may ask for another.
-    // Nor is one that somebody has asked for another over since these set off.
-    const isNews = !isOpened || (this._offered !== Paging.pageKey(day) && !this._isAwaited);
-    if (isAway && isNews) this._offered = Paging.pageKey(day);
+    // An opened day is offered once, as it may load for long, and not where another was asked for since.
+    const isNews = !isOpened || (this._over === this._asked && this._over !== Paging.pageKey(day));
+    if (isAway && isNews) this._over = Paging.pageKey(day);
     const adopts = isOpened ? this._host.adoptDay : this._host.adoptPage;
     if (isAway && isNews && adopts(day, !this._isByHand)) {
       this._page = Paging.pageKey(day);
@@ -769,6 +778,8 @@ export class GridRun {
    * @param slide - How, where a hand left them for it
    */
   private _goTo(day: number, slide?: Slide): void {
+    // A hand set off as it came down.
+    if (!slide) this._over = this._asked;
     this._isByHand = slide !== undefined;
     this._isDragStep = false;
     this._onward = day < this._track.at ? -1 : 1;
@@ -822,6 +833,19 @@ export class GridRun {
     if (!this._strip || this._host.dayIsOpen() || this._isAwaited) return;
     const page = this._numberOf(Paging.pageStart(this._page));
     if (page !== this._goal || this._track.held) this._goTo(page);
+  }
+
+  /**
+   * An opened day was asked for that is the one asked for already: whatever the days are on their way to
+   * counts no more, and they go back to it.
+   *
+   * @param day - The day
+   */
+  toDay(day: Date): void {
+    this._over = '';
+    if (!this._strip || this._isAwaited) return;
+    const number = this._numberOf(day);
+    if (number !== this._goal || this._track.held) this._goTo(number);
   }
 
   /** Back to where the card opens, where its page is that already. */
@@ -900,7 +924,7 @@ export class GridRun {
     this._isOut = false;
     this._strip = this._drawn = this._room = this._due = null;
     this._isOther = false;
-    this._offered = '';
+    this._over = '';
     this._page = '';
     this._keys.clear();
     this._said.clear();

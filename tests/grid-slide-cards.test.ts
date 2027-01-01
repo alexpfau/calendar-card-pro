@@ -124,6 +124,32 @@ describe('a day opened over them', () => {
     expect(seen(card)).toEqual(days(40, 1));
   });
 
+  it('is the one somebody asked for last, by a swipe or by name', async () => {
+    const card = await slid({ view: 'month' });
+    card.card._day.openDay(on(1));
+    await card.settle(DONE);
+    const loads = heldBack(card);
+    // A swipe over a day that was picked and still loads goes before it.
+    card.card._day.slideToDay(on(40));
+    await card.settle(DONE);
+    expect(asked(card)).toBe(localKey(on(40)));
+    await drag(card, 200);
+    expect(asked(card)).toBe(localKey(on(2)));
+    await loads.end();
+    expect(seen(card)).toEqual(days(2, 1));
+    // Back to one that was left by name.
+    card.card._day.slideToDay(on(3));
+    await card.settle(DONE);
+    await drag(card, -200);
+    expect([asked(card), ...seen(card)]).toEqual([localKey(on(2)), name(2)]);
+    // The one it is, asked for while the days are off to another.
+    card.card._gridRun.turn(1);
+    await card.settle(FRAME);
+    card.card._day.slideToDay(on(2));
+    await card.settle(DONE);
+    expect([asked(card), ...seen(card)]).toEqual([localKey(on(2)), name(2)]);
+  });
+
   it('says that a day beside it is empty once every calendar answered for it', async () => {
     const lone = EACH_DAY.filter(({ summary }) => summary !== name(2));
     const says = async (over: object) => {
