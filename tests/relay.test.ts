@@ -1410,10 +1410,19 @@ describe('a relay', () => {
       ]);
 
     beforeEach(() => {
+      // While the relay measures, what it moves is put where it ends.
+      let rests = false;
+      const { atRest } = relay;
+      relay.atRest = (run) => {
+        rests = true;
+        atRest.call(relay, run);
+        rests = false;
+      };
       vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) {
         const cell = this.startContainer as HTMLElement;
         const moved = live().find(({ on, property }) => on === cell && property === 'transform');
-        const at = /\((-?[\d.]+)px/.exec(String(moved?.at(performance.now() - moved.startTime!)));
+        const passed = rests ? Infinity : performance.now() - (moved?.startTime ?? 0);
+        const at = /\((-?[\d.]+)px/.exec(String(moved?.at(passed)));
         return new DOMRect(Number(cell.dataset.ink ?? 0) + Number(at?.[1] ?? 0), 50, 20, 20);
       });
       draw(month);
