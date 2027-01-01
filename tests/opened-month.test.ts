@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type FakeHistory, fakeHistory } from './helpers/fake-history';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import * as EventUtils from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
 
@@ -74,6 +75,18 @@ describe('a month opened out of Year', () => {
     expect([card.marked(), back(card), focused(card)]).toEqual(['Year', undefined, 'June 2026']);
     expect(card.root.querySelector('.content-container')!.scrollTop).toBe(120);
     expect(card.element._pages.pageRequested).toBeNull();
+  });
+
+  it('draws its days at once on a card that has loaded none of its own pages yet', async () => {
+    const card = await cardWithDays(YEAR);
+    card.element.events = [];
+    card.element.isInitialLoad = true;
+    EventUtils.clearPageStore();
+    card.element.hass.callApi = () => new Promise(() => {});
+    await open(card, 'March 2026');
+    expect(shows(card)).toEqual(['Month', 'March 2026', '2026']);
+    expect(card.root.querySelector('.loading')).toBeNull();
+    expect(card.root.querySelector('.month-day')).not.toBeNull();
   });
 
   it.each([
@@ -428,5 +441,29 @@ describe('a month opened out of Year and the browser’s Back', () => {
     await card.settle();
     await vi.advanceTimersByTimeAsync(20);
     expect(history.index).toBe(index);
+  });
+});
+
+describe('a day opened out of Year', () => {
+  it('shows at once what the year holds of a day, where it stays as the rest comes', async () => {
+    const card = await cardWithDays(YEAR);
+    // The year's own days are in, and the day's page is still to be asked for.
+    EventUtils.clearPageStore();
+    const answers = card.element.hass.callApi;
+    const released: Array<() => void> = [];
+    card.element.hass.callApi = async (...args: unknown[]) => {
+      await new Promise<void>((resolve) => released.push(resolve));
+      return answers(...args);
+    };
+    const drawn = () => [...card.root.querySelectorAll('.event')];
+    const loads = () => card.root.querySelector('.day-loads') !== null;
+    card.element._day.openDay(new Date(2026, 3, 8));
+    await card.settle();
+    const [held, ...others] = drawn();
+    expect([held?.textContent, others.length]).toEqual([expect.stringContaining('Standup'), 0]);
+    expect([loads(), card.root.querySelector('.day-empty')]).toEqual([true, null]);
+    for (const go of released) go();
+    await card.settle();
+    expect([loads(), drawn()]).toEqual([false, [held]]);
   });
 });

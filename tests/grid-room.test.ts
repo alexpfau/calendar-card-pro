@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { TIMING } from '../src/config/constants';
 import * as ViewConfig from '../src/config/view';
 import '../src/calendar-card-pro';
 
@@ -149,6 +150,65 @@ describe('where one day’s hours open', () => {
     card.element._viewHost.gridPinned();
     expect(top()).toBeCloseTo(at(9) + 120, 1);
   });
+
+  it('has the hours of an opened day stand still as rows come over them with its events', async () => {
+    const card = await cardWithDays({ ...day(), view: 'month' }, 900, EVENTS);
+    const { area, size } = layOut(card);
+    let answer = () => {};
+    const came = new Promise<void>((resolve) => (answer = resolve));
+    card.element.hass.callApi = async () => {
+      await came;
+      return [
+        { uid: 'f', summary: 'Fair', start: { date: '2026-09-14' }, end: { date: '2026-09-15' } },
+      ];
+    };
+    card.element._day.openDay(new Date(2026, 8, 14));
+    // The day's way in, which no browser plays here.
+    await vi.advanceTimersByTimeAsync(3 * TIMING.RELAY_LOST);
+    size.over = size.head = 60;
+    await redraw(card);
+    const top = () => size.over - area().scrollTop;
+    const stood = top();
+    answer();
+    size.over = size.head = 90;
+    await card.settle();
+    expect(card.root.querySelector('.day-loads')).toBeNull();
+    expect(top()).toBeCloseTo(stood, 1);
+    // And from then on.
+    await redraw(card);
+    expect(top()).toBeCloseTo(stood, 1);
+  });
+
+  it.each([
+    ['opened', 15],
+    ['paged to', 14],
+  ])(
+    'keeps the hours of a day %s from Year where they stood without its events',
+    async (_, first) => {
+      const card = await cardWithDays({ ...day(), view: 'year' }, 900, EVENTS);
+      const { area } = layOut(card);
+      let answer = () => {};
+      const came = new Promise<void>((resolve) => (answer = resolve));
+      const at = (hour: number) => new Date(2026, 8, 15, hour).toISOString();
+      card.element.hass.callApi = async () => {
+        await came;
+        return [
+          { uid: 'd', summary: 'Dentist', start: { dateTime: at(14) }, end: { dateTime: at(15) } },
+        ];
+      };
+      card.element._day.openDay(new Date(2026, 8, first));
+      await card.settle();
+      card.element._day.slideToDay(new Date(2026, 8, 15));
+      await card.settle();
+      expect(card.day()).toBe('2026-09-15');
+      const stood = area().scrollTop;
+      answer();
+      await vi.advanceTimersByTimeAsync(3 * TIMING.RELAY_LOST);
+      await card.settle();
+      expect(card.root.querySelectorAll('.event')).toHaveLength(1);
+      expect(area().scrollTop).toBe(stood);
+    },
+  );
 
   it('keeps the opened date’s logical reading minute through reflow and a temporary clamp', async () => {
     const card = await cardWithDays({ ...day(), view: 'month' }, 900, EVENTS);

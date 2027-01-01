@@ -904,9 +904,12 @@ state on the card and nowhere else.
   Saturday, has the page before it loaded further rather than turned to (`goToDay`, `loadThrough`), so
   the view behind is found as it was. The day drawn lags the one asked for until its events are
   in (`settleDay`), as a page does. A day opened outside the events held, as a far one from Year
-  is, has nothing to lag behind: its week and heading are drawn at once, and the card's loading words
-  where its hours go, undimmed (`dayLoads`, backlog item 1058). The hours come once its events are in,
-  at the place they are read from, and fade in there, so no empty day is drawn and no hour moves.
+  is, has nothing to lag behind: its week, heading and hours are drawn at once, undimmed, with whatever the
+  year holds of it (`_drawAhead`, as for a month opened from there), and the card's loading words are heard
+  rather than seen (`dayLoads`, backlog items 1058 and 1113). It never says that it is empty before it
+  knows. What its calendars answer waits until the day has come in, then fades in, and no hour moves for
+  it: the minute the day opened at is kept (`beginReading`), and rows that come over the hours cover what
+  was under them (`GridRoom.placeHours`).
 - **The whole day in Grid.** On every card but a phone's, unless `scroll: off`, Grid draws midnight to midnight
   (`ViewConfig.wholeDay`, `Config._gridWholeDay`). `ViewConfig.gridHours` alone says which hours are set and which are
   drawn, so whatever draws, measures, finds or drops something agrees. An hour's size comes from the set hours: in a
