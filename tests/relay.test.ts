@@ -34,6 +34,8 @@ class Effect {
   /** Plays again with this, as in a browser, even where it was canceled. */
   set startTime(at: number | null) {
     this._start = at;
+    // It goes by that again, no longer by where it was put.
+    if (at !== null) this.currentTime = 0;
     if (at !== null && this.playState === 'idle') this.playState = 'running';
   }
   finish!: () => void;
@@ -1410,20 +1412,26 @@ describe('a relay', () => {
       ]);
 
     beforeEach(() => {
-      // While the relay measures, what it moves is put where it ends.
-      let rests = false;
-      const { atRest } = relay;
-      relay.atRest = (run) => {
-        rests = true;
-        atRest.call(relay, run);
-        rests = false;
+      // How far to the side something is, and how large: at its end while it is put there to be measured.
+      const aside = (on: Element): [number, number] => {
+        const moves = live().find((each) => each.on === on && each.property === 'transform');
+        const passed = moves?.currentTime || performance.now() - (moves?.startTime ?? 0);
+        const at = String(moves?.at(passed));
+        const [x, scale] = [/\((-?[\d.]+)px/, /scale\((-?[\d.]+)\)/].map(
+          (each) => each.exec(at)?.[1],
+        );
+        return [Number(x ?? 0), Number(scale ?? 1)];
       };
       vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) {
         const cell = this.startContainer as HTMLElement;
-        const moved = live().find(({ on, property }) => on === cell && property === 'transform');
-        const passed = rests ? Infinity : performance.now() - (moved?.startTime ?? 0);
-        const at = /\((-?[\d.]+)px/.exec(String(moved?.at(passed)));
-        return new DOMRect(Number(cell.dataset.ink ?? 0) + Number(at?.[1] ?? 0), 50, 20, 20);
+        return new DOMRect(Number(cell.dataset.ink ?? 0) + aside(cell)[0], 50, 20, 20);
+      });
+      const styleOf = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((on) => {
+        if (!on.matches('.month-weekday, .week-day > .day, .month-date .day')) return styleOf(on);
+        const [x, scale] = aside(on);
+        const transform = `matrix(${scale}, 0, 0, ${scale}, ${x}, 0)`;
+        return { transform, opacity: '1', fontSize: '16px' } as CSSStyleDeclaration;
       });
       draw(month);
     });
@@ -1471,19 +1479,67 @@ describe('a relay', () => {
       expect(left[0]).toBeLessThan(0.99);
     });
 
-    it('from where it is where the move turns around', async () => {
+    it.each([
+      ['in', INTO, month, grid, 1],
+      ['back', BACK, grid, month, -1],
+    ] as const)(
+      'with its date from where both are as the move on the way %s turns around, and not before the draw',
+      async (_way, move, from, to, way) => {
+        draw(from);
+        relay.begin(move);
+        await heldFor();
+        draw(to);
+        await frame();
+        await vi.advanceTimersByTimeAsync(250);
+        const dates = move.into ? '.week-day > .day' : '#week-1 .month-date .day';
+        const x = (each: Effect, at: number) =>
+          Number(/\((-?[\d.]+)px/.exec(String(each.way[at]))![1]);
+        const seen = (selector: string) => {
+          const [each] = of(selector);
+          return Number(
+            /\((-?[\d.]+)px/.exec(String(each.at(performance.now() - each.startTime!)))![1],
+          );
+        };
+        const [name, date] = [seen('.month-weekday'), seen(dates)];
+        expect([Math.sign(name), Math.sign(date)]).toEqual([way, way]);
+        relay.begin({ ...move, into: !move.into });
+        // They wait there for the draw.
+        for (const each of [of('.month-weekday')[0], of(dates)[0]]) {
+          expect(each.way[0]).toBe(each.way[each.way.length - 1]);
+        }
+        expect(x(of('.month-weekday')[0], 0)).toBeCloseTo(name, 5);
+        expect(x(of(dates)[0], 0)).toBeCloseTo(date, 5);
+        // The view that comes home would show its own where they end.
+        const others = move.into ? '#week-1 .month-date .day' : '.week-day > .day';
+        const home = card.querySelector('.relay-layer')!.shadowRoot!;
+        const hidden = [...home.querySelectorAll<HTMLElement>(others)];
+        expect(hidden.map(({ style }) => style.visibility)).toEqual(NAMES.map(() => 'hidden'));
+        await heldFor();
+        draw(from);
+        // Drawn again at the other end, each is just as far from that as it was seen to be.
+        expect(x(of('.month-weekday')[0], 0)).toBeCloseTo(name - way * 10, 5);
+        expect(x(of(others)[0], 0)).toBeCloseTo(date - way * 15, 5);
+        // And what still leaves stays where it was seen.
+        const [left] = of(dates, 'transform', true);
+        expect([x(left, 0), x(left, left.way.length - 1)]).toEqual([
+          expect.closeTo(date, 5),
+          expect.closeTo(date, 5),
+        ]);
+      },
+    );
+
+    it('from where it waits where the move turns around once more before the draw', async () => {
       relay.begin(INTO);
       await heldFor();
       draw(grid);
       await frame();
       await vi.advanceTimersByTimeAsync(250);
       relay.begin(BACK);
-      await heldFor();
-      draw(month);
-      const [[x]] = names();
-      // Ten pixels at rest, of which it had come some of the way.
-      expect(x).toBeLessThan(0);
-      expect(x).toBeGreaterThan(-9.5);
+      const [[waits]] = names();
+      await vi.advanceTimersByTimeAsync(20);
+      relay.begin(INTO);
+      expect(waits).toBeGreaterThan(0.5);
+      expect(names()).toEqual(NAMES.map(() => [waits, 'translate(0px, 0px)']));
     });
 
     it('and leaves it where it stood in the middle before', async () => {

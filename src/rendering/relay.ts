@@ -172,6 +172,14 @@ interface Arrival {
   readonly day?: string;
   /** How it fades with that, if it does. */
   readonly fades?: Way;
+  /** Whether it goes to the side by itself: a date or a name of a month's. */
+  readonly isAside?: boolean;
+}
+
+/** How far to the side something is from its place, and how much larger than there. */
+interface Aside {
+  readonly x: number;
+  readonly scale: number;
 }
 
 /** Something as it is painted: how far from its place, and how strongly. */
@@ -268,6 +276,9 @@ export class Relay {
   /** How far from its place what leaves was as it began to, and how strongly what of the heading leaves. */
   private _from = 0;
   private _headed = new Map<HTMLElement, number>();
+  /** What goes to the side by itself, and where it stood as the move turned around, until the draw. */
+  private _aside: HTMLElement[] = [];
+  private _stops: ReadonlyMap<HTMLElement, Aside> = new Map();
   /** What plays on the card itself. */
   private readonly _motions = new Motions();
   /** The card's ground, closing over the sheet that leaves. */
@@ -377,23 +388,23 @@ export class Relay {
     if (view !== 'day' && !area.querySelector(VIEWS[view])) return this.stop();
     this._cancelWaits();
     this._move = move;
-    this._phase = 'leaving';
-    // Nobody knows the first time: too short a guess has it set out faster, and no further.
-    const took = this._took[target] ?? this._longest;
     this._setOut = performance.now();
-    const closesBy = this._splits.get(keyOf(move))?.isSideways ? CLOSES_IN_BY : CLOSES_BY;
-    this._clock = waiting(took, move.into ? OPENS_BY : closesBy);
-    // As they are seen: nothing brings those home from where a move still under way has them.
-    const names = this._all(WEEKDAY).map(middleOf);
-    // At rest: a view that is still coming in leaves from its place, though not from where it is seen.
+    this._stops = new Map(this._aside.splice(0).map((el) => [el, this._asideOf(el)]));
+    // At rest, by the clock it still goes by: a view that is coming in leaves from its place, though not from
+    // where it is seen.
     this.atRest(() => {
       this._going = this._away(area, view, move);
       this._cuts = this._cutsOf(this._going);
-      this._carried = { ...this._carry(area, view, move), names };
+      this._carried = this._carry(area, view, move);
       this._plan = this._planOf(area);
       const { left, top } = this._cardBox;
       this._port = moved(portOf(area), -left, -top);
     });
+    this._phase = 'leaving';
+    // Nobody knows the first time: too short a guess has it set out faster, and no further.
+    const took = this._took[target] ?? this._longest;
+    const closesBy = this._splits.get(keyOf(move))?.isSideways ? CLOSES_IN_BY : CLOSES_BY;
+    this._clock = waiting(took, move.into ? OPENS_BY : closesBy);
     this._from = this._shareOf(this._going);
     const left = this._left.find((each) => each.view === target && each.to === view);
     this._back = left ? { left, share: 1 - this._from } : null;
@@ -402,6 +413,10 @@ export class Relay {
     const closes = !left && !move.into ? this._closingOf(move, this._port) : null;
     // All of it is read by now: what is read after something is written has the browser lay the card out anew.
     this._leave();
+    // To the side nothing goes before the draw, which sends it from there.
+    for (const [el, at] of this._stops) {
+      this._motions.play(el, 'transform', { at: () => asideBy(at) }, this._clock);
+    }
     this._openGround();
     if (left) this._comeHome(left, painted!);
     if (closes) this._closeGround(closes);
@@ -476,6 +491,10 @@ export class Relay {
       if (el.getRootNode() === root) continue;
       const within = { ends: CROSSED, waits: true };
       layer.motions.play(el, 'opacity', fades(1, 0, within), this._clock);
+    }
+    for (const [el, at] of this._stops) {
+      if (el.getRootNode() === root || !el.isConnected) continue;
+      layer.motions.play(el, 'transform', { at: () => asideBy(at) }, this._clock);
     }
     for (const el of trays) {
       layer.motions.play(el, 'opacity', fades(1, 0, HEADING_GOES), this._clock);
@@ -571,6 +590,8 @@ export class Relay {
     this._handed = [];
     this._sources = new Map();
     this._headed = new Map();
+    this._aside = [];
+    this._stops = new Map();
     this._opens = undefined;
     this._letGo();
     this._settle?.();
@@ -821,10 +842,15 @@ export class Relay {
   }
 
   /** What the next view goes on with, and where it stands. */
-  private _carry(area: HTMLElement, view: View, move: Move): Omit<Carried, 'names'> {
+  private _carry(area: HTMLElement, view: View, move: Move): Carried {
     const dates = new Map<string, Stand>();
     const found = this._dates(area, view, move);
-    for (const [day, el] of found) dates.set(day, standOf(el));
+    // To the side they are as seen: nothing brings those home from where a move still under way has them.
+    const seen = (el: HTMLElement): Aside => this._stops.get(el) ?? { x: 0, scale: 1 };
+    for (const [day, el] of found) {
+      const [stand, { x, scale }] = [standOf(el), seen(el)];
+      dates.set(day, { ...stand, x: stand.x + x, size: stand.size * scale });
+    }
     this._sources = found;
     const shared = new Map<string, DOMRect>();
     for (const selector of SHARED) {
@@ -834,7 +860,8 @@ export class Relay {
       if (box && box.bottom > 0) shared.set(selector, box);
     }
     const hours = move.over === 'days' ? hoursIn(area) : undefined;
-    return { dates, shared, title: this._words, top: this._cardTop, hours };
+    const names = this._all(WEEKDAY).map((el) => middleOf(el) + seen(el).x);
+    return { dates, shared, names, title: this._words, top: this._cardTop, hours };
   }
 
   /** Has the day pressed marked at once, on the month it leaves, as the week over the day marks it. */
@@ -914,6 +941,15 @@ export class Relay {
     const [, x, y] =
       /matrix\(1, 0, 0, 1, (-?[\d.e-]+), (-?[\d.e-]+)\)/.exec(getComputedStyle(el).transform) ?? [];
     return { x: Number(x ?? 0), y: Number(y ?? 0) };
+  }
+
+  /** The same to the side alone, with how large it is. */
+  private _asideOf(el: HTMLElement): Aside {
+    const [, scale = 1, x = 0] =
+      /matrix\((-?[\d.e-]+), 0, 0, -?[\d.e-]+, (-?[\d.e-]+),/.exec(
+        getComputedStyle(el).transform,
+      ) ?? [];
+    return { x: Number(x), scale: Number(scale) };
   }
 
   /** How strongly something is painted. */
@@ -1045,6 +1081,12 @@ export class Relay {
         motions.play(el, 'opacity', fades(shows, 1, { ends: AGAIN }), this._clock);
       }
     }
+    // A month's dates are seen to the side of there, where the draw takes them up.
+    for (const { el } of this._move!.over === 'month' ? layer.movers : []) {
+      for (const [day, date] of datesIn(el)) {
+        if (this._carried!.dates.has(day)) date.style.visibility = 'hidden';
+      }
+    }
     // The heading is the card's own by now, which leaves with the rest of it.
     for (const copy of copies) copy.remove();
   }
@@ -1073,6 +1115,9 @@ export class Relay {
     }
     for (const [el, from] of headed) {
       this._motions.play(el, 'opacity', fades(from, 1), this._clock);
+    }
+    for (const [el, from] of this._stops) {
+      this._motions.play(el, 'transform', { at: (gone) => asideBy(from, gone) }, this._clock);
     }
     // What was coming home gives way again to what is there.
     if (this._back) this._drop(this._back.left);
@@ -1183,6 +1228,7 @@ export class Relay {
         this._write(el, 'z-index', '2');
       }
     }
+    this._aside = goesOn.flatMap(({ el, isAside }) => (isAside ? [el] : []));
     for (const { el, comes, fades: own } of goesOn) {
       this._motions.play(el, 'transform', comes, this._clock);
       if (own) this._motions.play(el, 'opacity', own, this._clock);
@@ -1219,16 +1265,18 @@ export class Relay {
     // What was not seen to move before the draw sets out with it, or it would be some of the way on at once.
     const starts = this._drawnBy;
     const dates = this._dates(area, view, move);
-    // Turned around, it is drawn just where it is on its way home.
-    if (!this._back && carried.dates.size > 0) {
-      const day = dates.get(pageKey(move.date));
+    // Turned around, it is drawn just where it is on its way home, and a month's dates only not to the side.
+    const isBack = this._back !== null;
+    const isMonth = move.over === 'month';
+    if ((!isBack || isMonth) && carried.dates.size > 0) {
+      const day = isBack ? undefined : dates.get(pageKey(move.date));
       // The day's tile, which a month draws only where it has the day selected, shrinks away, and grows
       // where the day comes from had none.
       const mark = day?.querySelector<HTMLElement>('.day-tile');
       if (mark) {
         const { transform, opacity } = getComputedStyle(mark);
         const rests = Number(/matrix\((-?[\d.e-]+),/.exec(transform)?.[1] ?? 1);
-        const from = move.over === 'month' ? 1 : 0;
+        const from = isMonth ? 1 : 0;
         if (rests !== from) {
           const within = { starts, ends: CROSSED };
           const at = (gone: number) =>
@@ -1244,29 +1292,29 @@ export class Relay {
         // What one of the two views alone marks a day with comes with its date.
         const [of] = day.split(' ');
         const own = carried.dates.get(day);
-        const was = own ?? carried.dates.get(of);
-        const now = was && standOf(own ? el : dates.get(of)!);
-        if (!was || !now) continue;
+        const stood = own ?? carried.dates.get(of);
+        const now = stood && standOf(own ? el : dates.get(of)!);
+        if (!stood || !now) continue;
         // Within what it stands in, which is that far away.
         const { x = 0, y = 0 } =
           sides.find(({ els }) => els.some((each) => each.contains(el)))?.goes ?? {};
         const stands = { ...now, x: now.x + x, y: now.y + y };
+        const was = isBack ? { ...stood, y: stands.y } : stood;
         if (isAt(was, stands)) continue;
         const at = (gone: number) => between(was, stands, gone);
         // A month's week is on its way up or down by now, and its weekdays keep to it. To the side its dates
         // stood still.
-        const comes: Way =
-          move.over === 'month'
-            ? {
-                isEven: true,
-                at: (time) =>
-                  wayTo(
-                    { ...at(progress((time - starts) / (1 - starts))), y: at(progress(time)).y },
-                    stands,
-                  ),
-              }
-            : { at: (gone) => wayTo(at(gone), stands) };
-        goes.push({ el, day: own && day, comes });
+        const comes: Way = isMonth
+          ? {
+              isEven: true,
+              at: (time) =>
+                wayTo(
+                  { ...at(progress((time - starts) / (1 - starts))), y: at(progress(time)).y },
+                  stands,
+                ),
+            }
+          : { at: (gone) => wayTo(at(gone), stands) };
+        goes.push({ el, day: own && day, comes, isAside: isMonth });
       }
     }
     for (const [selector, was] of carried.shared) {
@@ -1286,7 +1334,7 @@ export class Relay {
     names.forEach((el, at) => {
       if (move.under === 'month' && area.contains(el)) return;
       const x = carried.names[at] - middleOf(el);
-      if (!near(x)) goes.push({ el, comes: { ...homeFrom({ x, y: 0 }), starts } });
+      if (!near(x)) goes.push({ el, comes: { ...homeFrom({ x, y: 0 }), starts }, isAside: true });
     });
     return goes;
   }
@@ -1490,6 +1538,10 @@ const near = (px: number): boolean => Math.abs(px) < 0.5;
 const homeFrom = ({ x, y }: { x: number; y: number }): Way => ({
   at: (gone) => `translate(${x * (1 - gone)}px, ${y * (1 - gone)}px)`,
 });
+
+/** What keeps something as far to the side as it was, and as large, or some of its way home from there. */
+const asideBy = ({ x, scale }: Aside, gone = 0): string =>
+  wayTo({ x: x * (1 - gone), y: 0, size: 1 + (scale - 1) * (1 - gone) }, { x: 0, y: 0, size: 1 });
 
 /** Where something stands on its way from one place to another. */
 const between = (from: Stand, to: Stand, gone: number): Stand => ({
