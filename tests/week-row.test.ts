@@ -143,6 +143,38 @@ describe('the week over an opened day', () => {
     expect(on(card, '2026-03-19').getAttribute('aria-label')).toMatch(/^Thursday, March 19/);
   });
 
+  it.each(['full_month', 'day_list'])(
+    'has each weekday over the middle of its date, whichever form of Month it comes from: %s',
+    async (mode) => {
+      const card = await cardWithDays({
+        view: 'month',
+        month: { mode },
+        day_tap_action: { action: 'open-day' },
+      });
+      await card.pressDate(19);
+      // The Day List shows the day under the weeks first, whose heading opens it.
+      if (mode === 'day_list') {
+        await card.click('.month-day-list-header[aria-label*="Thursday, March 19"]');
+      }
+      const names = [...card.root.querySelectorAll<HTMLElement>('.week-band > .month-weekday')];
+      expect(names).toHaveLength(7);
+      // A date stands in the middle of its column, so a name has to, at no distance from its column's end.
+      const last = (property: string) =>
+        declarations(cardStyles.cssText)
+          .filter((each) => each.at.length === 0 && each.property === property)
+          .flatMap((each) => each.selectors.map((selector) => ({ ...each, selector })))
+          .filter(({ selector }) => names[0].matches(selector))
+          // No id anywhere, so the more classes the stronger, then the later.
+          .sort(
+            (one, other) =>
+              one.selector.split(/[.:[]/).length - other.selector.split(/[.:[]/).length ||
+              one.index - other.index,
+          )
+          .pop()?.value;
+      expect([last('text-align'), last('padding-inline')]).toEqual(['center', '0']);
+    },
+  );
+
   it('keeps the day’s own date where no heading names the day', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: { show: false } });
     await card.pressDate(19);

@@ -498,6 +498,8 @@
  * The tray around a week over lanes, drawn whole (backlog item 1117), changes the card's stylesheet
  * fingerprint in every record, `reconfigured-from-a-list` by hand, and no other line:
  * no card here opens a day over lanes.
+ *
+ * The weekdays over the middle of an opened day's dates (backlog item 1122) change only that fingerprint.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
