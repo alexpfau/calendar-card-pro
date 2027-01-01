@@ -14,6 +14,7 @@ import { ringed } from './helpers/avatar-ring';
 import { declarations } from './helpers/css-declarations';
 import { storedChoices } from './helpers/device-choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { withoutComments } from './helpers/without-comments';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -342,7 +343,7 @@ describe('the List Switcher', () => {
     // Told by the choice's own name instead, the overdue ones among them.
     expect(count.getAttribute('aria-hidden')).toBe('true');
     // The dot first; "12+" is written that way round on a right-to-left dashboard too.
-    expect(count.innerHTML.replace(/<!--.*?-->|\s+(?=>)/g, '')).toBe(
+    expect(withoutComments(count).innerHTML.replace(/\s+(?=>)/g, '')).toBe(
       '<span class="todo-sb-choice-overdue"></span><bdi dir="ltr">3</bdi>',
     );
     // All counts nothing.

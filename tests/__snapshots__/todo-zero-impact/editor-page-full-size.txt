@@ -7,8 +7,8 @@ dom 2: overlay.toolbar.todos
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 81784 5a2a7f1d9f6f9143
-      #adopted 5632 b14d76a42d80e5a6
-      #adopted 1183 fb675db1e9822994
+      #adopted 5420 8a132d51b8b38a7d
+      #adopted 1371 bf75df31e88a8abc
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -1301,8 +1301,8 @@ dom 2: overlay.toolbar.todos
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 81784 5a2a7f1d9f6f9143
-      #adopted 5632 b14d76a42d80e5a6
-      #adopted 1183 fb675db1e9822994
+      #adopted 5420 8a132d51b8b38a7d
+      #adopted 1371 bf75df31e88a8abc
       #comment ""
       #text "\n      "
       <div class="card-config">

@@ -426,6 +426,98 @@ describe('the gutter, without subgrids (#1826)', () => {
     expect(grid.style.getPropertyValue(GAP_PX)).toBe('0px');
   });
 
+  it('follows a new gutter on the next update, with no resize to tell it', async () => {
+    subgrid.supported = false;
+    layout.gutter = (written) => (written === '7%' ? '64px' : '48px');
+    const { card, grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('48px');
+    card.setConfig({
+      entities: [ANNA],
+      days_to_show: 3,
+      view: 'grid',
+      time_grid: { day_spacing: '7%' },
+    });
+    await card.updateComplete;
+    const now = card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!;
+    expect(now.style.getPropertyValue(GAP_PX)).toBe('64px');
+  });
+
+  it('writes nothing again while it stays the same', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    const set = vi.spyOn(grid.style, 'setProperty');
+    observerOf(grid).fire();
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(set.mock.calls.filter(([name]) => name === GAP_PX)).toEqual([]);
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('48.6px');
+  });
+
+  it('is resolved whatever it is written as: through a variable, or a sum below 0', async () => {
+    subgrid.supported = false;
+    layout.gutter = (written) => (written === 'var(--gap)' ? '48px' : '-12px');
+    const variable = await mount({ time_grid: { day_spacing: 'var(--gap)' } });
+    expect(variable.grid.style.getPropertyValue(GAP_PX)).toBe('48px');
+    document.body.replaceChildren();
+    // The first card's events are cached by configuration.
+    localStorage.clear();
+    const negative = await mount({ time_grid: { day_spacing: 'calc(2px - 14px)' } });
+    expect(negative.grid.style.getPropertyValue(GAP_PX)).toBe('0px');
+  });
+
+  it.each([1, 3])(
+    'is the same for every box at %i days, with all-day events and without',
+    async (days) => {
+      subgrid.supported = false;
+      for (const events of [EVENTS, [EVENTS[0]]]) {
+        const { grid } = await mount(
+          {
+            days_to_show: days,
+            time_grid: { day_spacing: '5%', axis_width: '48px', show_axis_labels: false },
+          },
+          events,
+        );
+        expect(grid.style.getPropertyValue(GAP_PX)).toBe('48.6px');
+        const boxes = grid.querySelectorAll<HTMLElement>(
+          '.grid-head, .grid-allday-row, .grid-allday-band',
+        );
+        expect(boxes).toHaveLength(events.length + 1);
+        for (const box of boxes) {
+          expect(box.style.gridTemplateColumns).toBe(grid.style.gridTemplateColumns);
+        }
+        document.body.replaceChildren();
+        localStorage.clear();
+      }
+    },
+  );
+
+  it("is in the grid's own pixels under a scaled ancestor", async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    // Drawn at 0.8 of its size: what is on screen says nothing of the grid's own pixels.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return new DOMRect(0, 0, 0.8 * (isProbeChild(this) ? AREA_PX - 48.6 : AREA_PX), 0);
+    });
+    observerOf(grid).fire();
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('48.6px');
+  });
+
+  it('is not read while the card has no width, and comes back once it is drawn', async () => {
+    subgrid.supported = false;
+    const { card, grid } = await mount({ time_grid: { day_spacing: '5%' } });
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0);
+    observerOf(grid).fire();
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('');
+    width.mockReturnValue(AREA_PX);
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe('48.6px');
+  });
+
   it('is taken as written in pixels, laying nothing out, however often the card updates', async () => {
     subgrid.supported = false;
     const { card, grid } = await mount({ time_grid: { day_spacing: '12px' } });

@@ -67,7 +67,9 @@ describe('how many months stand side by side', () => {
 describe('the ring of a day with focus', () => {
   it('lies over what stands on the day, and lets a press through to it', () => {
     const rule = /\.columns-day:focus-visible([^{]*)\{([^}]*)\}/g;
-    const [[, layer, lines], ...others] = [...columnsStyles.cssText.matchAll(rule)];
+    const [[, day, place], [, layer, lines], ...others] = [...columnsStyles.cssText.matchAll(rule)];
+    // The day is placed only then, for the ring to lie on: no other day needs to be (scroll-layers.test.ts).
+    expect([day.trim(), place.trim()]).toEqual(['', 'position: relative;']);
     expect([layer.trim(), others]).toEqual(['::after', []]);
     expect(lines).toMatch(/pointer-events: none/);
   });

@@ -1384,8 +1384,10 @@ describe('where a press puts the caret (`caretOffset`)', () => {
     expect([bread(32, 0), bread(38, 0)]).toEqual([5, 3]);
     const plain = drawn('a 🍞 b', [[0, 1, 2, 4, 5]], { 3: [20, 0] });
     expect([plain(22, 0), plain(28, 0)]).toEqual([2, 4]);
-    const family = '👩‍👧';
-    expect(drawn(family, [[0]])(8, 0)).toBe(family.length);
+    for (const one of ['👩‍👧', '👨‍👩‍👧', '🇩🇪', '👋🏽', '❤️', '1️⃣']) {
+      const press = drawn(one, [[0]]);
+      expect([press(2, 0), press(8, 0)], one).toEqual([0, one.length]);
+    }
     expect(drawn('cafe\u0301', [[0, 1, 2, 3]], { 4: [40, 0] })(38, 0)).toBe(5);
   });
 
