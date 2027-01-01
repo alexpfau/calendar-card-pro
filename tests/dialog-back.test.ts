@@ -494,30 +494,64 @@ describe('the browser’s Back and an open dialog', () => {
     await expectNothingLeft([overlay]);
   });
 
+  /** A picker beside a to-do's field in a card, another time chosen in the time's. */
+  const picksIn = async (root: ShadowRoot, which: string) => {
+    const field = root.appendChild(document.createElement('button'));
+    const pick = vi.fn();
+    const look = { dark: false, language: 'en', pick };
+    const picker = (which === 'date'
+      ? openDateFieldPicker(field, '2026-11-03', {
+          ...look,
+          calendar: { firstDay: 1, todayColor: 'red', tints: {}, isWeekend: () => false },
+        })
+      : openTimeFieldPicker(field, '10:00', {
+          ...look,
+          title: 'Time',
+          at: (value) => new Date(`2026-11-03T${value}:00`),
+          hour24: true,
+        })) as unknown as Dialog;
+    await settle();
+    expect(isOpen(picker)).toBe(true);
+    if (which === 'time') {
+      picker.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')[16].click();
+      await picker.updateComplete;
+    }
+    return { picker, pick };
+  };
+
+  it.each(['date', 'time'])(
+    'closes a to-do’s %s picker on the dashboard, and takes nothing of it (backlog item 1146)',
+    async (which) => {
+      page();
+      const card = document.body.appendChild(document.createElement('div'));
+      const { picker, pick } = await picksIn(card.attachShadow({ mode: 'open' }), which);
+      await back();
+      expect([browser.path, picker.isConnected]).toEqual(['/home', false]);
+      expect(pick).not.toHaveBeenCalled();
+      await expectNothingLeft([]);
+    },
+  );
+
+  it.each(['date', 'time'])(
+    'has one Back leave the dashboard once a %s is taken in its picker (backlog item 1146)',
+    async (which) => {
+      page();
+      const card = document.body.appendChild(document.createElement('div'));
+      const { picker, pick } = await picksIn(card.attachShadow({ mode: 'open' }), which);
+      picker
+        .shadowRoot!.querySelector<HTMLButtonElement>(which === 'date' ? '.day' : '.primary')!
+        .click();
+      await settle();
+      expect(pick).toHaveBeenCalledTimes(1);
+      await expectNothingLeft([]);
+    },
+  );
+
   it.each(['date', 'time'])(
     'closes a to-do’s %s picker in full size before full size, and takes nothing of it',
     async (which) => {
       const { overlay, card } = await page().fullSize();
-      const field = card.shadowRoot!.appendChild(document.createElement('button'));
-      const pick = vi.fn();
-      const look = { dark: false, language: 'en', pick };
-      const picker = (which === 'date'
-        ? openDateFieldPicker(field, '2026-11-03', {
-            ...look,
-            calendar: { firstDay: 1, todayColor: 'red', tints: {}, isWeekend: () => false },
-          })
-        : openTimeFieldPicker(field, '10:00', {
-            ...look,
-            title: 'Time',
-            at: (value) => new Date(`2026-11-03T${value}:00`),
-            hour24: true,
-          })) as unknown as Dialog;
-      await settle();
-      expect(isOpen(picker)).toBe(true);
-      if (which === 'time') {
-        picker.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')[16].click();
-        await picker.updateComplete;
-      }
+      const { picker, pick } = await picksIn(card.shadowRoot!, which);
       await back();
       expect([picker.isConnected, isOpen(overlay)]).toEqual([false, true]);
       expect(pick).not.toHaveBeenCalled();

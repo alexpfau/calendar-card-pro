@@ -292,7 +292,9 @@ test that adds an entry while a Back is answered, and which counts a frame's ste
 The shell every dialog shares (`popover-shell.ts`) hands each opening of one to `DayHistory` as a level
 (`modal`), and the card asks Home Assistant's dialog manager for no entry of its own
 (`addHistory: false`). So a Back closes what is open from the inside out, an entry each: a popover, the
-Day Panel under it, a day of the card in full size, full size, a day opened on the page.
+Day Panel under it, a day of the card in full size, full size, a day opened on the page. A date or time picker
+opened from the card itself, as by a to-do's row, is a level too; one inside a form is that form's to close
+(`PickerParams.inForm`).
 
 - **A dialog may stay as it is asked,** having closed something inside it: a question, a save that waits
   for the calendar, a field's date picker, a menu, a page of the Day Panel, or nothing while a write is under way. The page then
