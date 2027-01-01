@@ -12,36 +12,46 @@ import type * as Types from '../config/types';
 import { secondaryCalendarOf } from '../utils/secondary-date';
 import * as Zone from '../utils/zone';
 
-/** Three years of days, which hold a second calendar's leap month whichever year it falls in. */
+/**
+ * Days that hold the widest dates of a second calendar: the year before, this one and the next, one of which
+ * has its leap month, and each month of them on a day of two figures, since 19 days on from one day is always another of the 10th to the
+ * 28th. The figures themselves are all as wide as each other.
+ */
 const SECONDARY_DAYS = 1130;
-/** How many of their dates are measured, the widest in another font, since each font ranks them anew. */
-const SECONDARY_KEPT = 8;
+const SECONDARY_STEP = 19;
+/** How many of them are measured, the longest: a date for each month a year can have, and then some. */
+const SECONDARY_KEPT = 16;
+/** A day in Hebrew letters, which are not, and the widest of them. */
+const HEBREW_DAY = /^[א-ת]+[׳״][א-ת]?(?= )/;
+const WIDEST_HEBREW_DAY = 'כ״ה';
 
 const widestDates = new Map<string, ReadonlyArray<string>>();
 
-/** The widest dates of a second calendar, worked out once for a language. */
-function widestSecondary(day: Date, language: string, config: Types.Config): ReadonlyArray<string> {
+/**
+ * The widest dates of a second calendar, worked out once for a language.
+ *
+ * @param day - The day opened
+ * @param language - The card's language
+ * @param config - The configuration, which names the calendar
+ * @returns The dates, the longest first, or none without a second calendar
+ */
+export function widestSecondary(
+  day: Date,
+  language: string,
+  config: Pick<Types.Config, 'secondary_calendar'>,
+): ReadonlyArray<string> {
   const calendar = secondaryCalendarOf(config);
   if (calendar === null) return [];
   const key = `${language} ${calendar}`;
   const held = widestDates.get(key);
   if (held) return held;
-  // Some browsers take ten times as long over a lunar calendar, whose days are all about as wide.
-  const step = calendar === 'chinese' || calendar === 'dangi' ? 5 : 1;
   const texts = new Set<string>();
-  for (let on = 0; on < SECONDARY_DAYS; on += step) {
-    const date = Zone.at(Zone.year(day), 0, 1 + on);
+  for (let on = 0; on < SECONDARY_DAYS; on += SECONDARY_STEP) {
+    const date = Zone.at(Zone.year(day) - 1, 0, 1 + on);
     const text = MonthRender.monthDaySecondary(date, language, config)?.text;
-    // The heading's figures are all as wide as each other.
-    if (text) texts.add(text.replace(/\d/g, '0'));
+    if (text) texts.add(text.replace(/\d/g, '0').replace(HEBREW_DAY, WIDEST_HEBREW_DAY));
   }
-  const pen = document.createElement('canvas').getContext('2d');
-  const width = (text: string) => pen?.measureText(text).width ?? text.length;
-  const widest = [...texts]
-    .map((text) => [width(text), text] as const)
-    .sort(([a], [b]) => b - a)
-    .slice(0, SECONDARY_KEPT)
-    .map(([, text]) => text);
+  const widest = [...texts].sort((a, b) => b.length - a.length).slice(0, SECONDARY_KEPT);
   widestDates.set(key, widest);
   return widest;
 }
