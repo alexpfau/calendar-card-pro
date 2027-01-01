@@ -373,10 +373,10 @@ export interface DateNavigation {
   /** Which way a press has still to be answered; absent where every one is at once. */
   waits?: { readonly previous: boolean; readonly next: boolean };
   /**
-   * True for a moment after a press on home brought the card back: home then shows a filled
-   * house on the success wash, as reset and refresh show a check.
+   * There for a moment after a press on home brought the card back: home then shows a filled
+   * house on the success wash, as reset and refresh show a check, until it is told to end.
    */
-  homeConfirming?: boolean;
+  homeConfirming?: HomeMark;
   onPrevious: () => void;
   /** `keyboard` says that a key pressed it, not a pointer. */
   onHome: (keyboard: boolean) => void;
@@ -1567,6 +1567,23 @@ export function paintSelectedView(root: ParentNode): void {
   }
 }
 
+/** Ends home's filled house without a draw, which is the whole card's; nothing where none is drawn. */
+export interface HomeMark {
+  end?: () => void;
+}
+
+/** Home as it is confirmed, which changes back between draws as well. */
+const confirmedHome = directive(
+  class extends AsyncDirective {
+    render(done: TemplateResult, home: TemplateResult, mark: HomeMark) {
+      mark.end = () => {
+        if (this.isConnected) this.setValue(home);
+      };
+      return done;
+    }
+  },
+);
+
 /**
  * Render previous, home and next, side by side.
  *
@@ -1618,6 +1635,7 @@ function renderDateNavigation(nav: DateNavigation): TemplateResult {
       </svg>
     </button>`;
 
+  const home = segment(homeName, homeName, mdiHomeOutline, nav.onHome, false);
   // The arrows stand 4px apart, one group, so a press between two of them is a near miss and
   // does nothing.
   return html`<div
@@ -1630,8 +1648,12 @@ function renderDateNavigation(nav: DateNavigation): TemplateResult {
     ${segment(nav.previousName, UNLOCALIZED_PREVIOUS_NAME, mdiChevronLeft, nav.onPrevious, true, false, nav.ends?.previous, nav.waits?.previous)}
     ${
       nav.homeConfirming
-        ? segment(homeName, homeName, mdiHome, nav.onHome, false, true)
-        : segment(homeName, homeName, mdiHomeOutline, nav.onHome, false)
+        ? confirmedHome(
+            segment(homeName, homeName, mdiHome, nav.onHome, false, true),
+            home,
+            nav.homeConfirming,
+          )
+        : home
     }
     ${segment(nav.nextName, UNLOCALIZED_NEXT_NAME, mdiChevronRight, nav.onNext, true, false, nav.ends?.next, nav.waits?.next)}
   </div>`;

@@ -1083,7 +1083,7 @@ export class OpenedDayController {
         this._host.effectiveLanguage(),
         now,
       ),
-      homeConfirming: false,
+      homeConfirming: undefined,
       onPrevious: () => this.slideToDay(this._dayBeside(-1)),
       onHome: () => this.slideToDay(this._homeDay(new Date())),
       onNext: () => this.slideToDay(this._dayBeside(1)),
