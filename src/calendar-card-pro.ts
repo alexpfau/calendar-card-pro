@@ -2507,6 +2507,7 @@ class CalendarCardPro extends LitElement {
       openedDayHistory: () => this._day.inHistory,
       openedMonthHistory: () => this._visit.inHistory,
       stageHistoryVisit: (visit, run) => this._visitFence.stage(visit, run),
+      fadeIn: (element) => this._swipe.fadeIn(element),
       relay: (move) => {
         this._swipe.retire();
         this._relay.begin(move);
@@ -9782,7 +9783,6 @@ class CalendarCardPro extends LitElement {
    * Handle visibility changes to refresh data when returning to the page
    */
   private _handleVisibilityChange = () => {
-    if (document.visibilityState !== 'visible') this._relay.stop();
     // A hidden tab must not keep repainting, and a tab coming back must not wait a
     // minute for its line to catch up. `_grid.syncNowLineTimer` does both, and the
     // `requestUpdate` below it is what redraws immediately on return.

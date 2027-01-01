@@ -402,9 +402,8 @@ describe('where one day’s hours open', () => {
   it('opens at what someone read elsewhere, until they scroll or turn to another day', async () => {
     const { card, scroll, top } = await opened();
     const room = card.element._gridRoom;
-    expect([room.placesHours, room.hourRead]).toEqual([true, false]);
+    expect(room.placesHours).toBe(true);
     room.bringTo('2026-03-16', 13 * 60);
-    expect(room.hourRead).toBe(true);
     await redraw(card);
     expect(top()).toBeCloseTo(at(12, 45), 1);
     // It doesn't go on with the time.
@@ -412,13 +411,12 @@ describe('where one day’s hours open', () => {
     await redraw(card);
     expect(top()).toBeCloseTo(at(12, 45), 1);
     await scroll(30);
-    expect(room.hourRead).toBe(true);
     await redraw(card);
     expect(top()).toBe(30);
     // For another day than the one that comes, it is nothing.
     room.bringTo('2026-03-20', 9 * 60);
     await redraw(card);
-    expect([top(), room.hourRead]).toEqual([at(14), false]);
+    expect(top()).toBe(at(14));
   });
 
   it('comes back where the area ran out of scroll for a moment', async () => {

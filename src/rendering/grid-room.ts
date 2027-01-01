@@ -330,11 +330,6 @@ export class GridRoom {
     this._phoneLeft = undefined;
   }
 
-  /** Whether someone scrolled the hours to where they are, or came to read something there. */
-  get hourRead(): boolean {
-    return this._place !== null && (this._place.minute !== null || this._place.from !== undefined);
-  }
-
   /** Whether someone scrolled the hours to where they are. */
   get hourScrolled(): boolean {
     return this._place !== null && this._place.minute !== null;

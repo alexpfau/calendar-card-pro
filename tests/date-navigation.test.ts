@@ -15,6 +15,7 @@ import { mdiHome, mdiHomeOutline } from '@mdi/js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { watchDraws } from './helpers/draws';
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { LIST_ALONE, pickView } from './helpers/pick-view';
 import { expectTapControl } from './tap-control';
@@ -1887,9 +1888,14 @@ describe('the filled house a press on home shows', () => {
     await settle(card);
     expect(shows(card)).toEqual(FILLED);
 
+    // On the button alone: a draw is the whole card's.
+    const { draws } = watchDraws(card);
     vi.advanceTimersByTime(1);
     await settle(card);
-    expect(shows(card)).toEqual(OUTLINE);
+    expect([shows(card), draws()]).toEqual([OUTLINE, 0]);
+    card.requestUpdate();
+    await settle(card);
+    expect([shows(card), draws()]).toEqual([OUTLINE, 1]);
   });
 
   it('shows nothing for a press with the card already home', async () => {

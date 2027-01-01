@@ -25,6 +25,7 @@ import {
   GLIDE_DELAY_MS,
   GLIDE_EASING,
   GLIDE_MS,
+  LATE_MS,
   LEAVE_MS,
   MOUNT_QUIET_MS,
   createRowMotion,
@@ -1189,6 +1190,33 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(slide.keyframes.map((frame) => frame.opacity)).toEqual([0, 1]);
     expect(slide.options).toMatchObject({ duration: OPEN_MS, easing: OPEN_EASING });
     expect(on($(card, '.toolbar-heading-end'))).toEqual([]);
+  });
+
+  it('ends what slides as the card goes, and waits for nothing after it', async () => {
+    const card = await mount(home());
+    played.length = 0;
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    // What takes the sidebar away should its slide never end.
+    const late = set.mock.results.filter((_, at) => set.mock.calls[at][1] === CLOSE_MS + LATE_MS);
+    expect(late).toHaveLength(1);
+    const slid = [$(card, 'ha-card > .todo-sidebar[data-motion="leave"]')!].concat(
+      ['.content-container', '.toolbar-identity'].map((part) => $(card, part)!),
+    );
+    expect(slid.map((each) => on(each).map(({ canceled }) => canceled))).toEqual([
+      [false],
+      [false],
+      [false],
+    ]);
+    card.remove();
+    await settle([card]);
+    expect(slid.map((each) => on(each).map(({ canceled }) => canceled))).toEqual([
+      [true],
+      [true],
+      [true],
+    ]);
+    expect(cleared.mock.calls.flat()).toContain(late[0].value);
   });
 
   it('slides an opening sidebar once, and plays nothing on one drawn again', async () => {

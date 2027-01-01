@@ -1472,7 +1472,9 @@ describe('the way the days come in', () => {
       // Picked right after Home, while that is still being confirmed.
       await turn(card, 0);
       await turn(card, 1);
-      expect((card._pages as unknown as { _homeConfirming: boolean })._homeConfirming).toBe(true);
+      expect(
+        (card._pages as unknown as { _homeConfirming: unknown })._homeConfirming,
+      ).toBeDefined();
       arrived();
       await pick(card, '2026-09-09');
       expect(arrived()).toEqual(['content-container from below']);

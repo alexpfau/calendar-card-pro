@@ -58,7 +58,7 @@ interface HeadPinParts {
   readonly axis?: HTMLElement;
 }
 
-/** What a grid without subgrids is given of its own layout (`_readFallback`). */
+/** What a grid is given of its own layout (`_readFallback`). */
 interface FallbackReading {
   readonly axis: string | null;
   readonly gap: string | null;
@@ -67,11 +67,20 @@ interface FallbackReading {
 /** A grid's axis track in pixels, written only where the browser has no subgrids (`_readAxisTrack`). */
 const AXIS_TRACK_PROPERTY = '--calendar-card-grid-axis-px';
 
-/** A grid's gutter as written, set only where the browser has no subgrids (`_readGutter`). */
-const GUTTER_PROPERTY = '--calendar-card-grid-gutter';
+/** A grid's gutter as written, set only where the card resolves it (`_readGutter`). */
+export const GUTTER_PROPERTY = '--calendar-card-grid-gutter';
 
-/** A grid's gutter in pixels, written only where the browser has no subgrids (`_readGutter`). */
+/** A grid's gutter in pixels, written only where the card resolves it (`_readGutter`). */
 const GUTTER_PX_PROPERTY = '--calendar-card-grid-gap-px';
+
+/**
+ * A grid's gutter as written, where the card resolves it.
+ *
+ * @param grid - The grid
+ * @returns The gutter, or an empty text where the grid takes it as it is
+ */
+const gutterAsWritten = (grid: HTMLElement): string =>
+  grid.style.getPropertyValue(GUTTER_PROPERTY).trim();
 
 /**
  * How far down a grid's band stays pinned under its head, written only where the browser has no
@@ -427,17 +436,19 @@ export class ScrollController {
   }
 
   /**
-   * What a grid takes of its own layout where the browser has no subgrids (`_readAxisTrack`,
-   * `_readGutter`). With subgrids nothing is read, not even the grid's own style.
+   * What a grid takes of its own layout: its axis track where the browser has no subgrids
+   * (`_readAxisTrack`), and its gutter there and wherever it isn't written in plain pixels
+   * (`_readGutter`). With subgrids and a gutter in pixels nothing is laid out, read or written.
    *
    * @param parts - The rows and the area
-   * @returns The readings, or `null` with subgrids or for anything but a grid
+   * @returns The readings, or `null` where there is nothing to read or to take back
    */
   private _readFallback(parts: HeadPinParts): FallbackReading | null {
-    if (parts.kind !== 'grid' || Lanes.supportsSubgrid()) {
+    if (parts.kind !== 'grid') {
       this._dropGutterProbe();
       return null;
     }
+    if (Lanes.supportsSubgrid() && !this._gutterProbe && !gutterAsWritten(parts.grid)) return null;
     return { axis: this._readAxisTrack(parts), gap: this._readGutter(parts) };
   }
 
@@ -484,19 +495,22 @@ export class ScrollController {
   }
 
   /**
-   * A grid's gutter in pixels, where the browser has no subgrids. There the head, the band's box and
-   * the band are grids of their own, and a gutter as written, a percentage above all and one reached
-   * through a variable or a `calc()` too, resolves against each one's own width: the head and the
-   * boxes span every track, which in a crammed grid runs past the grid's width, and days that slide
-   * lay the grid out as wide as all of them. So it is resolved once, against the width the days are
-   * shown in, the events area's content box, and the grid, the boxes, the day rules and the strip's
-   * step all take that one value (`renderGridGroupedEvents` in rendering/grid.ts).
+   * A grid's gutter in pixels, where the browser has no subgrids or the gutter isn't written in
+   * plain pixels. Without subgrids the head, the band's box and the band are grids of their own,
+   * and a gutter as written, a percentage above all and one reached through a variable or a
+   * `calc()` too, resolves against each one's own width: the head and the boxes span every track,
+   * which in a crammed grid runs past the grid's width. With subgrids WebKit hands a percentage on
+   * to them as no gutter at all. And in any browser days that slide lay the grid out as wide as all
+   * of them. So it is resolved once, against the width the days are shown in, the events area's
+   * content box, and the grid, the boxes, the day rules and the strip's step all take that one
+   * value (`renderGridGroupedEvents` in rendering/grid.ts).
    *
    * A gutter in pixels as written is that value already. Any other is laid out as the `column-gap`
    * of a grid of no height in the area, two columns of which the first is empty, and read off the
    * second, which is the area's width less the gutter, in layout pixels whatever scales the card. So
    * it resolves as a gutter does: one the browser cannot compute, as a variable nothing defines,
-   * falls back to `normal`, which is no gutter, and a negative one is clamped to 0. Keep watching
+   * falls back to `normal`, which is no gutter, and a negative one is clamped to 0. The area's width
+   * is the most it reads: a wider gutter, read through a variable, comes out as that. Keep watching
    * the second track: a theme can resize it without resizing any of the visible boxes.
    *
    * @param parts - The rows and the area
@@ -504,8 +518,8 @@ export class ScrollController {
    *   no `column-gap` accepts, where everything takes it as written
    */
   private _readGutter(parts: HeadPinParts): string | null {
-    const gutter = parts.grid.style.getPropertyValue(GUTTER_PROPERTY).trim();
-    if (!gutter || /^\d+(\.\d+)?px$/.test(gutter)) {
+    const gutter = gutterAsWritten(parts.grid);
+    if (!gutter || ViewConfig.isPlainPx(gutter)) {
       this._dropGutterProbe();
       return gutter || null;
     }
