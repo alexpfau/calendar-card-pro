@@ -18,6 +18,8 @@ type Card = any;
 export const HEAD = 60;
 export const AREA = 600;
 export const LINE = 20;
+/** What an empty day says so in, under its date. */
+export const EMPTY_LINE = 25;
 const BLOCK_HEIGHT = '--calendar-card-grid-block-height';
 const ANNA = 'calendar.anna';
 
@@ -133,7 +135,9 @@ export async function wholeDayCard(
                 ) /
                   100) *
                 drawn()
-              : 0,
+              : at.matches('.day-empty')
+                ? EMPTY_LINE
+                : 0,
   );
   own('offsetTop', (at) => Math.max(0, lineOf(at)) * LINE);
   own('clientWidth', (at) => (isArea(at) ? 10 + 300 : 100));
