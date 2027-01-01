@@ -5,6 +5,7 @@ import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
 import { labelsAlike } from './helpers/field-labels';
+import { openTimePicker, pickTime, pressChoice, pressDone } from './helpers/time-picker';
 import { fakePinch, fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
@@ -65,6 +66,10 @@ interface Options {
 const asked = async () => {
   for (let turn = 0; turn < 40; turn++) await Promise.resolve();
 };
+
+/** What the open editor's time fields hold, start first. */
+const timesOf = (root: ShadowRoot) =>
+  Array.from(root.querySelectorAll<HTMLButtonElement>('.time-field'), (field) => field.value);
 
 /**
  * Open a popover the way Home Assistant does, and wait for it to draw.
@@ -661,37 +666,26 @@ describe('saving and closing', () => {
     expect(writes()).toHaveLength(1);
   });
 
-  it.each(['date', 'time'])('refuses an end %s before the start without writing', async (kind) => {
-    const { el, root, writes, press } = await open({});
-    await press(root.querySelector('button.time')!);
-    if (kind === 'date') {
-      const [, end] = root.querySelectorAll<HTMLButtonElement>('.date-field');
-      await pickEventDate(end, '2026-11-02');
-    } else {
-      const [, end] = root.querySelectorAll<HTMLInputElement>('input[type="time"]');
-      end.value = '15:59';
-      end.dispatchEvent(new Event('input'));
+  it.each(['date before', 'time at'])(
+    'refuses an end %s the start without writing',
+    async (kind) => {
+      const { el, root, writes, press } = await open({});
+      await press(root.querySelector('button.time')!);
+      if (kind === 'date before') {
+        const [, end] = root.querySelectorAll<HTMLButtonElement>('.date-field');
+        await pickEventDate(end, '2026-11-02');
+      } else {
+        await pickTime(root.querySelectorAll<HTMLButtonElement>('.time-field')[1], '16:00');
+      }
+
+      expect(save(el)).toBe(false);
       await el.updateComplete;
-    }
-
-    expect(save(el)).toBe(false);
-    await el.updateComplete;
-    expect(root.querySelector('[role="alert"]')?.textContent).toBe(
-      'The duration of the event is not valid. Please check start and end date.',
-    );
-    expect(writes()).toEqual([]);
-  });
-
-  it.each([
-    [undefined, '300'],
-    [1, '60'],
-    [15, '900'],
-  ])('steps the start and end minutes by minuteStep %s (issue #1123)', async (minuteStep, step) => {
-    const { root, press } = await open({ minuteStep });
-    await press(root.querySelector('button.time')!);
-    const times = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
-    expect(times.map((each) => each.getAttribute('step'))).toEqual([step, step]);
-  });
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+        'The duration of the event is not valid. Please check start and end date.',
+      );
+      expect(writes()).toEqual([]);
+    },
+  );
 
   it('shows and saves a time off the step as it is (issue #1123)', async () => {
     const { el, root, writes, press, type } = await open({
@@ -699,17 +693,7 @@ describe('saving and closing', () => {
       entry: { ...SWIM, dtstart: '2026-11-03T18:47:00+00:00', dtend: '2026-11-03T19:47:00+00:00' },
     });
     await press(root.querySelector('button.time')!);
-    const times = () =>
-      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]')).map(
-        (each) => each.value,
-      );
-    expect(times()).toEqual(['18:47', '19:47']);
-    // A field off the step steps by single minutes, so no picker offers it only times it lacks.
-    expect(
-      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]')).map((each) =>
-        each.getAttribute('step'),
-      ),
-    ).toEqual(['60', '60']);
+    expect(timesOf(root)).toEqual(['18:47', '19:47']);
     // Another field changed: the times are written as stored, never moved onto a step.
     await type('textarea.title', 'Swim lesson');
     save(el);
@@ -720,53 +704,11 @@ describe('saving and closing', () => {
     });
   });
 
-  it('keeps a time field’s step while it has focus, and steps it anew once left (issue #1123)', async () => {
-    const { el, root, press } = await open({ minuteStep: 5 });
-    await press(root.querySelector('button.time')!);
-    const endTime = () =>
-      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'))[1];
-    endTime().dispatchEvent(new Event('focus'));
-    // Chromium sends each digit of the minutes as a value: "4" then "7" from 17:05. A step changed
-    // at 17:04 would start its two-digit entry over, and the "7" would make 17:07.
-    for (const value of ['17:04', '17:47']) {
-      endTime().value = value;
-      endTime().dispatchEvent(new Event('input'));
-      await el.updateComplete;
-      expect([endTime().value, endTime().getAttribute('step')]).toEqual([value, '300']);
-    }
-    endTime().dispatchEvent(new Event('blur'));
-    await el.updateComplete;
-    expect([endTime().value, endTime().getAttribute('step')]).toEqual(['17:47', '60']);
-  });
-
-  it('keeps the start’s step while it has focus too, and moves the end’s once it is left (issue #1123)', async () => {
-    const { el, root, press } = await open({ minuteStep: 5 });
-    await press(root.querySelector('button.time')!);
-    const times = () => Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
-    times()[0].dispatchEvent(new Event('focus'));
-    for (const value of ['16:04', '16:47']) {
-      times()[0].value = value;
-      times()[0].dispatchEvent(new Event('input'));
-      await el.updateComplete;
-      expect([times()[0].value, times()[0].getAttribute('step')]).toEqual([value, '300']);
-    }
-    // The end moved with the start, and is not the field being typed in.
-    expect([times()[1].value, times()[1].getAttribute('step')]).toEqual(['17:47', '60']);
-    times()[0].dispatchEvent(new Event('blur'));
-    await el.updateComplete;
-    expect(times().map((each) => each.getAttribute('step'))).toEqual(['60', '60']);
-  });
-
   it('takes a time typed off the step as typed (issue #1123)', async () => {
     const { el, root, writes, press } = await open({ minuteStep: 15 });
     await press(root.querySelector('button.time')!);
-    const [, endTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
-    endTime.value = '17:02';
-    endTime.dispatchEvent(new Event('input'));
-    await el.updateComplete;
-    endTime.dispatchEvent(new Event('blur'));
-    await el.updateComplete;
-    expect([endTime.value, endTime.getAttribute('step')]).toEqual(['17:02', '60']);
+    await pickTime(root.querySelectorAll<HTMLButtonElement>('.time-field')[1], '17:02');
+    expect(timesOf(root)).toEqual(['16:00', '17:02']);
     save(el);
     await asked();
     expect(writes()[0].event).toMatchObject({
@@ -778,10 +720,7 @@ describe('saving and closing', () => {
   it('moves the end with the start, keeping the length', async () => {
     const { el, root, writes, press } = await open({});
     await press(root.querySelector('button.time')!);
-    const [startTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
-    startTime.value = '18:30';
-    startTime.dispatchEvent(new Event('change'));
-    await el.updateComplete;
+    await pickTime(root.querySelector<HTMLButtonElement>('.time-field')!, '18:30');
 
     save(el);
     await asked();
@@ -791,20 +730,50 @@ describe('saving and closing', () => {
     });
   });
 
-  it('reads time typed in Safari and combines it with the picked dates', async () => {
-    const { el, root, writes, press, button, type } = await open({});
+  it('puts an end before its start on the next day, and back where it then fits', async () => {
+    const { el, root, writes, press } = await open({
+      entry: { ...SWIM, dtstart: '2026-11-03T22:00:00+00:00', dtend: '2026-11-03T23:00:00+00:00' },
+    });
+    await press(root.querySelector('button.time')!);
+    const end = () => root.querySelectorAll<HTMLButtonElement>('.time-field')[1];
+    const endDay = () => root.querySelectorAll<HTMLButtonElement>('.date-field')[1].value;
+
+    const picker = await openTimePicker(end());
+    const note = () => picker.shadowRoot!.querySelector('.note')!.textContent;
+    expect(note()).toBe('1 hr');
+    await pressChoice(picker, '1');
+    expect(note()).toMatch(/^3 hr · Wed, Nov 4/);
+    // The form waits for the picker to close.
+    expect([timesOf(root)[1], endDay()]).toEqual(['23:00', '2026-11-03']);
+    await pressDone(picker);
+    expect([timesOf(root)[1], endDay()]).toEqual(['01:00', '2026-11-04']);
+
+    await pickTime(end(), '23:30');
+    expect([timesOf(root)[1], endDay()]).toEqual(['23:30', '2026-11-03']);
+    save(el);
+    await asked();
+    expect(writes()[0].event).toMatchObject({ dtend: '2026-11-03T23:30:00Z' });
+  });
+
+  it('keeps the day somebody chose for an end, whatever time it then gets', async () => {
+    const { root, press } = await open({});
+    await press(root.querySelector('button.time')!);
+    const endDate = root.querySelectorAll<HTMLButtonElement>('.date-field')[1];
+    await pickEventDate(endDate, '2026-11-05');
+    await pickTime(root.querySelectorAll<HTMLButtonElement>('.time-field')[1], '08:00');
+    await pickTime(root.querySelectorAll<HTMLButtonElement>('.time-field')[1], '20:00');
+    expect([timesOf(root)[1], endDate.value]).toEqual(['20:00', '2026-11-05']);
+  });
+
+  it('combines the times chosen with the dates', async () => {
+    const { root, writes, press, button } = await open({});
     await press(root.querySelector('button.time')!);
     expect(root.querySelector('.foot .btn.primary')).toBeNull();
-    // Nothing but `input`: Safari sends `change` only once the field loses focus, and a press
-    // outside that ends the field also ends the popover.
-    await type('.time.open input[type="time"]', '18:30');
+    await pickTime(root.querySelector<HTMLButtonElement>('.time-field')!, '18:30');
     expect(root.querySelector('.foot .btn.primary')?.textContent?.trim()).toBe('Save');
     const [startDate, endDate] = root.querySelectorAll<HTMLButtonElement>('.date-field');
     await pickEventDate(startDate, '2026-11-05');
-    const [, endTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
-    endTime.value = '20:15';
-    endTime.dispatchEvent(new Event('input'));
-    await el.updateComplete;
+    await pickTime(root.querySelectorAll<HTMLButtonElement>('.time-field')[1], '20:15');
     await pickEventDate(endDate, '2026-11-06');
     await press(button('Save'));
     await asked();
@@ -818,7 +787,7 @@ describe('saving and closing', () => {
     const { el, root, closed, writes, press } = await open({ cardLanguage: 'de' });
     await press(root.querySelector('button.time')!);
     expect(root.querySelector('input[type="date"]')).toBeNull();
-    expect(root.querySelectorAll('input[type="time"]')).toHaveLength(2);
+    expect(root.querySelectorAll('.time-field')).toHaveLength(2);
     const fields = root.querySelectorAll<HTMLButtonElement>('.date-field');
     expect(fields).toHaveLength(2);
     const [start, end] = fields;
@@ -888,7 +857,7 @@ describe('saving and closing', () => {
       expect(start.querySelector('bdi')?.textContent).toBe(expected);
       expect(start.value).toBe('2026-03-07');
       expect(start.textContent).toContain('Samstag, 7. März 2026');
-      expect(root.querySelector('input[type="time"]')?.getAttribute('type')).toBe('time');
+      expect(timesOf(root)).toEqual(['12:00', '13:00']);
       await press(root.querySelector('button.done')!);
       expect(root.querySelector('.when')?.textContent).toBe(before);
     },
@@ -3987,11 +3956,9 @@ describe('switching All day off again', () => {
     };
     const dates = () => Array.from(opened.root.querySelectorAll<HTMLButtonElement>('.date-field'));
     const shown = () =>
-      Array.from(
-        opened.root.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
-          '.date-field, input[type="time"]',
-        ),
-      ).map((input) => input.value);
+      Array.from(opened.root.querySelectorAll<HTMLButtonElement>('.date-field, .time-field')).map(
+        (field) => field.value,
+      );
     return { ...opened, allDay, dates, shown };
   }
 
@@ -4049,13 +4016,10 @@ describe('switching All day off again', () => {
   });
 
   it('gives back the times it had when All day was last switched on', async () => {
-    const { el, root, allDay, shown } = await openTimes(tapped);
+    const { root, allDay, shown } = await openTimes(tapped);
     await allDay(true);
     await allDay(false);
-    const [startTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
-    startTime.value = '11:15';
-    startTime.dispatchEvent(new Event('change'));
-    await el.updateComplete;
+    await pickTime(root.querySelector<HTMLButtonElement>('.time-field')!, '11:15');
     expect(shown()).toEqual(['2026-11-04', '11:15', '2026-11-04', '12:15']);
 
     await allDay(true);
@@ -5989,20 +5953,16 @@ describe('the page behind', () => {
     await press(root.querySelector('button.time')!);
     const toggle = root.querySelector<HTMLInputElement>('input.switch')!;
     const date = root.querySelector<HTMLButtonElement>('.date-field')!;
-    const time = root.querySelector<HTMLInputElement>('input[type="time"]')!;
+    const time = root.querySelector<HTMLButtonElement>('.time-field')!;
     const choice = choiceAt(root, '[aria-controls="event-repeat-menu-list"]')!.trigger;
 
-    // A switch, a date and a choice's button take Space, and nothing that pages.
-    for (const control of [toggle, date, choice]) {
+    // A switch, a date, a time and a choice's button take Space, and nothing that pages.
+    for (const control of [toggle, date, time, choice]) {
       expect(key(control, ' ')).toBe(false);
       expect(key(control, 'PageDown')).toBe(true);
       expect(key(control, 'End')).toBe(true);
     }
     expect(key(toggle, 'ArrowDown')).toBe(true);
-    // The browser's time input still takes them all, to change its value.
-    for (const name of [' ', 'ArrowDown', 'PageDown', 'End']) {
-      expect(key(time, name)).toBe(false);
-    }
   });
 
   it('leaves the arrows that move the choice to a repeating event’s answers', async () => {

@@ -167,5 +167,8 @@
   "moreNow": "+{count} zdaj",
   "calendarUnavailable": "ni na voljo: {name}",
   "laneUnavailable": "Ni na voljo",
-  "laneUnavailableSpoken": "koledar ni na voljo"
+  "laneUnavailableSpoken": "koledar ni na voljo",
+  "timePickerHour": "Ura",
+  "timePickerMinute": "Minuta",
+  "timePickerDone": "Končano"
 }

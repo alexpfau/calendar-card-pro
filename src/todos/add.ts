@@ -180,7 +180,7 @@ function addSwitch(
   const button = (mode: AddMode, text: string) =>
     html`<button
       type="button"
-      class="todo-add-mode"
+      class="mode-choice"
       aria-pressed=${String(mode === shown)}
       ?disabled=${busy}
       @click=${() => choose(mode)}
@@ -188,7 +188,7 @@ function addSwitch(
       ${text}
     </button>`;
   return html`<div
-    class="todo-add-switch"
+    class="mode-switch"
     role="group"
     aria-label=${session.ha('ui.common.add', 'Add')}
   >

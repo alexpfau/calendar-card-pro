@@ -180,5 +180,8 @@
   "moreNow": "现在还有 {count} 项",
   "calendarUnavailable": "{name} 不可用",
   "laneUnavailable": "不可用",
-  "laneUnavailableSpoken": "日历不可用"
+  "laneUnavailableSpoken": "日历不可用",
+  "timePickerHour": "小时",
+  "timePickerMinute": "分钟",
+  "timePickerDone": "完成"
 }

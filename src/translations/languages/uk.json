@@ -167,5 +167,8 @@
   "moreNow": "+{count} зараз",
   "calendarUnavailable": "недоступно: {name}",
   "laneUnavailable": "Недоступно",
-  "laneUnavailableSpoken": "календар недоступний"
+  "laneUnavailableSpoken": "календар недоступний",
+  "timePickerHour": "Година",
+  "timePickerMinute": "Хвилина",
+  "timePickerDone": "Готово"
 }

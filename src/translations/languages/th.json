@@ -180,5 +180,8 @@
   "moreNow": "+{count} ขณะนี้",
   "calendarUnavailable": "{name} ไม่พร้อมใช้งาน",
   "laneUnavailable": "ไม่พร้อมใช้งาน",
-  "laneUnavailableSpoken": "ปฏิทินไม่พร้อมใช้งาน"
+  "laneUnavailableSpoken": "ปฏิทินไม่พร้อมใช้งาน",
+  "timePickerHour": "ชั่วโมง",
+  "timePickerMinute": "นาที",
+  "timePickerDone": "เสร็จสิ้น"
 }

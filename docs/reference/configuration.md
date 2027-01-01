@@ -733,7 +733,7 @@ day_tap_action:
 | `allow_event_edit`   | boolean | `true`     | Whether an event can be [changed or dragged](/features/actions#editing-deleting-events). It only narrows what the calendar allows                                                                    |
 | `allow_event_delete` | boolean | `true`     | Whether an event can be deleted or moved to another calendar                                                                                                                                         |
 | `open_links`         | boolean | `false`    | Make [web addresses in an event's row](/features/actions#links-in-events) links. Only where a tap and a hold on an event do nothing of their own                                                     |
-| `minute_step`        | number  | `5`        | Minutes a [time field](/features/actions#minute-steps) moves at once: `1`, `5`, `10`, `15` or `30`                                                                                                   |
+| `minute_step`        | number  | `5`        | Minutes between the times the [time picker](/features/actions#minute-steps) offers: `1`, `5`, `10`, `15` or `30`                                                                                     |
 | `hover_highlight`    | boolean | `true`     | Shade what the [mouse](/features/actions#hover-press-feedback) is over                                                                                                                               |
 | `press_animation`    | boolean | `true`     | Shade what is pressed                                                                                                                                                                                |
 

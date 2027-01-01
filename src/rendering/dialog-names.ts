@@ -10,6 +10,7 @@ export const EVENT_POPOVER_TAG = 'calendar-card-pro-dev-event-popover';
 export const DAY_PANEL_TAG = 'calendar-card-pro-dev-day';
 export const SEARCH_PANEL_TAG = 'calendar-card-pro-dev-search';
 export const DATE_PICKER_TAG = 'calendar-card-pro-dev-date-picker';
+export const TIME_PICKER_TAG = 'calendar-card-pro-dev-time-picker';
 export const OVERLAY_TAG = 'calendar-card-pro-dev-overlay';
 
 /** The card's message (`notice.ts`): in the dialogs' file, and no dialog. */

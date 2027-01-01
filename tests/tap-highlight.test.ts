@@ -562,7 +562,7 @@ const STILL_ON_PURPOSE = [
   '.view-switcher-segment.selected',
   '.layout-menu-row.selected',
   '.todo-sb-segment[aria-pressed="true"]',
-  '.todo-add-mode[aria-pressed="true"]',
+  '.mode-choice[aria-pressed="true"]',
   '.todo-tile.selected',
   '.todo-rail-row.selected',
 ].join(', ');
@@ -1300,7 +1300,7 @@ describe('the tap highlight on what a card opens over the page', () => {
 
       const form = await open(card, '.add-event-button');
       const root = form.shadowRoot!;
-      const modes = () => [...root.querySelectorAll<HTMLButtonElement>('button.todo-add-mode')];
+      const modes = () => [...root.querySelectorAll<HTMLButtonElement>('button.mode-choice')];
       const seen: string[] = [];
       for (const mode of [0, 1]) {
         if (mode) {
@@ -1317,7 +1317,7 @@ describe('the tap highlight on what a card opens over the page', () => {
             .join(' '),
         );
 
-        expect(names).toContain('button.todo-add-mode');
+        expect(names).toContain('button.mode-choice');
         expect(names).toContain('button.btn.reveal');
         expect(controls).toBeGreaterThan(1);
         expect(silent).toEqual([]);

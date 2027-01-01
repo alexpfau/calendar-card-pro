@@ -1,8 +1,16 @@
 import { DATE_PICKER_TAG, type DatePicker } from '../../src/rendering/date-picker';
+import type { TimePicker } from '../../src/rendering/time-picker';
 
 /** Reads the rendered picker after a field or an inline row opened it. */
-export async function readDatePicker(form: ShadowRoot): Promise<DatePicker> {
-  const picker = form.querySelector<DatePicker>(DATE_PICKER_TAG)!;
+export const readDatePicker = (form: ShadowRoot): Promise<DatePicker> =>
+  readPicker<DatePicker>(form, DATE_PICKER_TAG);
+
+/** Reads either of the card's pickers, by its element's name. */
+export async function readPicker<T extends DatePicker | TimePicker>(
+  form: ShadowRoot,
+  tag: string,
+): Promise<T> {
+  const picker = form.querySelector<T>(tag)!;
   const root = picker.shadowRoot!;
   const activeElement = Object.getOwnPropertyDescriptor(
     ShadowRoot.prototype,
