@@ -323,6 +323,8 @@ describe('the rewrite', () => {
       'data-title-motion',
       'data-title-unhyphenated',
       'data-todo-place',
+      // A page of Month while it turns (page-turn.ts).
+      'data-turns',
       'data-under',
       'data-unlaid',
       'data-week',

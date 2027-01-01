@@ -192,6 +192,8 @@ export const TIMING = {
   /** How long new content takes to arrive once it is drawn. */
   SWIPE_ARRIVAL: 220,
 
+  /** How long after a month's turn set out it is sure to be the browser's, which then plays it by itself. */
+  TURN_UNDER_WAY: 60,
   /** Within how long after a finger came down a swipe turns a month before it lifts, in milliseconds. */
   FLICK: 300,
 

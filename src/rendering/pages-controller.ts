@@ -1168,7 +1168,7 @@ export class PagesController {
     this._datesDrawn = this._datesNext;
     if (other && !this._asked && !this._unsaid) this._leaveOff();
     // What a page asked for opens inside may be known only once its events are measured.
-    if (settled && !this.pageLoads) this._asked = false;
+    if (settled && !this.pageLoads && !this._month.turnUnsaid) this._asked = false;
   }
 
   private _loadOf(page: string | null): { config: Types.Config; instanceId: string } {

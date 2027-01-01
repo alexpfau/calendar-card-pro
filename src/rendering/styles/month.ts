@@ -241,7 +241,8 @@ export const monthStyles: CSSResult = css`
     overflow: hidden;
   }
 
-  @supports (overflow: clip) {
+  /* Safari before 17 parses it and paints nothing of such a box. */
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
     .month-pane[data-turns] {
       overflow: visible clip;
     }

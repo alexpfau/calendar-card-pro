@@ -84,7 +84,7 @@ const plainPx = (value: unknown): number | null => {
 /** What the month asks of the card. */
 export interface MonthHost {
   /** Makes a day's month the card's page without turning to it (`PagesController.adoptPage`). */
-  adoptPage(day: Date): boolean;
+  adoptPage(day: Date, asked?: boolean): boolean;
   /** The page asked for that is to slide in, if one is. */
   arrival(): Arrival | null;
   /** Says that it slid in. */
@@ -400,6 +400,10 @@ export class MonthController {
     }
     if (host.isInitialLoad() || host.isBeingEdited() || prefersReducedMotion()) return;
     const first = this.monthRowsStart(page);
+    // What has focus may go with it.
+    if (!this.monthFocusPending && host.focusedInCard()?.closest('.month-week, .month-day-list')) {
+      this.takeFocusOn(this.monthTabStop(first));
+    }
     const weeks = Array.from({ length: this.monthPageDays / 7 }, (_week, at) =>
       String(Dates.addDays(first, 7 * at).getTime()),
     );
@@ -508,6 +512,8 @@ export class MonthController {
     return gatherPage(this._host, page);
   }
 
+  /** Whether the day it goes to and the dates around it are still to be said, as of any page turned to. */
+  private _tells = false;
   /** One asked for while another is under way that none can go on from, and so follows it. */
   private _turnsThen: { readonly page: string | null; readonly picked?: Date } | null = null;
   /** A turn of the running month that waits for the draw that brings where it goes. */
@@ -539,6 +545,8 @@ export class MonthController {
     if (!this._run.keepTurn(seen ? Paging.pageStart(seen) : was, top)) return false;
     this._trace.end();
     this._turnsTo = { day, top };
+    this._tells = true;
+    this._sayInMonth('');
     this._reading = { page: host.pageShown(), day: FormatUtils.getLocalDateKey(day) };
     this.monthSelection = this._reading;
     this.headingSelection = this.monthFocusDay = null;
@@ -558,9 +566,17 @@ export class MonthController {
     this._turnsTo = null;
     this._days.turnTo(FormatUtils.getLocalDateKey(day));
     this._mark(day, day);
+    if (!this.monthStartsAtWeek) this._dim(day);
     if (!this._host.nameMonth()) this._host.requestUpdate();
+    // The browser plays the slide by now: what another turn on top goes to is drawn meanwhile.
+    clearTimeout(this._drawsOn);
+    this._drawsOn = setTimeout(() => {
+      if (this._days.turns) this._host.requestUpdate();
+    }, TIMING.TURN_UNDER_WAY);
     return true;
   }
+
+  private _drawsOn?: ReturnType<typeof setTimeout>;
 
   /**
    * Has the page a turn leads to at hand, as a finger or a press may be about to ask for it, and the one
@@ -2383,6 +2399,7 @@ export class MonthController {
     // A day pressed in another month, or one whose events have come by now: the list is at rest.
     if (this._settlesDrawn && !this._days.scrolls) this._settle();
     else if (!this._days.scrolls) this._takePageSoon();
+    this._tellTurn();
     const then = this._days.turns ? null : this._turnsThen;
     if (!then) return;
     this._turnsThen = null;
@@ -2423,7 +2440,12 @@ export class MonthController {
     const same = weeks.start.getTime() === this._said.day?.getTime();
     if (same && weeks.days === this._daysSaid) return;
     this._say(weeks);
-    this._host.leaveDatesUnsaid();
+    if (!this._tells) {
+      this._host.leaveDatesUnsaid();
+      return;
+    }
+    this._host.sayDates();
+    this._host.requestUpdate();
   }
 
   private _say({ start, days }: Paging.PageRange): void {
@@ -2472,7 +2494,7 @@ export class MonthController {
    */
   private _adopt(day: Date): boolean {
     const was = this._host.pageShown();
-    if (!this._host.adoptPage(day)) return false;
+    if (!this._host.adoptPage(day, this._tells)) return false;
     const page = this._host.pageShown();
     // The same selection by identity, on the page it is on now.
     for (const each of [this.monthSelection, this.headingSelection, this._put]) {
@@ -2535,6 +2557,23 @@ export class MonthController {
     this._sayInMonth(says ? (cell?.calendarCardCellBrief ?? '') : '');
   }
 
+  /** Whether a turn is under way whose dates are to be said as they come. */
+  get turnUnsaid(): boolean {
+    return this._tells;
+  }
+
+  /** Says the day a turn came to, once its events are there, unless focus on it does. */
+  private _tellTurn(): void {
+    const day = this.monthSelectedDay();
+    if (!this._tells || this._days.scrolls || this._days.turns) return;
+    if (this._days.waitsFor(FormatUtils.getLocalDateKey(day))) return;
+    this._sayWeeks();
+    this._tells = false;
+    const cell = this.monthCellFor(day) as MonthCell | undefined;
+    if (this.monthFocusPending || (cell && cell === this._host.focusedInCard())) return;
+    this._sayInMonth(cell?.calendarCardCellBrief ?? '');
+  }
+
   private _sayInMonth(text: string): void {
     const status = this._host.renderRoot().querySelector('.month-days-status');
     // A line already empty is left alone; anything said is written again, to be heard again.
@@ -2549,9 +2588,11 @@ export class MonthController {
   /** Lets go of the list beside the weeks, as the card leaves the page. */
   stopMonthDays(): void {
     clearTimeout(this._taking);
+    clearTimeout(this._drawsOn);
     this._trace.end();
     this.endTurn();
     this._turnsTo = this._turnsThen = null;
+    this._tells = false;
     this._days.leave();
     this._run.restRun();
     this._weeks.restWeeks();
@@ -2572,6 +2613,7 @@ export class MonthController {
     this._reading = { page: this._host.pageShown(), day };
     this.monthSelection = this._reading;
     this.headingSelection = null;
+    this._tells = false;
     // What was said of a day chosen before, so choosing it again says it again.
     const status = this._host.renderRoot().querySelector('.month-days-status');
     if (status?.firstChild) status.textContent = '';
@@ -2602,6 +2644,7 @@ export class MonthController {
     this._takePage();
     this._run.syncRun(this.monthSelectedDay(), this._measured, true);
     this._sayWeeks();
+    this._tellTurn();
     if (this.monthSelectionAway !== this._awayDrawn) this._host.requestUpdate();
   }
 
@@ -2653,6 +2696,16 @@ export class MonthController {
       }
       const at = day === stop?.getTime() ? 0 : -1;
       if (stop && cell.tabIndex !== at) cell.tabIndex = at;
+    }
+  }
+
+  /** Dims the days of other months than a day's, straight on the cells, as the next draw does. */
+  private _dim(day: Date): void {
+    const first = Zone.at(Zone.year(day), Zone.month(day), 1).getTime();
+    const next = Zone.at(Zone.year(day), Zone.month(day) + 1, 1).getTime();
+    for (const cell of this._cells()) {
+      const at = Activation.monthCellOn(cell);
+      cell.classList.toggle('other-month', at === undefined || at < first || at >= next);
     }
   }
 
