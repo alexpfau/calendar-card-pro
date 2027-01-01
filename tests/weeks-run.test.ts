@@ -803,9 +803,10 @@ describe('weeks that scroll', () => {
     const arrived = recordArrivals();
     const card = await wide({ scroll: 'off' });
     await turn(card, 'next');
-    expect(arrived()).toEqual(['month-sheet from below']);
+    // What comes and what goes, as one.
+    expect(arrived()).toEqual(['month-sheet from below', 'month-gone from below']);
     await turn(card, 'home');
-    expect(arrived()).toEqual(['month-sheet from above']);
+    expect(arrived()).toEqual(['month-sheet from above', 'month-gone from above']);
   });
 
   it('are there at once where they don’t scroll, before a page’s events are, and the next is asked for ahead', async () => {
