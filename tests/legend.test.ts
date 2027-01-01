@@ -1663,21 +1663,15 @@ describe('chips that do not all fit, while three of them do', () => {
     } as Partial<Types.Config>);
     expect(lane(card)!.className).toBe('toolbar-legend scrolls');
 
-    // Every month in the form drawn keeps its room, with the picker's arrow after it.
-    const month = headingRow(card).querySelector('.toolbar-month')!;
-    expect(month.querySelectorAll('.toolbar-month-reserve > span')).toHaveLength(12);
-    const after = (part: string) =>
-      getComputedStyle(month.querySelector(part)!).getPropertyValue('padding-inline-end');
-    expect([after('.toolbar-month-slot'), after('.toolbar-month-reserve')]).toEqual([
-      '24px',
-      '24px',
-    ]);
+    // The widest month, 20px, keeps its room, with the picker's 24px arrow after it.
+    const title = () => headingRow(card).querySelector('.toolbar-title')!.getAttribute('style');
+    expect(title()).toBe('min-inline-size: 44px');
 
     // That arrow is 24px of the row, so three chips need as much more than in List (308px).
     await measure(card, 300);
     await nextFrame(card);
     expect(lane(card)).toBeNull();
-    expect(month.querySelector('.toolbar-month-reserve')).toBeNull();
+    expect(title()).toBeNull();
     await measure(card, 331);
     await nextFrame(card);
     expect(lane(card)).toBeNull();

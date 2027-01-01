@@ -21,8 +21,8 @@ vi.mock('../src/utils/logger', () => ({
 
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
-/** The card's width, and how wide each letter of the way back's name is. */
-const layout = { card: 900, letter: 8, week: 30 };
+/** The card's width, how wide each letter of the way back's name is, a week number, and an arrow. */
+const layout = { card: 900, letter: 8, week: 30, arrow: 0 };
 
 /** Everything in the heading's row besides its dates, in pixels: the arrows, and the button's forms. */
 const NAVIGATION = 80;
@@ -42,6 +42,7 @@ function widthOf(part: HTMLElement): number | undefined {
     return Math.max(...[...part.children].map((each) => letters(each) * 10)) + 36;
   }
   if (parent?.classList.contains('toolbar-month-probe')) return letters(part) * 10;
+  if (classList.contains('title-arrow-probe')) return layout.arrow;
   if (parent?.classList.contains('mode-measure')) return MODE[part.dataset.form as 'full'];
   if (classList.contains('mode-button')) return MODE[part.dataset.form as 'full'];
   if (classList.contains('date-navigation')) return NAVIGATION;
@@ -59,7 +60,7 @@ function widthOf(part: HTMLElement): number | undefined {
 
 answerNullForFocusElsewhere();
 beforeEach(() => {
-  Object.assign(layout, { card: 900, letter: 8, week: 30 });
+  Object.assign(layout, { card: 900, letter: 8, week: 30, arrow: 0 });
   startDays();
   const proto = HTMLElement.prototype;
   const rect = proto.getBoundingClientRect;
@@ -351,12 +352,41 @@ describe('beside the filter’s chips', () => {
     expect(title(card)).toBe('March 2026');
   });
 
+  it.each([2, 3, 6])('shows %i chips from the width the row has room for them', async (count) => {
+    layout.arrow = 24;
+    const card = await open(chips(count));
+    // The widest month, its picker's arrow, the chips, the way back, the mode button and the arrows.
+    const taken = 176 + 24 + count * (CHIP + CHIP_GAP) - CHIP_GAP + MODE.full + 8 + NAVIGATION + 8;
+    const needed = taken + card.element._wayBackRoom.lined;
+    await fit(card, needed);
+    expect(strip(card)).toBe('all');
+    await fit(card, needed - 2);
+    expect(strip(card)).not.toBe('all');
+  });
+
+  it('moves no chip of a strip from day to day, whatever the day says beside its month', async () => {
+    const card = await open(chips(6, { show_week_numbers: 'iso' }));
+    await fit(card, 800);
+    const turnedTo = async (month: number, week: number) => {
+      layout.week = week;
+      card.element._day.slideToDay(new Date(2026, month, 14));
+      await card.settle();
+      expect(strip(card)).toBe('scroll');
+      return card.root.querySelector('.toolbar-title')!.getAttribute('style');
+    };
+    // The widest month, its picker's arrow, and the widest week number yet, 10px after them.
+    expect(await turnedTo(4, 30)).toBe('min-inline-size: 240px');
+    expect(await turnedTo(8, 30)).toBe('min-inline-size: 240px');
+    expect(await turnedTo(9, 36)).toBe('min-inline-size: 246px');
+    expect(await turnedTo(4, 30)).toBe('min-inline-size: 246px');
+  });
+
   it('fits the chips anew as a forecast comes in beside the date', async () => {
     // Spent twice, the room the date and the chips took cut the last chip off, with no way to it.
     layout.card = 974;
     const card = await open(chips(6, { show_week_numbers: 'iso' }));
     expect([week(card), strip(card)]).toEqual([true, 'all']);
-    layout.week = 260;
+    layout.week = 240;
     card.element.requestUpdate();
     await card.settle();
     expect([week(card), strip(card)]).toEqual([true, 'scroll']);

@@ -14942,7 +14942,7 @@ class CalendarCardPro extends LitElement {
       const title = {
         titleBudget: budget,
         titleModes: this._modes.titleModes,
-        reserve: strip ? Paging.monthHeadings(this.effectiveLanguage, month) : [],
+        titleRoom: strip ? this._titleRoom(month) : undefined,
         words: this._titleWords,
       };
       const opened = this._day.dayHeading(
@@ -14969,6 +14969,7 @@ class CalendarCardPro extends LitElement {
         sharedTitle: true,
         ...title,
         text: Paging.monthHeadingParts(date, language, month),
+        reserve: [],
         full: Paging.monthHeadings(language, 'long'),
         shorter: [Paging.monthHeadings(language, 'short')],
         short: month === 'short',
@@ -15138,6 +15139,19 @@ class CalendarCardPro extends LitElement {
     return HeadingFit.TITLE_STEPS.map(
       ({ month, mode }) => room.inset + room.months[month] + room.modes[mode] + room.fixed,
     );
+  }
+
+  /**
+   * What a shared title takes at its widest: the widest month, the picker's arrow, and the most any day
+   * said since one was opened.
+   *
+   * @param month - The form it is drawn in
+   * @returns The width in CSS pixels, or undefined until it is measured
+   */
+  private _titleRoom(month: 'long' | 'short'): number | undefined {
+    const room = this._sharedTitleRoom;
+    if (room?.signature !== this._sharedTitleSignature()) return undefined;
+    return room.months[month] + TITLE_ARROW + (this._openedRow?.facts ?? 0);
   }
 
   /** Choose one title form and a maximum ink width from the canonical budget. */
@@ -15311,15 +15325,21 @@ class CalendarCardPro extends LitElement {
   /** What the row leaves the filter's chips beside a day or a month opened (`FilterHost`). */
   private get _openedChipsRoom(): number | null | undefined {
     if (!this._wayBackName) return undefined;
-    const [step, row] = [this._openedStep(), this._openedRow];
-    if (!step || !row) return null;
+    const [step, row, room] = [this._openedStep(), this._openedRow, this._wayBackRoom];
+    if (!step || !row || !room) return null;
     const { months, facts } = row;
-    const day = this._day.dayIsOpen;
+    const gap = Constants.UI.LEGEND_ROW_GAP;
+    if (this._day.dayIsOpen) {
+      // All the row holds beside them as drawn: the title's budget, which `over` is of, keeps room for
+      // the widest mode there is and not for all of the arrows.
+      const back = (step.short && room.short) || room;
+      const form = step.brief ? 'arrow' : step.alone ? 'words' : 'lined';
+      const width = this._calendarBodyWidth(this._toolbarWidthPx ?? 0) - row.rest - row.mode;
+      return width - months[step.month] - TITLE_ARROW - back[form] - facts - gap;
+    }
     // An opened month stands in the form its title takes, and its picker's arrow is not in `over`.
-    const date = day
-      ? months[step.month] - months.bare
-      : months[this._sharedTitleStep().month] - months.short + TITLE_ARROW;
-    return step.over - facts - Math.max(0, date) - Constants.UI.LEGEND_ROW_GAP;
+    const date = months[this._sharedTitleStep().month] - months.short + TITLE_ARROW;
+    return step.over - facts - Math.max(0, date) - gap;
   }
 
   /** What the mode button says, which its width and so the date's room follow. */
@@ -15465,11 +15485,14 @@ class CalendarCardPro extends LitElement {
 
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
+    const strip = row.classList.contains('chips-scroll');
     const now = () => {
       const opened = this._openedStep();
       return JSON.stringify([
         this._headingStep(),
         opened && this._isAsUnmeasured(opened) ? undefined : opened,
+        // Beside a strip the title keeps this room too (`_titleRoom`).
+        strip && this._openedRow?.facts,
       ]);
     };
     const was = now();
