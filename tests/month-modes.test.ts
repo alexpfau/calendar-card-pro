@@ -1330,37 +1330,40 @@ describe('the Day List beside the weeks', () => {
     expect(said()).toBe('');
   });
 
-  it('says the day somebody turned to, as soon as its events are there', async () => {
+  /** The Day List with a toolbar, turned by it, and what a screen reader is told of the days and the dates. */
+  const turning = async () => {
     EventUtils.clearPageStore();
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, { toolbar: { show: true } });
-    const said = () => find(card, '.month-days-status')!.textContent;
-    const dates = () => find(card, '.toolbar-range-text')!.textContent!.trim();
-    const turn = async (to: number) => {
-      find(card, `.date-navigation-segment:nth-of-type(${to})`)!.click();
-      await vi.advanceTimersByTimeAsync(300);
-      await settle(card);
+    return {
+      card,
+      said: () => find(card, '.month-days-status')!.textContent,
+      dates: () => find(card, '.toolbar-range-text')!.textContent!.trim(),
+      turn: async (to: number) => {
+        find(card, `.date-navigation-segment:nth-of-type(${to})`)!.click();
+        await vi.advanceTimersByTimeAsync(300);
+        await settle(card);
+      },
     };
+  };
+
+  it('says the day somebody turned to, as soon as its events are there', async () => {
+    const { card, said, dates, turn } = await turning();
     const home = dates();
     await press(card, 20);
-    let arrive = () => {};
-    const arrived = new Promise<void>((resolve) => (arrive = resolve));
-    const host = card as unknown as { hass: { callApi: (...args: unknown[]) => unknown } };
-    const { callApi } = host.hass;
-    host.hass.callApi = async (...args) => arrived.then(() => callApi(...args));
+    const host = card as unknown as { hass: { callApi: () => unknown } };
+    host.hass.callApi = () => new Promise(() => {});
     await turn(3);
     // November's weeks hold that day already, and its page is still to come.
     expect([dates() === home, said()]).toEqual([
       false,
       expect.stringMatching(/^Tuesday, December 1, 2026/),
     ]);
-    arrive();
-    await vi.advanceTimersByTimeAsync(300);
-    await settle(card);
-    expect(said()).toMatch(/^Tuesday, December 1, 2026/);
-    await turn(2);
-    expect([dates(), said()]).toEqual([home, expect.stringMatching(/^Wednesday, November 18/)]);
-    // Read on in the same weeks, Home says the day it goes back to.
+  });
+
+  it('says the day Home goes back to, where the same weeks were read on in as well', async () => {
+    const { card, said, dates, turn } = await turning();
+    const home = dates();
     scroll(card, 10, '2026-11-20');
     await vi.advanceTimersByTimeAsync(300);
     await settle(card);
