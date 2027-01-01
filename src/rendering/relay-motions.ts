@@ -93,6 +93,8 @@ export interface Way {
   readonly ends?: number;
   /** Whether it goes evenly rather than from rest to rest. */
   readonly isEven?: boolean;
+  /** Whether it begins only as the next view is drawn, whenever that is. */
+  readonly waits?: boolean;
 }
 
 /** From one strength to another. */
@@ -104,7 +106,7 @@ export const fades = (from: number, to: number, within: Omit<Way, 'at'> = {}): W
 /** What moves together, by what it moves. */
 export class Motions {
   private readonly _effects = new Map<HTMLElement, Partial<Record<Property, Animation>>>();
-  private readonly _ways = new Map<Animation, Way>();
+  private readonly _ways = new WeakMap<Animation, Way>();
 
   /**
    * Plays one property of an element, its value written out at every step: WebKit hands over no effect it
@@ -144,12 +146,17 @@ export class Motions {
     return this._effects.get(el)?.[property] !== undefined;
   }
 
-  /** Has all of it go on by another clock, from where that stands. */
-  goOn(clock: Clock): void {
+  /**
+   * Has all of it go on by another clock, from where that stands.
+   *
+   * @param clock - The clock
+   * @param drawnBy - What of the move's time was over as the next view was drawn
+   */
+  goOn(clock: Clock, drawnBy: number): void {
     for (const [el, own] of [...this._effects]) {
       for (const property of ['transform', 'opacity'] as const) {
         const way = own[property] && this._ways.get(own[property]);
-        if (way) this.play(el, property, way, clock);
+        if (way) this.play(el, property, way.waits ? { ...way, starts: drawnBy } : way, clock);
       }
     }
   }

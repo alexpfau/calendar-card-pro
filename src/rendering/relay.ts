@@ -111,7 +111,7 @@ const SHARED = ['.date-navigation', '.month-weekdays', TITLE] as const;
  */
 const OPENS_BY = 0.21;
 const CLOSES_BY = 0.15;
-const CLOSES_IN_BY = 0.25;
+const CLOSES_IN_BY = 0.23;
 /** What turned around is itself again early. */
 const AGAIN = 0.3;
 /** When the heading changes hands: what stood there is gone before anything else shows. */
@@ -119,8 +119,6 @@ const HEADING_GOES = { ends: 0.33, isEven: true } as const;
 const HEADING_COMES = { starts: 0.33, ends: 0.6 } as const;
 /** By when a week has turned into the same in the other view, or its dates would be there twice. */
 const CROSSED = 0.45;
-/** When a day's tile shrinks away in a month that doesn't have the day selected. */
-const TILE_GOES = { starts: CLOSES_BY, ends: CROSSED } as const;
 /** From where in a move an all-day row shows: last, as its day has nearly come to rest. */
 const ALL_DAY = 0.5;
 
@@ -128,7 +126,7 @@ const ALL_DAY = 0.5;
  * Whether what a browser takes over begins late by as long as the frame that hands it over takes to paint,
  * as in WebKit. It then ends as much later than the page is told.
  */
-const STARTS_LATE = typeof window !== 'undefined' && 'GestureEvent' in window;
+const startsLate = (): boolean => 'GestureEvent' in window;
 /** No color of its own. */
 const BARE_COLOR = /^(transparent|rgba\(.*,\s*0\))?$/;
 
@@ -240,6 +238,9 @@ export class Relay {
     clock: this._clock,
     since: 0,
   };
+  /** Whether a frame has shown the next view, and what of the move's time was over as it was drawn for that. */
+  private _isSeen = false;
+  private _drawnBy = 0;
   /** What of the view drawn leaves, and what of that to take out of the card. */
   private _going: Side[] = [];
   private _plan: Plan<Side> | null = null;
@@ -425,6 +426,7 @@ export class Relay {
     const root = this._host.root();
     if (this._phase !== 'leaving') return;
     this._seen = { clock: this._clock, since: this._began };
+    this._isSeen = false;
     this._speedUp();
     if (!plan || !root) return;
     this._plan = null;
@@ -437,8 +439,6 @@ export class Relay {
     // Before anything plays there: from here on what ends the move finds the card's elements in it.
     this._fresh = { view: sourceOf(move), to: targetOf(move), layer };
     this._left.push(this._fresh);
-    // Nothing faded until now, and would otherwise be half gone at once.
-    const starts = this._clock.timeAt(0);
     for (const { el, group } of layer.movers) {
       const { goes } = group;
       if (goes) {
@@ -449,7 +449,7 @@ export class Relay {
       if (group.fades) {
         el.style.zIndex = '1';
         const ends = group.fades === 'along' ? 1 : CROSSED;
-        layer.motions.play(el, 'opacity', fades(1, 0, { starts, ends }), this._clock);
+        layer.motions.play(el, 'opacity', fades(1, 0, { ends, waits: true }), this._clock);
       }
     }
     for (const { box, inner, cut } of layer.cuts) {
@@ -460,7 +460,8 @@ export class Relay {
     // First of a day to go, as it was the last to come.
     for (const el of allDay) {
       if (el.getRootNode() === root) continue;
-      layer.motions.play(el, 'opacity', fades(1, 0, { starts, ends: CROSSED }), this._clock);
+      const within = { ends: CROSSED, waits: true };
+      layer.motions.play(el, 'opacity', fades(1, 0, within), this._clock);
     }
     layer.copies.forEach((copy, at) => {
       const from = this._headed.get(plan.copies[at].el) ?? 1;
@@ -509,10 +510,11 @@ export class Relay {
       const paints = performance.now();
       // Drawn once more after this, it goes on from there.
       this._seen = { clock: this._clock, since: paints };
+      this._isSeen = true;
       this._after(0, () => {
         const now = performance.now();
         this._took[target] = now - this._setOut;
-        this._paints[target] = STARTS_LATE ? now - paints : 0;
+        this._paints[target] = startsLate() ? now - paints : 0;
         this._phase = 'entering';
         const motions = [this._motions, ...this._left.map(({ layer }) => layer.motions)];
         this._endWith(
@@ -1042,6 +1044,7 @@ export class Relay {
     const { clock, since } = this._seen;
     const paints = this._paints[targetOf(this._move!)] ?? 0;
     this._clock = goingOn(clock, performance.now() - since + paints);
+    if (!this._isSeen) this._drawnBy = this._clock.timeAt(0);
   }
 
   /** Has the view just drawn join in where the clock is. */
@@ -1061,8 +1064,13 @@ export class Relay {
     const taken =
       move.over === 'month' || back ? [] : goesOn.flatMap(({ el, day }) => (day ? [el] : []));
     const fading: Array<readonly [HTMLElement, Omit<Way, 'at'>?]> = [];
+    // What fades begins as the view is handed over, or it would be half there or half gone at once.
     const fade = (els: readonly HTMLElement[], within?: Omit<Way, 'at'>) =>
-      els.forEach((el) => around(el, taken).forEach((each) => fading.push([each, within])));
+      els.forEach((el) =>
+        around(el, taken).forEach((each) =>
+          fading.push([each, { starts: this._drawnBy, ...within }]),
+        ),
+      );
     fade(this._all(OWN), HEADING_COMES);
     if (this._words !== carried.title) fade(this._all(TITLE), HEADING_COMES);
     if (!back) {
@@ -1095,7 +1103,7 @@ export class Relay {
       isStatic: getComputedStyle(el).position === 'static',
     }));
     // All of it is read by now, so nothing written below is measured again.
-    for (const each of this._left) each.layer.motions.goOn(this._clock);
+    for (const each of this._left) each.layer.motions.goOn(this._clock, this._drawnBy);
     this._openGround();
     // The dashboard moved the card for what comes. What leaves stays where it is on the screen.
     if (!near(by)) for (const each of this._left) each.layer.shift(-by);
@@ -1172,7 +1180,7 @@ export class Relay {
         const rests = Number(/matrix\((-?[\d.e-]+),/.exec(transform)?.[1] ?? 1);
         const from = move.over === 'month' ? 1 : 0;
         if (rests !== from) {
-          const within = move.into ? { ends: CROSSED } : TILE_GOES;
+          const within = { starts: this._drawnBy, ends: CROSSED };
           const at = (gone: number) =>
             `translate(-50%, -50%) scale(${from + (rests - from) * gone})`;
           goes.push({

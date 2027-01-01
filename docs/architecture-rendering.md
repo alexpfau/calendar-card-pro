@@ -1043,13 +1043,13 @@ state on the card and nowhere else.
     tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none. An effect stops
     for good in WebKit once its element is in another place, so each is made anew there in the same task.
   - **A slow draw.** Until the view that comes is drawn there is nothing under what leaves. So that slows down all
-    along, and never comes further than about a fifth of the way, or a little over a quarter from the sides, however long
+    along, and never comes further than a fifth of the way, or about a quarter from the sides, however long
     the draw takes (`waiting`): the first of a card takes longest. How long it took last time only says how fast it sets out. With the draw everything is played
     anew, from where it is by then and at its own pace (`goingOn`, `Motions.goOn`), and once more where the card draws
-    again. So nothing that plays is changed while the page is busy, and nothing is refused.
+    again. What fades with the draw begins to only then. So nothing that plays is changed while the page is busy, and nothing is refused.
   - **No effect is told when it began.** The browser says so itself, with the frame that first shows it. WebKit takes over
     an effect as it ticks the page's animations, which it skips in a frame right after another, but never for one that is
-    still pending. It also begins late by as long as that frame takes to paint (`STARTS_LATE`), so the end waits as long.
+    still pending. It also begins late by as long as that frame takes to paint (`startsLate`), so the end waits as long.
   - **What both views draw** goes from where the one has it to where the other does (`_carry`, `_goOn`): each date of the
     week by its day, the weekdays, the title where it says the same, and ‹ ⌂ ›. A week of Month is the same week over the
     day and crosses over as one. Any other view's date is handed over at once and passes over what still leaves (`_hand`),
