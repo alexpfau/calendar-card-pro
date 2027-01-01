@@ -1393,6 +1393,72 @@ describe('a relay', () => {
     });
   });
 
+  describe('takes each weekday from its column’s end to the middle of its date', () => {
+    const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    /** A band of them, each name so far from its column's start, and 20 px wide. */
+    const band = (className: string, top: number, from: number) =>
+      `<div class="month-weekdays ${className}" ${box(`0 ${top} 350 20`)}>${NAMES.map(
+        (name, at) => `<div class="month-weekday" data-ink="${at * 50 + from}">${name}</div>`,
+      ).join('')}</div>`;
+    const month = MONTH.replace(/<div class="month-weekdays".*?<\/div>/, band('', 50, 25));
+    const grid = GRID.replace('<div class="week-row"', `${band('week-band', 50, 15)}$&`);
+    /** How far from its place each comes, and where it ends. */
+    const names = () =>
+      of('.month-weekday').map(({ way }) => [
+        Number(/\((-?[\d.]+)px/.exec(String(way[0]))![1]),
+        way[way.length - 1],
+      ]);
+
+    beforeEach(() => {
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) {
+        const cell = this.startContainer as HTMLElement;
+        const moved = live().find(({ on, property }) => on === cell && property === 'transform');
+        const at = /\((-?[\d.]+)px/.exec(String(moved?.at(performance.now() - moved.startTime!)));
+        return new DOMRect(Number(cell.dataset.ink ?? 0) + Number(at?.[1] ?? 0), 50, 20, 20);
+      });
+      draw(month);
+    });
+
+    it.each([
+      ['in', INTO, month, grid, 10],
+      ['back', BACK, grid, month, -10],
+    ] as const)('on the way %s', async (_way, move, from, to, by) => {
+      draw(from);
+      relay.begin(move);
+      await heldFor();
+      draw(to);
+      // All of it but what the move had behind it as the view was drawn, as the dates have.
+      const comes = names();
+      expect(comes).toEqual(NAMES.map(() => [expect.closeTo(by, 0), 'translate(0px, 0px)']));
+      relay.stop();
+      expect(names()).toEqual([]);
+    });
+
+    it('from where it is where the move turns around', async () => {
+      relay.begin(INTO);
+      await heldFor();
+      draw(grid);
+      await frame();
+      await vi.advanceTimersByTimeAsync(250);
+      relay.begin(BACK);
+      await heldFor();
+      draw(month);
+      const [[x]] = names();
+      // Ten pixels at rest, of which it had come some of the way.
+      expect(x).toBeLessThan(0);
+      expect(x).toBeGreaterThan(-9.5);
+    });
+
+    it('and leaves it where it stood in the middle before', async () => {
+      const narrow = month.replace(/data-ink="(\d+)"/g, (_all, ink) => `data-ink="${ink - 10}"`);
+      draw(narrow);
+      relay.begin(INTO);
+      await heldFor();
+      draw(grid);
+      expect(names()).toEqual([]);
+    });
+  });
+
   describe('is over in the end', () => {
     const rests = () => [relay.runs, relay.settled, relay.held, live(), layers()];
     const over = [false, null, null, [], 0];

@@ -104,6 +104,8 @@ const AT_EDGE = '.month-weekdays, .grid-axis, .with-lanes > .lane-header';
 const ALL_DAY_ROW = '.grid-allday-row';
 /** What both views draw, though not in the same place where the heading wraps in one of them. */
 const SHARED = ['.date-navigation', '.month-weekdays', TITLE] as const;
+/** One of the weekdays. */
+const WEEKDAY = '.month-weekday';
 
 /** The tray of a week under weekdays, which reaches up behind those. */
 const TRAY = '.week-tray';
@@ -199,6 +201,8 @@ interface Carried {
   readonly dates: ReadonlyMap<string, Stand>;
   /** The parts of the heading and the weekdays, by selector. */
   readonly shared: ReadonlyMap<string, DOMRect>;
+  /** The middle of each weekday's name. */
+  readonly names: readonly number[];
   readonly title: string;
   /** Where the card stood on the screen, which may move for the day it opens. */
   readonly top: number;
@@ -378,11 +382,13 @@ export class Relay {
     this._setOut = performance.now();
     const closesBy = this._splits.get(keyOf(move))?.isSideways ? CLOSES_IN_BY : CLOSES_BY;
     this._clock = waiting(took, move.into ? OPENS_BY : closesBy);
+    // As they are seen: nothing brings those home from where a move still under way has them.
+    const names = this._all(WEEKDAY).map(middleOf);
     // At rest: a view that is still coming in leaves from its place, though not from where it is seen.
     this.atRest(() => {
       this._going = this._away(area, view, move);
       this._cuts = this._cutsOf(this._going);
-      this._carried = this._carry(area, view, move);
+      this._carried = { ...this._carry(area, view, move), names };
       this._plan = this._planOf(area);
       const { left, top } = this._cardBox;
       this._port = moved(portOf(area), -left, -top);
@@ -814,7 +820,7 @@ export class Relay {
   }
 
   /** What the next view goes on with, and where it stands. */
-  private _carry(area: HTMLElement, view: View, move: Move): Carried {
+  private _carry(area: HTMLElement, view: View, move: Move): Omit<Carried, 'names'> {
     const dates = new Map<string, Stand>();
     const found = this._dates(area, view, move);
     for (const [day, el] of found) dates.set(day, standOf(el));
@@ -1261,6 +1267,14 @@ export class Relay {
       const at = { x: holds ? 0 : x, y };
       if (!near(at.x) || !near(at.y)) goes.push({ el, comes: homeFrom(at) });
     }
+    // A wide month has each name at its column's end, the week over a day over the middle of its date.
+    const names = this._all(WEEKDAY);
+    if (names.length !== carried.names.length) return goes;
+    names.forEach((el, at) => {
+      if (move.under === 'month' && area.contains(el)) return;
+      const x = carried.names[at] - middleOf(el);
+      if (!near(x)) goes.push({ el, comes: homeFrom({ x, y: 0 }) });
+    });
     return goes;
   }
 
@@ -1409,6 +1423,14 @@ export class Relay {
     this._dropVeil();
   }
 }
+
+/** The middle of what is written in something, wherever that is in it. */
+const middleOf = (el: HTMLElement): number => {
+  const words = document.createRange();
+  words.selectNodeContents(el);
+  const { left, right } = words.getBoundingClientRect();
+  return (left + right) / 2;
+};
 
 /** What of an area shows, which moves as one. */
 const childrenIn = (area: HTMLElement, port: Box): HTMLElement[] =>

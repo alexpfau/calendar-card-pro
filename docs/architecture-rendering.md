@@ -1060,7 +1060,8 @@ state on the card and nowhere else.
     an effect as it ticks the page's animations, which it skips in a frame right after another, but never for one that is
     still pending. It also begins late by as long as that frame takes to paint (`startsLate`), so the end waits as long.
   - **What both views draw** goes from where the one has it to where the other does (`_carry`, `_goOn`): each date of the
-    week by its day, the weekdays, the title where it says the same, and ‹ ⌂ ›. A week of Month is the same week over the
+    week by its day, the weekdays, each name by its own middle since a wide month has it at its column's end, the title where
+    it says the same, and ‹ ⌂ ›. A week of Month is the same week over the
     day and crosses over as one. Any other view's date is handed over at once and passes over what still leaves (`_hand`),
     and the rest of the week comes last. The way back, the mode button and a day's
     facts belong to one view, and what stood there is gone before anything else shows. A day's all-day row comes last
