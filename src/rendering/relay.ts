@@ -202,8 +202,8 @@ export class Relay {
   private _headed = new Map<HTMLElement, number>();
   /** What plays on the card itself. */
   private readonly _motions = new Motions();
-  /** The card's ground, closing over the sheet that leaves, and where its edges meet. */
-  private _ground: { readonly pane: HTMLElement; readonly at: number } | null = null;
+  /** The card's ground, closing over the sheet that leaves. */
+  private _ground: HTMLElement | null = null;
   /** What that sheet is seen through. */
   private _port: DOMRect | null = null;
   private readonly _closing = new Motions();
@@ -786,19 +786,17 @@ export class Relay {
 
   /**
    * Has the card's ground close in over the sheet from both edges, before what comes to lie on it is drawn
-   * too: until then little else would move, and nothing at all where the sheet has no way to go. It is all
-   * that covers the sheet, to the end, so its edges go on as they went.
+   * too: until then little else would move, and nothing at all where the sheet has no way to go. Once that
+   * is drawn it goes on with it, by the same edges, and nothing else that moves covers the sheet.
    */
   private _closeGround({ leg, date }: Move): void {
     const card = this._all('ha-card')[0];
     const split = this._splitOf(leg, date);
     const port = this._port;
-    // Where that is known only now, or stands elsewhere than it did.
-    if (!card || !port || !split || (this._ground && near(this._ground.at - split.at))) return;
+    const ground = card && split ? gapGround(card) : '';
+    const on = card?.getBoundingClientRect();
     this._openGround();
-    const ground = gapGround(card);
-    if (!ground) return;
-    const on = card.getBoundingClientRect();
+    if (!card || !on || !port || !split || !ground) return;
     const pane = document.createElement('div');
     pane.style.cssText = `position:absolute;overflow:hidden;pointer-events:none;z-index:1;left:${
       port.left - on.left - card.clientLeft
@@ -830,7 +828,7 @@ export class Relay {
     const first = card.firstElementChild;
     if (first?.classList.contains('gap-copies')) first.after(pane);
     else card.prepend(pane);
-    this._ground = { pane, at: split.at };
+    this._ground = pane;
   }
 
   /**
@@ -838,8 +836,8 @@ export class Relay {
    * to cut it there.
    */
   private _fadeSheet({ movers, motions }: LeavingLayer<Side>): void {
-    const { start, lasts } = this._clock;
-    const starts = clamp((performance.now() - start) / lasts, { least: 0, most: 0.9 });
+    const { start, timeAt } = this._clock;
+    const starts = clamp(timeAt(performance.now() - start), { least: 0, most: 0.9 });
     const ends = Math.min(1, starts + AGAIN);
     for (const { el, group } of movers) {
       if (!group.fades) motions.play(el, 'opacity', fades(1, 0, { starts, ends }), this._clock);
@@ -848,7 +846,7 @@ export class Relay {
 
   private _openGround(): void {
     this._closing.cancel();
-    this._ground?.pane.remove();
+    this._ground?.remove();
     this._ground = null;
   }
 
@@ -957,7 +955,7 @@ export class Relay {
     if (back) this._drop(back.left);
     if (move.into) return;
     // Over the ground, and the sheet that leaves, which lie first in the card.
-    if (this._ground) this._ground.pane.style.zIndex = '0';
+    if (this._ground) this._ground.style.zIndex = '0';
     this._write(area, 'isolation', 'isolate');
     const names = view === 'month' ? area.querySelector<HTMLElement>('.month-weekdays') : null;
     if (!names) return;

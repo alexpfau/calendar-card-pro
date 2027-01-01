@@ -518,6 +518,8 @@ describe('a relay', () => {
       draw(GRID);
       relay.stop();
       const before = effects.length;
+      // What is played with the month is set ahead by as long as that takes to paint.
+      relay['_paints'].month = 30;
       relay.begin({ ...BACK, date });
       const strips = effects.slice(before).filter(({ on }) => on.style.background !== '');
       expect(strips.map((each) => ends(each)[1])).toEqual(['translateY(0px)', 'translateY(0px)']);
@@ -525,15 +527,16 @@ describe('a relay', () => {
         expect(px(each.way[0]) / goes[at]).toBeGreaterThan(0.93);
         expect(px(each.way[0]) / goes[at]).toBeLessThan(1);
       });
-      // The weeks come to lie on it: it goes on as it went, and nothing else covers the day.
-      const went = strips.map(({ on, way }) => [on, way]);
+      // The weeks come to lie on it: it goes on by the same edges, in step with them, and nothing else
+      // covers the day, however often the card draws before a frame.
+      const went = strips.map(({ way }) => [way[0], way[way.length - 1]]);
       await heldFor();
       draw(MONTH);
       draw(MONTH);
-      expect(strips.map(({ on, way, playState }) => [on, way, playState])).toEqual(
-        went.map((each) => [...each, 'running']),
-      );
-      expect(grounds()).toEqual(strips.map(({ on }) => on));
+      const goesOn = live().filter(({ on }) => grounds().includes(on));
+      expect(goesOn.map(ends)).toEqual(went);
+      expect(grounds()).toHaveLength(2);
+      for (const each of goesOn) expect(each.startTime).toBe(of('#week-2')[0].startTime);
       // Over the day, and under the weeks.
       expect([...card.children].map(({ className }) => className).slice(0, 2)).toEqual([
         'gap-copies',
@@ -566,6 +569,7 @@ describe('a relay', () => {
     it('has the day fade where one sees through the card and it could not be cut in time', async () => {
       draw(GRID);
       relay['_splits'].clear();
+      relay['_took'].month = 250;
       relay.begin(BACK);
       await heldFor();
       const day = () =>
@@ -576,13 +580,16 @@ describe('a relay', () => {
       const layer = card.querySelector('.gap-copies')!.shadowRoot!;
       expect(layer.querySelector('.grid-container')).not.toBeNull();
       expect(day()).toEqual([]);
-      await vi.advanceTimersByTimeAsync(200);
+      // As long as the last draw took, which the clock runs slowly through.
+      await vi.advanceTimersByTimeAsync(250);
       draw(MONTH);
       const [fading] = day();
-      const gone = 200 / fading.effect.getTiming().duration;
-      const at = (share: number) => Number(fading.way[Math.round(share * (fading.way.length - 1))]);
-      expect([at(0), at(gone - 0.05), at(1)]).toEqual([1, 1, 0]);
-      expect(at(gone + 0.35)).toBe(0);
+      const { duration } = fading.effect.getTiming();
+      const at = (time: number) =>
+        Number(fading.way[Math.round((time / duration) * (fading.way.length - 1))]);
+      expect([at(0), at(230), at(duration)]).toEqual([1, 1, 0]);
+      expect(at(400)).toBeLessThan(0.9);
+      expect(at(560)).toBeLessThan(0.1);
     });
 
     it('has none fade where it was', async () => {
