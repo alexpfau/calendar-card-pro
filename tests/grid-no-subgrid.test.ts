@@ -340,23 +340,20 @@ describe('the axis track the boxes repeat, without subgrids (#1826)', () => {
     expect(head.style.gridTemplateColumns).toMatch(/^48px /);
     expect(observerOf(grid).observed).not.toContain(grid.querySelector(':scope > .grid-axis'));
   });
-
-  it("reads nothing of the grid's style where the browser has subgrids", async () => {
-    const { card, grid } = await mount({ time_grid: { day_spacing: '5%' } });
-    const read = vi.spyOn(grid.style, 'getPropertyValue');
-    observerOf(grid).fire();
-    card.requestUpdate();
-    await card.updateComplete;
-    expect(read).not.toHaveBeenCalled();
-    expect(layout.columnReads).toBe(0);
-  });
 });
 
-describe('the gutter, without subgrids (#1826)', () => {
+/**
+ * Without subgrids, and with them wherever the gutter isn't written in plain pixels: WebKit hands a
+ * percentage on to a subgrid as no gutter, and days that slide resolve it against all of them.
+ */
+describe.each([
+  ['without subgrids (#1826)', false],
+  ['with subgrids', true],
+])('the gutter, %s', (_name, supported) => {
   const GAP_PX = '--calendar-card-grid-gap-px';
 
   it('is resolved once, in pixels, and the grid and every box take that', async () => {
-    subgrid.supported = false;
+    subgrid.supported = supported;
     const { grid } = await mount({ time_grid: { day_spacing: '5%' } });
     expect(grid.style.getPropertyValue(GAP_PX)).toBe('48.6px');
     expect(grid.style.columnGap).toBe('var(--calendar-card-grid-gap-px, 5%)');
@@ -366,7 +363,7 @@ describe('the gutter, without subgrids (#1826)', () => {
   });
 
   it('updates from the probe alone when a theme changes the gutter, and releases it on removal', async () => {
-    subgrid.supported = false;
+    subgrid.supported = supported;
     layout.gutter = () => '12px';
     const { card, grid } = await mount({ time_grid: { day_spacing: 'var(--theme-gap)' } });
     const observer = observerOf(grid);
@@ -388,7 +385,7 @@ describe('the gutter, without subgrids (#1826)', () => {
   });
 
   it('releases the probe when a pixel gutter replaces a non-literal gutter', async () => {
-    subgrid.supported = false;
+    subgrid.supported = supported;
     const { card, grid } = await mount({ time_grid: { day_spacing: '5%' } });
     const observer = observerOf(grid);
     const probe = observer.observed.find(
@@ -404,13 +401,16 @@ describe('the gutter, without subgrids (#1826)', () => {
       time_grid: { day_spacing: '12px' },
     });
     await card.updateComplete;
-    expect(grid.style.getPropertyValue(GAP_PX)).toBe('12px');
+    expect(grid.style.columnGap).toBe(
+      supported ? '12px' : 'var(--calendar-card-grid-gap-px, 12px)',
+    );
+    expect(grid.style.getPropertyValue(GAP_PX)).toBe(supported ? '' : '12px');
     expect(probe!.isConnected).toBe(false);
     expect(observer.observed).not.toContain(probe);
   });
 
   it('follows a new width of the events area, and is at least 0', async () => {
-    subgrid.supported = false;
+    subgrid.supported = supported;
     const { grid } = await mount({ time_grid: { day_spacing: '5%' } });
     layout.gutter = () => '30px';
     observerOf(grid).fire();
@@ -421,7 +421,7 @@ describe('the gutter, without subgrids (#1826)', () => {
   });
 
   it('is 0 where it resolves to nothing, as a column gap is, never the width of the area', async () => {
-    subgrid.supported = false;
+    subgrid.supported = supported;
     const { grid } = await mount({ time_grid: { day_spacing: 'var(--missing)' } });
     expect(grid.style.getPropertyValue(GAP_PX)).toBe('0px');
   });
@@ -518,40 +518,57 @@ describe('the gutter, without subgrids (#1826)', () => {
     expect(grid.style.getPropertyValue(GAP_PX)).toBe('48.6px');
   });
 
-  it('is taken as written in pixels, laying nothing out, however often the card updates', async () => {
-    subgrid.supported = false;
-    const { card, grid } = await mount({ time_grid: { day_spacing: '12px' } });
-    for (let at = 0; at < 5; at += 1) {
-      card.requestUpdate();
-      await card.updateComplete;
-    }
-    expect(grid.style.getPropertyValue(GAP_PX)).toBe('12px');
-    expect(layout.probes).toBe(0);
-  });
+  it.each(['12px', '.5px'])(
+    'is taken as written in pixels, laying nothing out, however often the card updates: %s',
+    async (gutter) => {
+      subgrid.supported = supported;
+      const { card, grid } = await mount({ time_grid: { day_spacing: gutter } });
+      for (let at = 0; at < 5; at += 1) {
+        card.requestUpdate();
+        await card.updateComplete;
+      }
+      expect(grid.style.getPropertyValue(GAP_PX)).toBe(supported ? '' : gutter);
+      expect(layout.probes).toBe(0);
+    },
+  );
 
   it('places the day rules, which would otherwise resolve a percentage against their day', async () => {
-    const rules = {
+    subgrid.supported = supported;
+    const { grid } = await mount({
       time_grid: { day_spacing: '5%' },
       week_separator_width: '3px',
       days_to_show: 7,
-    };
-    const margin = (grid: HTMLElement) =>
-      grid.querySelector<HTMLElement>('.grid-separator')!.style.marginInlineStart;
-    subgrid.supported = false;
-    expect(margin((await mount(rules)).grid)).toMatch(
+    });
+    expect(grid.querySelector<HTMLElement>('.grid-separator')!.style.marginInlineStart).toMatch(
       /^calc\(-0\.5 \* \(var\(--calendar-card-grid-gap-px, 5%\) \+ \d+px\)\)$/,
     );
-    document.body.replaceChildren();
-    subgrid.supported = true;
-    expect(margin((await mount(rules)).grid)).toMatch(/^calc\(-0\.5 \* \(5% \+ \d+px\)\)$/);
   });
+});
 
-  it('is left as written where the browser has subgrids', async () => {
-    const { grid } = await mount({ time_grid: { day_spacing: '5%' } });
-    expect(grid.style.columnGap).toBe('5%');
-    expect(grid.style.getPropertyValue(GAP_PX)).toBe('');
-    expect(grid.style.getPropertyValue('--calendar-card-grid-gutter')).toBe('');
-  });
+describe('a gutter in pixels, with subgrids', () => {
+  it.each(['12px', '0.5px', '.5px', '+12px', '1e1px', '12PX'])(
+    'is left in the markup as written, day rules included, with nothing laid out or written: %s',
+    async (gutter) => {
+      const { card, grid } = await mount({
+        time_grid: { day_spacing: gutter },
+        week_separator_width: '3px',
+        days_to_show: 7,
+      });
+      // The markup writes its own style again with each update, and nothing beside it.
+      const set = vi.spyOn(grid.style, 'setProperty');
+      observerOf(grid).fire();
+      card.requestUpdate();
+      await card.updateComplete;
+      expect(set.mock.calls.filter(([name]) => /-px$|gutter/.test(name))).toEqual([]);
+      expect([layout.probes, layout.columnReads]).toEqual([0, 0]);
+      expect(grid.style.columnGap).toBe(gutter);
+      expect(grid.getAttribute('style')).not.toMatch(/grid-gap-px|grid-gutter|grid-axis-px/);
+      const { marginInlineStart } = grid.querySelector<HTMLElement>('.grid-separator')!.style;
+      expect(marginInlineStart.startsWith(`calc(-0.5 * (${gutter} + `), marginInlineStart).toBe(
+        true,
+      );
+    },
+  );
 });
 
 /** Lays elements out at these heights, as a browser would report them. */
