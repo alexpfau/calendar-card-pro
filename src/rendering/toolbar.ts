@@ -1651,6 +1651,15 @@ function renderHeadingText(heading: MonthHeadingText): Array<TemplateResult | st
   );
 }
 
+/** The same words with the plain ones in spans as well, as the title Month and Day share draws them. */
+function renderTitleText(heading: MonthHeadingText): TemplateResult[] {
+  return heading.map((part) =>
+    part.month
+      ? html`<span class="toolbar-month-name">${part.text}</span>`
+      : html`<span>${part.text}</span>`,
+  );
+}
+
 /** Changes the words of a heading drawn, for as long as it is; none before that. */
 export interface HeadingWords {
   say?: (text: MonthHeadingText) => void;
@@ -1659,11 +1668,15 @@ export interface HeadingWords {
 /** A heading's words that change between draws as well, as a reader scrolls on through the months. */
 const changingWords = directive(
   class extends AsyncDirective {
-    render(text: MonthHeadingText, words: HeadingWords) {
+    render(
+      text: MonthHeadingText,
+      words: HeadingWords,
+      draw: (heading: MonthHeadingText) => unknown,
+    ) {
       words.say = (next) => {
-        if (this.isConnected) this.setValue(renderHeadingText(next));
+        if (this.isConnected) this.setValue(draw(next));
       };
-      return renderHeadingText(text);
+      return draw(text);
     }
   },
 );
@@ -1720,9 +1733,10 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     aria-live=${live(heading.unsaid ? 'off' : 'polite')}
     >${TextDirection.inLanguageDirection(heading.said ?? heading.range, heading.languageMark ?? '')}</span
   >`;
+  const draw = heading.sharedTitle ? renderTitleText : renderHeadingText;
   const drawn = heading.words
-    ? changingWords(heading.text, heading.words)
-    : renderHeadingText(heading.text);
+    ? changingWords(heading.text, heading.words, draw)
+    : draw(heading.text);
   // A shorter form is only drawn; the full one is what the button is called and what is read out.
   const words =
     heading.spoken === undefined
@@ -1771,11 +1785,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
           aria-describedby="toolbar-range-text"
         >
           <bdi class="toolbar-month-text" aria-hidden=${heading.spoken ? 'true' : nothing}
-            ><span class="toolbar-month-cap"></span>${heading.text.map((part) =>
-              part.month
-                ? html`<span class="toolbar-month-name">${part.text}</span>`
-                : html`<span>${part.text}</span>`,
-            )}</bdi
+            ><span class="toolbar-month-cap"></span>${drawn}</bdi
           >${
             heading.spoken === undefined
               ? nothing
@@ -1784,7 +1794,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         </span>
         ${picker}
       </span>
-      ${measure}${renderTitleModes(heading.titleModes ?? [])}${dates}
+      ${heading.reserve.length > 0 && !heading.after ? html`${reserve}${measure}` : measure}${renderTitleModes(heading.titleModes ?? [])}${dates}
     </div>`;
   }
 

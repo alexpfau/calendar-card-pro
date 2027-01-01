@@ -93,11 +93,6 @@ export class WeekRowController {
   /** The days the row stands over, whose every change of size is heard. */
   private _heard: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
-  /** Whether the row is drawn over the day it is due for. */
-  get shown(): boolean {
-    return !this._low;
-  }
-
   /** The first day of a day's week. */
   weekOf(day: Date): Date {
     return monthRowsStart(day, this._host.cardFirstWeekday());

@@ -1489,8 +1489,9 @@ const frameStyles = css`
     row-gap: 0;
   }
 
+  /* The month stands in full beside the chips, as everywhere else: the strip takes what it leaves. */
   .toolbar-heading.shared-title-row.chips-shown {
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) auto;
   }
 
   .shared-title-row .toolbar-identity {
@@ -1546,7 +1547,7 @@ const frameStyles = css`
     max-inline-size: calc(var(--month-title-budget, 100%) + 24px);
   }
 
-  .shared-month-title .toolbar-month-slot {
+  .shared-month-title :is(.toolbar-month-slot, .toolbar-month-reserve) {
     padding-inline-end: 24px;
     box-sizing: border-box;
   }

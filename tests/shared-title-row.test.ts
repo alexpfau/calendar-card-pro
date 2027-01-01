@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
-import { type Card, home, mount } from './helpers/dock-month';
+import { ANNA, type Card, home, mount } from './helpers/dock-month';
 import { cardStyles } from '../src/rendering/styles';
 
 const RULES = declarations(cardStyles.cssText).filter(({ at }) => at.length === 0);
@@ -83,5 +83,18 @@ describe('the heading row under a shared title', () => {
         selectors.some((selector) => selector.endsWith('> .toolbar-heading-end')),
     ).flatMap(({ selectors }) => selectors);
     expect(under).toEqual(['.toolbar-heading.wraps:not(.shared-title-row) > .toolbar-heading-end']);
+  });
+
+  it('leaves the month its full width beside the chips, which take what remains', async () => {
+    const card = await mount(
+      { view: 'month', toolbar: { show: true, legend: 'chips' }, entities: [ANNA, 'calendar.ben'] },
+      home(),
+    );
+    const row = card.shadowRoot!.querySelector('.toolbar-heading.chips-shown')!;
+    expect(styleOf(row, 'grid-template-columns')).toBe(
+      'minmax(max-content, 1fr) minmax(0, auto) auto',
+    );
+    // All of them stand before the controls, which no month moves: no room is kept for another.
+    expect(row.querySelector('.toolbar-month-reserve')).toBeNull();
   });
 });

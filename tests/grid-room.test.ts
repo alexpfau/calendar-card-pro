@@ -21,9 +21,9 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 beforeEach(startDays);
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-  stopDays();
+  await stopDays();
 });
 
 /** March 16, today at 10:00, and March 17, whose first event starts at 14:00. */
@@ -469,14 +469,56 @@ describe('where one day’s hours open', () => {
     expect(top()).toBe(0);
   });
 
-  it('leaves the days behind an opened one where they were scrolled', async () => {
+  it('keeps the hour in sight from several days to one of them, and back', async () => {
     const { card, area, scroll, top } = await opened({ days_to_show: 3 });
+    const back = () => card.click('.day-way-back');
+    // Nobody scrolled: before its first event, at 14:00.
+    await card.pressDate(17);
+    expect(top()).toBeGreaterThan(at(13));
+    await back();
+    expect(top()).toBe(0);
     area().scrollTop = 90;
     await card.pressDate(17);
     expect(card.day()).toBe('2026-03-17');
-    await scroll(200);
-    await card.click('.day-way-back');
+    expect(top()).toBeCloseTo(90, 1);
+    await back();
     expect(top()).toBe(90);
+    // Whichever of the two somebody scrolls.
+    await card.pressDate(17);
+    await scroll(200);
+    await back();
+    expect(top()).toBeCloseTo(200, 1);
+    // And the last one of them, not the one a day was left at before.
+    area().scrollTop = 120;
+    await card.pressDate(17);
+    expect(top()).toBeCloseTo(120, 1);
+    // Closed before the browser tells of the last scroll.
+    area().dispatchEvent(new Event('wheel'));
+    area().scrollTop = 240;
+    await back();
+    expect(top()).toBeCloseTo(240, 1);
+  });
+
+  it('keeps the hour in sight by the mode menu too', async () => {
+    const { card, area, scroll, top } = await opened({ days_to_show: 3 });
+    const pick = async (mode: string) => {
+      await card.click('.mode-button[aria-haspopup]');
+      await card.click(`.layout-menu-row[data-mode="${mode}"]`);
+    };
+    area().scrollTop = 90;
+    await pick('day');
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(1);
+    expect(top()).toBeCloseTo(90, 1);
+    await scroll(200);
+    await pick('days');
+    expect(card.root.querySelectorAll('.grid-day-body')).toHaveLength(3);
+    expect(top()).toBeCloseTo(200, 1);
+    // Nobody scrolls: each opens where it does.
+    area().scrollTop = 0;
+    await pick('day');
+    expect(top()).toBeGreaterThan(at(5));
+    await pick('days');
+    expect(top()).toBe(0);
   });
 
   it('brings a focused event back that went out of view as the hours began to scroll', async () => {

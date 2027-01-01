@@ -6,7 +6,7 @@
  * of day is a class or attribute change the stylesheet animates.
  *
  * Each tile carries its day's key (`Paging.pageKey`) on itself, so whatever looks for a day's tile
- * (`GapMotion`, the card's hold) reads it rather than working it out.
+ * (the relay, the card's hold) reads it rather than working it out.
  */
 
 import { type TemplateResult, html } from 'lit';

@@ -102,36 +102,6 @@ export function arrive(
   );
 }
 
-/**
- * Plays a step deeper into the card, or back out of it: what is drawn grows out of a point, as the card
- * at full size does, or settles down around one.
- *
- * @param element - What is drawn now
- * @param into - Whether the step is one deeper
- * @param at - The point, in the element's own pixels, or null for its middle
- * @returns The motion, or undefined where none plays
- */
-export function step(
-  element: HTMLElement,
-  into: boolean,
-  at: { readonly x: number; readonly y: number } | null,
-): Animation | undefined {
-  if (staysStill(element)) return undefined;
-  const transformOrigin = at ? `${at.x}px ${at.y}px` : 'center';
-  return begin(
-    element,
-    [
-      {
-        transform: `scale(${into ? UI.STEP_INTO_SCALE : UI.STEP_OUT_SCALE})`,
-        opacity: UI.ARRIVAL_OPACITY,
-        transformOrigin,
-      },
-      { transform: 'scale(1)', opacity: 1, transformOrigin },
-    ],
-    { duration: TIMING.STEP, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' },
-  );
-}
-
 /** Plays a switch from its button's physical side or fades where there is no direction. */
 export function arriveFrom(
   element: HTMLElement,

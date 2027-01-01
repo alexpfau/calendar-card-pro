@@ -4,15 +4,13 @@
  * single day goes along where it turns (`week-slide.ts`).
  */
 
-import { type GapAt, GapMotion } from './gap-motion';
 import { MotionOwner, type MotionTicket } from './motion-ticket';
-import type { StepClaim } from './owed-step';
 import type { WeekSlide } from './week-slide';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
-import { type SwitchSide, arrive, arriveFrom, step } from '../utils/switch-motion';
+import { type SwitchSide, arrive, arriveFrom } from '../utils/switch-motion';
 
 /** What stands under the toolbar's row: To-do, the calendar beside its lists, or the days alone. */
 const BODY = 'ha-card > :is(.todo-view, .todo-dock, .content-container)';
@@ -82,7 +80,7 @@ function atEnd<T>(motion: Motion | null, read: () => T): T {
     motion?.playState === 'running' || motion?.playState === 'paused' ? motion.currentTime : null;
   if (!motion || at === null) return read();
   // The longest of them; past its end a shorter one is at rest as well.
-  motion.currentTime = Constants.TIMING.STEP;
+  motion.currentTime = Constants.TIMING.SWIPE_ARRIVAL;
   try {
     return read();
   } finally {
@@ -105,32 +103,6 @@ function around(whole: HTMLElement, still: HTMLElement): HTMLElement[] {
     }
   }
   return parts;
-}
-
-/** A place in the days, in their own pixels, and where the days stood on the card as it was read. */
-export interface StepPlace {
-  readonly x: number;
-  readonly y: number;
-  readonly days: { readonly left: number; readonly top: number };
-}
-
-/**
- * A point of what moves in one of its parts, so all of them grow out of the same one.
- *
- * @param part - The part
- * @param whole - What moves
- * @param at - The point, in the whole's own pixels, or null for its middle
- * @returns The point in the part's own pixels, which may lie outside it
- */
-function pointIn(
-  part: HTMLElement,
-  whole: HTMLElement,
-  at: { readonly x: number; readonly y: number } | null,
-): { x: number; y: number } {
-  const { left, top, width, height } = whole.getBoundingClientRect();
-  const own = part.getBoundingClientRect();
-  const { x, y } = at ?? { x: width / 2, y: height / 2 };
-  return { x: Math.round(left + x - own.left), y: Math.round(top + y - own.top) };
 }
 
 /**
@@ -187,8 +159,6 @@ export interface SwipeHost {
   dayLanesScroll(): boolean;
   endGesture(): void;
   isBeingEdited(): boolean;
-  /** Draws the card again, with everything it measures of what is drawn. */
-  measureAgain(): void;
   isInitialLoad(): boolean;
   pageRequested(): string | null;
   pageShown(): string | null;
@@ -198,10 +168,6 @@ export interface SwipeHost {
   gridSlides(): boolean;
   /** Which way those days came to the page just drawn, as they slid there: 0 where they did not. */
   gridCame(): -1 | 0 | 1;
-  /** Has the rows over Grid's hours stay at its top now, if they do (`ScrollController.pinNow`). */
-  pinHead(): void;
-  /** Whether the week over an opened day stays drawn (`WeekRow.shown`). */
-  weekShown(): boolean;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** Whether a month turns by sliding up or down, whatever turns it (`MonthController.turnsDown`). */
@@ -262,132 +228,30 @@ export class SwipeController {
 
   readonly motionOwner = new MotionOwner();
 
-  private _owed: StepClaim | null = null;
-  private _draw: { readonly before: number; through: number } | null = null;
-
-  private readonly _gap = new GapMotion(
-    {
-      renderRoot: () => this._host.renderRoot(),
-      pinHead: () => this._host.pinHead(),
-      weekShown: () => this._host.weekShown(),
-    },
-    this.motionOwner,
-  );
-
-  /** What the next draw waits for, a frame at most: the gap's copies on their way to the browser. */
-  get gapHeld(): Promise<void> | null {
-    return this._gap.handedOver;
-  }
-
-  /** Keeps the draw's own arrivals below the owed step, as before legacy ticketing. */
-  draw(run: () => void): void {
-    const before = this.motionOwner.revision;
-    this._draw = { before, through: before };
-    try {
-      run();
-    } finally {
-      this._draw = null;
-    }
-  }
-
-  /** Claims the step even when there is no gap, or the gap declined to open. */
-  claimStep(into: boolean, gap?: GapAt): StepClaim {
-    const ticket = gap && this.startGap(into, gap) ? this.motionOwner.current : null;
-    return (this._owed = { revision: this.motionOwner.revision, ticket });
-  }
-
-  /** Has a month open around a day, or close, before the card draws that. */
-  startGap(into: boolean, at: GapAt): boolean {
-    if (this._host.isBeingEdited()) return false;
-    this.swipeArrival = null;
-    this.bodyArrival = undefined;
-    return this.motionOwner.wrap(
-      (ticket) => this._gap.start(ticket, into, at),
-      () => this._gap.release(),
-      !into ? () => this._gap.interruptedGridOpening() : undefined,
-    );
-  }
-
   /**
-   * Ends whatever moves or waits to, as another view comes in (`Relay`): a step back from a day still
-   * under way, an arrival, or several days apart around one.
+   * Ends whatever moves or waits to, as another view comes in (`Relay`): an arrival, a spring-back or a
+   * change of view.
    */
   retire(): void {
     this._begun = null;
     this.bodyArrival = undefined;
     this.swipeArrival = null;
     this.formFade = false;
-    this._columnsGo = null;
-    this.forgetStep();
-    this._step?.cancel();
-    this._step = null;
     this.motionOwner.stop();
   }
 
   /** Ends what moves as the card leaves the page, is edited or is laid out anew. */
-  stopMotion(reason: 'disconnect' | 'edit' | 'layout'): void {
-    if (reason !== 'layout') this.forgetStep();
+  stopMotion(): void {
     this.motionOwner.stop();
   }
 
-  /** Takes back an owed step when its requested route no longer survives. */
-  forgetStep(): void {
-    this._owed = null;
-  }
-
-  private _legacy<T>(run: (ticket: MotionTicket) => T, arriving = false): T {
-    const before = this.motionOwner.revision;
-    const result = this.motionOwner.wrap(run, () => {
+  private _legacy<T>(run: (ticket: MotionTicket) => T): T {
+    return this.motionOwner.wrap(run, () => {
       const motion = this._swipeMotion;
       this._swipeMotion = null;
       motion?.cancel();
     });
-    const draw = this._draw;
-    if (arriving && draw?.through === before) draw.through = this.motionOwner.revision;
-    return result;
   }
-
-  /**
-   * Has several days of Grid give way to one, or come back, with the next draw, as a mode picked does.
-   *
-   * @param into - Whether one day comes
-   * @returns Whether it began
-   */
-  startColumns(into: boolean): boolean {
-    this._columnsGo = this.startGap(into, {}) ? this.motionOwner.current : null;
-    return this._columnsGo !== null;
-  }
-
-  /**
-   * After every draw, once the days stand and are scrolled where they will be: has several days and one
-   * change places, or ends a gap whose place has moved since.
-   */
-  syncGap(): void {
-    if (!this._columnsGo) {
-      this._gap.check();
-      return;
-    }
-    const ticket = this._columnsGo;
-    this._columnsGo = null;
-    this._gap.goOn(ticket);
-  }
-
-  /** Ends a gap whose place has moved, as the card may have another width. */
-  checkGap(): void {
-    this._gap.check();
-  }
-
-  /** Takes a step back without ending a replacement. */
-  dropStep(claim: StepClaim): void {
-    if (this._owed === claim) this._owed = null;
-    if (claim.ticket) this.motionOwner.end(claim.ticket);
-  }
-
-  /** Whether the next draw is the one a change between several days and one waits for. */
-  private _columnsGo: MotionTicket | null = null;
-
-  /** The step into what was opened or out of it while it plays (`playStep`). */
-  private _step: Motion | null = null;
 
   /** The change of view last begun, what moves in it, and how it begins again (`syncPieces`). */
   private _begun: {
@@ -747,46 +611,10 @@ export class SwipeController {
     return this._host.renderRoot()?.querySelector<HTMLElement>('.card-header') ?? null;
   }
 
-  /**
-   * The middle of something in the days, or the nearest place in them where it lies outside. A line as
-   * wide as its list has its words at its start.
-   *
-   * @param element - It
-   * @returns The place, or null where either has no box
-   */
-  stepPlace(element: HTMLElement): StepPlace | null {
-    const days = this._host.renderRoot()?.querySelector<HTMLElement>(DAYS);
-    return days ? atEnd(this._swipeMotion, () => this._placeInDays(days, element)) : null;
-  }
-
-  private _placeInDays(days: HTMLElement, element: HTMLElement): StepPlace | null {
-    const area = days.getBoundingClientRect();
-    const card = days.closest('ha-card')?.getBoundingClientRect();
-    const box = element.getBoundingClientRect();
-    if (area.width <= 0 || box.width <= 0) return null;
-    const within = (at: number, size: number) => Math.round(Math.min(Math.max(at, 0), size));
-    const inset = Math.min(box.width / 2, Constants.UI.STEP_WORDS);
-    const x = this._host.cardRightToLeft() ? box.right - inset : box.left + inset;
-    return {
-      x: within(x - area.left, area.width),
-      y: within((box.top + box.bottom) / 2 - area.top, area.height),
-      days: { left: area.left - (card?.left ?? 0), top: area.top - (card?.top ?? 0) },
-    };
-  }
-
   /** What stands now: read before a change, it says afterwards what is new. */
   get stands(): Stood {
     const title = this._title;
     return { body: this._body, title: atEnd(this._swipeMotion, () => this._placeOf(title)) };
-  }
-
-  /**
-   * What stands as a step is asked for. A change of view still at its first frame is over with that: a
-   * draw before the step plays begins it no more.
-   */
-  standsNow(): Stood {
-    this._begun = null;
-    return this.stands;
   }
 
   /** Where the title starts on the card. How it wraps from there is not its place. */
@@ -802,7 +630,7 @@ export class SwipeController {
   /** Whether a change of view is on its way in, its first frame still to come included. */
   get moves(): boolean {
     const state = this._swipeMotion?.playState;
-    return this._gap.runs || state === 'running' || state === 'paused';
+    return state === 'running' || state === 'paused';
   }
 
   /**
@@ -851,9 +679,8 @@ export class SwipeController {
   private _begin(
     stood: Stood,
     all: boolean,
-    play: (part: HTMLElement, whole: HTMLElement) => Animation | undefined,
+    play: (part: HTMLElement) => Animation | undefined,
     again: () => void,
-    arriving = false,
   ): { whole: HTMLElement; motion: Motion } | null {
     const moving = () => this._arriving(all ? null : stood.body);
     const whole = moving();
@@ -861,8 +688,8 @@ export class SwipeController {
     let parts: HTMLElement[] = [];
     const motion = this._legacy(() => {
       parts = this._pieces(stood, whole);
-      return this._playParts(parts, (part) => play(part, whole));
-    }, arriving);
+      return this._playParts(parts, play);
+    });
     if (!motion) return null;
     const pieces = () => {
       const now = moving();
@@ -900,7 +727,7 @@ export class SwipeController {
     parts: ReadonlyArray<HTMLElement>,
     play: (part: HTMLElement) => Animation | undefined,
   ): Motion | null {
-    return this._legacy(() => this._playParts(parts, play), true);
+    return this._legacy(() => this._playParts(parts, play));
   }
 
   private _playParts(
@@ -921,91 +748,20 @@ export class SwipeController {
    */
   queueBodyArrival(side?: SwitchSide, whole = false): void {
     this.swipeArrival = null;
-    this._columnsGo = null;
     const { stood } = this.bodyArrival ?? { stood: this.stands };
     this.bodyArrival = { side, stood, whole };
   }
 
   /** Plays before the paint of the new layout, without replaying on its later data updates. */
   syncBodyArrival(): boolean {
-    if (this._columnsGo) return true;
     const arrival = this.bodyArrival;
     if (!arrival) return false;
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return false;
     const { side, stood, whole } = arrival;
     const begin = (): boolean =>
-      this._begin(stood, whole, (part) => arriveFrom(part, side), begin, true) !== null;
+      this._begin(stood, whole, (part) => arriveFrom(part, side), begin) !== null;
     return begin();
-  }
-
-  /**
-   * Plays the step into a day opened in the card, or back out of it, over the days just drawn, the lists beside them with it where they came or went (`_arriving`).
-   *
-   * @param into - Whether it was opened
-   * @param at - Where in the days, or null for the middle
-   * @param stood - What stood before (`stands`)
-   * @param claim - The ownership recorded when this step was asked for
-   */
-  playStep(into: boolean, at: StepPlace | null, stood: Stood, claim: StepClaim): void {
-    if (this._owed !== claim) return;
-    this._owed = null;
-    const { ticket, revision } = claim;
-    const now = this.motionOwner.revision;
-    const draw = this._draw;
-    if (revision !== now && !(revision === draw?.before && now === draw.through)) return;
-    this.bodyArrival = undefined;
-    if (this._host.isBeingEdited()) return;
-    if (ticket && this._gap.goOn(ticket)) return;
-    this._playStep(into, at, stood);
-  }
-
-  private _playStep(into: boolean, at: StepPlace | null, stood: Stood): void {
-    const begun = this._begin(
-      stood,
-      false,
-      (part, whole) => {
-        const within = at && this._body !== stood.body ? this._placeIn(whole, at) : at;
-        return step(part, into, part === whole ? within : pointIn(part, whole, within));
-      },
-      () => this._playStep(into, at, stood),
-    );
-    this._step = begun?.motion ?? null;
-    if (!begun) return;
-    const { whole: pane, motion } = begun;
-    const stepTicket = this.motionOwner.current;
-    // What measures between two draws, as a font that arrives does, measures again at rest.
-    const rest = () => {
-      if (this._step === motion) this._step = null;
-      if (this.motionOwner.current !== stepTicket) return;
-      // Chromium keeps an avatar's letter as it laid it out while scaled, until its place is written again.
-      for (const letter of pane.querySelectorAll('svg text')) {
-        letter.setAttribute('y', letter.getAttribute('y') ?? '');
-      }
-      this._host.measureAgain();
-    };
-    motion.finished?.then(rest, rest);
-  }
-
-  /** A place in the days as it lies in what moves now, which stands elsewhere on the card. */
-  private _placeIn(pane: HTMLElement, { x, y, days }: StepPlace): { x: number; y: number } {
-    const card = this._host.renderRoot().querySelector('ha-card')!.getBoundingClientRect();
-    const now = pane.getBoundingClientRect();
-    const within = (at: number, size: number) => Math.round(Math.min(Math.max(at, 0), size));
-    return {
-      x: within(x + days.left - (now.left - card.left), now.width),
-      y: within(y + days.top - (now.top - card.top), now.height),
-    };
-  }
-
-  /**
-   * Runs what measures, a draw above all, with a step held where it ends, so everything has its own size
-   * and place, and lets the step go on from where it was. No frame is painted in between.
-   *
-   * @param run - What measures
-   */
-  atRest(run: () => void): void {
-    atEnd(this._step, run);
   }
 
   /**

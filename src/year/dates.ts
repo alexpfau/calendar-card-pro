@@ -249,7 +249,12 @@ export class YearDates {
   private _pin: { readonly line: HTMLElement; readonly top: number } | undefined;
   private _scroller: Element | Window | undefined;
   private readonly _steps = new StepScroll(
-    (area) => this._measureSteps(area),
+    (area) => {
+      // Rows on their way in stand elsewhere than they will.
+      let read!: StepDays;
+      this._host.atRest(() => (read = this._measureSteps(area)));
+      return read;
+    },
     () => this._leftSteps(),
     (stepped) => {
       const was = this._said;

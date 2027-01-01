@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { recordArrivals } from './helpers/arrivals';
+import { watchDraws } from './helpers/draws';
 import {
   $,
   CONFIG,
@@ -30,6 +31,7 @@ import {
   turn,
   words,
 } from './helpers/month-run-lab';
+import { measureEdges } from '../src/rendering/edge-fade';
 import { setZoneImporter } from '../src/utils/zone-loader';
 import * as ZoneModule from '../src/zone/index';
 
@@ -232,6 +234,81 @@ describe('weeks that scroll', () => {
     expect(card._pages.pageShown).toBe('2027-04-05');
     expect(cells(card, '.month-week:not([aria-hidden]) .month-waits')).toHaveLength(0);
     expect(askedTwice()).toBe(0);
+  });
+
+  it('name their month as they scroll, and draw the card for weeks not drawn yet alone', async () => {
+    const card = await wide();
+    const watched = watchDraws(card);
+    const at = (px: number) => scroll(card, px, 0);
+    await at(150);
+    // November 30's week, one of four drawn past those in view.
+    expect([watched.draws(), said(card)]).toEqual([0, ['December 2026', 'Nov 16 – Dec 13']]);
+    await at(-150);
+    expect([watched.draws(), said(card)[0]]).toEqual([0, 'November 2026']);
+    await at(1200);
+    // Twelve weeks on, three to a draw, and their events on their way before any of them is drawn.
+    expect([watched.draws(), said(card)[0]]).toEqual([4, 'February 2027']);
+    await settle(card, REST);
+    // At rest the toolbar's dates, and then the card's page.
+    expect(watched.draws()).toBeLessThanOrEqual(6);
+    expect(said(card)).toEqual(['February 2027', 'Feb 8 – Mar 7, 2027']);
+    expect(watched.heard()).toEqual(['Feb 8 – Mar 7, 2027: unsaid']);
+  });
+
+  it('ask for the weeks a reader goes toward before they are drawn', async () => {
+    const card = await wide();
+    const watched = watchDraws(card);
+    const asked = lab.asked.length;
+    track(card).scrollTop += 100;
+    track(card).dispatchEvent(new Event('scroll'));
+    for (let tick = 0; tick < 20; tick += 1) await Promise.resolve();
+    expect([watched.draws(), lab.asked.slice(asked)]).toEqual([0, ['2027-01-11']]);
+  });
+
+  it('take one draw at rest where their page is at hand, its dates and its days in it', async () => {
+    const card = await wide();
+    await scroll(card, 100);
+    await scroll(card, -100);
+    const watched = watchDraws(card);
+    await scroll(card, 100);
+    expect([watched.draws(), card._pages.pageShown]).toEqual([1, '2026-11-23']);
+    expect(watched.heard()).toEqual(['Nov 23 – Dec 20: unsaid']);
+  });
+
+  it('slide the month’s name in as it changes, without a draw as with one', async () => {
+    const card = await wide();
+    const text = $(card, '.toolbar-month-text');
+    const slides: string[] = [];
+    text.animate = ((frames: Array<{ transform: string }>) => {
+      slides.push(frames[0].transform);
+      return { cancel: () => undefined };
+    }) as unknown as typeof text.animate;
+    await scroll(card, 150, 0);
+    expect(slides).toEqual(['translateY(0.8em)']);
+    await scroll(card, -150);
+    expect(slides).toEqual(['translateY(0.8em)', 'translateY(-0.8em)']);
+  });
+
+  it('fade over what is seen of the weeks around them, without a draw as with one', async () => {
+    const card = await wide();
+    const watched = watchDraws(card);
+    /** How long the fades are at the top and the foot, where there is one. */
+    const fades = () => {
+      const mask = track(card).style.getPropertyValue('mask-image');
+      return [/#0000 0px, #000 (\d+)px/, /100% - (\d+)px/].map((end) => end.exec(mask)?.[1]);
+    };
+    Object.defineProperty(track(card), 'scrollHeight', { value: 120_000 });
+    measureEdges(track(card));
+    const home = fades();
+    await scroll(card, 60, 0);
+    const away = fades();
+    await scroll(card, -60, 0);
+    expect([home, away, fades()]).toEqual([
+      [undefined, '32'],
+      ['8', '24'],
+      [undefined, '32'],
+    ]);
+    expect(watched.draws()).toBe(0);
   });
 
   describe('ask for a page of its own where what is held may be wrong:', () => {
