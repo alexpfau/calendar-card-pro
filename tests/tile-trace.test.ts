@@ -128,6 +128,19 @@ describe('a scroll through days', () => {
     scroll(card, `2026-11-${day}`);
     await settle(card, after);
   };
+  /** Home, which takes the list to November 1 at once; the browser says so a moment later. */
+  const home = (card: CardUnderTest) => {
+    Object.defineProperty(list(card), 'scrollHeight', { value: 1e6, configurable: true });
+    list(card).dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Home',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    expect(list(card).scrollTop).toBe(dayOf(card, '2026-11-01').offsetTop);
+  };
   const days = () => played.map(({ day }) => day.slice(8));
   /** Those passed, which play their whole course, and what is played of the ones left and come to. */
   const courses = () =>
@@ -253,6 +266,49 @@ describe('a scroll through days', () => {
       '03',
       '02',
     ]);
+  });
+
+  it.each([
+    ['a wheel', () => new WheelEvent('wheel', { deltaY: -100, bubbles: true, composed: true })],
+    ['a press', () => new PointerEvent('pointerdown', { bubbles: true, composed: true })],
+    [
+      'an arrow',
+      () => new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }),
+    ],
+  ])(
+    'leaves no day dark as %s takes over from a key, before the list is heard of',
+    async (_hand, event) => {
+      // October 20, past November 1, where the key took it, and November 1 itself.
+      for (const [day, first] of [
+        ['2026-10-20', '2026-10-21'],
+        ['2026-11-01', '2026-11-02'],
+      ]) {
+        const card = await mount();
+        painted = { '2026-11-18': 1 };
+        played = [];
+        home(card);
+        list(card).dispatchEvent(event());
+        scroll(card, day);
+        const drawn = cells(card)
+          .map((cell) => cell.querySelector<HTMLElement>('.day-tile')!.dataset.day!)
+          .filter((each) => each >= first && each < '2026-11-18');
+        expect(courses().map((each) => each.day)).toEqual(drawn.reverse());
+        card.remove();
+      }
+    },
+  );
+
+  it('forgets where a key took the list as the card leaves the page', async () => {
+    const card = await mount();
+    const days = (card._month as unknown as { _days: { leaps: boolean } })._days;
+    home(card);
+    expect(days.leaps).toBe(true);
+    card.remove();
+    document.body.append(card);
+    await settle(card, 600);
+    // Not even where the list comes to the same place again.
+    list(card).scrollTop = dayOf(card, '2026-11-01').offsetTop;
+    expect(days.leaps).toBe(false);
   });
 
   it('waits out the frame a tile sets out in, which Safari counts but doesn’t show', async () => {
