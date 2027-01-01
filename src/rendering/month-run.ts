@@ -299,11 +299,10 @@ export class MonthRun {
    * @returns Whether others begin there by that
    */
   recutRun(): boolean {
-    const weekOf = (day: Date) => this._weekStart(this._number(day));
     const { day } = this._top;
-    if (!day || weekOf(day).getTime() === day.getTime()) return false;
-    this._top.day = weekOf(day);
-    if (this._browse.day) this._browse.day = weekOf(this._browse.day);
+    if (!day || this._count.weekOf(day).getTime() === day.getTime()) return false;
+    this._top.day = this._count.weekOf(day);
+    if (this._browse.day) this._browse.day = this._count.weekOf(this._browse.day);
     return true;
   }
 
