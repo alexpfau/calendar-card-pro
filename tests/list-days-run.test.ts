@@ -306,6 +306,50 @@ describe('a List in a height it is given', () => {
     expect(parts(card)).toHaveLength(all);
   });
 
+  it('leaves the day in view where it is to the part of a pixel as those above it are drawn', async () => {
+    // Far shorter ones above, so that the room over them is taken for another height as they come.
+    many = (date) => (date < '2026-06-14' ? 1 : 6);
+    size.row = 50.3;
+    const card = await mount();
+    await come(card);
+    // To a day's own start: inside one the rows in view are kept instead.
+    for (let on = 0; on < 3; on += 1) await turn(card, 2);
+    card._day.openDay(new Date(2026, 5, 20));
+    await settle(card, 50);
+    card._day.leaveDay();
+    const comeIn = holdView(card);
+    await settle(card, 50);
+    const [day] = Object.keys(inView(card));
+    const stands = () => {
+      const part = parts(card).find(({ dataset }) => dataset.day === day)!;
+      return Number((topOf(part) - area(card).scrollTop).toFixed(3));
+    };
+    const [first, top] = [parts(card)[0].dataset.day!, stands()];
+    comeIn();
+    await settle(card, 50);
+    expect(parts(card)[0].dataset.day! < first).toBe(true);
+    expect(stands()).toBeCloseTo(top, 2);
+    // And as it is measured again, and its room evened out at rest.
+    for (const ms of [0, LANDED]) {
+      card.requestUpdate();
+      await settle(card, ms);
+      expect(stands()).toBeCloseTo(top, 2);
+    }
+    // A fling past the first day drawn goes by what it went, as do those after it once there is room anew.
+    const box = area(card);
+    for (let fling = 0; fling < 4; fling += 1) {
+      const [part] = parts(card);
+      const at = () => topOf(parts(card).find(({ dataset }) => dataset.day === part.dataset.day)!);
+      const was = at() - box.scrollTop;
+      const by = Math.round(150 - was);
+      box.dispatchEvent(new Event('wheel'));
+      box.scrollTop -= by;
+      box.dispatchEvent(new Event('scroll'));
+      await settle(card, LANDED);
+      expect(at() - box.scrollTop, `fling ${fling}`).toBeCloseTo(was + by, 2);
+    }
+  });
+
   it('keeps the row it was going to where a browser stops short of it', async () => {
     many = (date) => (date === '2026-06-17' ? 30 : 1);
     const card = await mount();
