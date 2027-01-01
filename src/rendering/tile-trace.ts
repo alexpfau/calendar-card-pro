@@ -105,7 +105,7 @@ interface Step {
 
 /** A tile on its way: all that plays on it, the last that lights it up, and what has it shrink after that. */
 interface Course {
-  readonly all: Animation[];
+  all: Animation[];
   lights: Step;
   dims: Step | null;
   /** What takes it all off again once it is through. */
@@ -119,6 +119,12 @@ interface Course {
 const beginsAt = ({ motion, waits }: Step): number =>
   (typeof motion.startTime === 'number' ? motion.startTime : performance.now()) + waits;
 const endsAt = (step: Step): number => beginsAt(step) + step.takes;
+
+/**
+ * How far a step has really come, in milliseconds after it began, or before that where negative. An effect's
+ * own time stands still while the page is busy, whatever the clock says.
+ */
+const playedOf = ({ motion, waits }: Step): number => Number(motion.currentTime ?? 0) - waits;
 
 export class TileTrace {
   /** When a scroll last came to another day. */
@@ -198,11 +204,13 @@ export class TileTrace {
     const last = Math.max(soonest + spread, waited);
     const first = Math.min(Math.max(soonest, after), last);
     const apart = count > 0 ? (last - first) / count : 0;
+    // Nor before the one ahead of it, which may have a shrink to wait for.
+    let ahead = 0;
     played.forEach((tile, index) => {
-      this._light(tile, first + index * apart);
+      ahead = Math.max(ahead, this._light(tile, Math.max(ahead, first + index * apart)));
       this._dim(tile);
     });
-    if (to) this._light(to, isLeap ? soonest : last, true);
+    if (to) this._light(to, isLeap ? soonest : Math.max(ahead, last), true);
     this._timesTiles?.();
     this._timesTiles = afterFrame((took) => {
       this._timesTiles = undefined;
@@ -248,26 +256,30 @@ export class TileTrace {
    * @param tile - Its tile
    * @param at - When, at the soonest
    * @param stays - Whether the scroll stays on it
+   * @returns When it does
    */
-  private _light(tile: HTMLElement, at: number, stays = false): void {
+  private _light(tile: HTMLElement, at: number, stays = false): number {
     let live = this._live.get(tile);
     if (!live) {
       const lights = this._play(tile, GROWS, at, 'both');
       live = { all: [lights.motion], lights, dims: null };
       this._live.set(tile, live);
     } else if (live.dims && performance.now() >= beginsAt(live.dims)) {
-      // Out of the shrink it is in, which shows until then.
+      // Out of the shrink it is in, which shows until then, and lies over all before it once it has begun.
+      const { motion } = live.dims;
+      const under = playedOf(live.dims) > 0 ? live.all.filter((each) => each !== motion) : [];
+      under.forEach((each) => each.cancel());
+      live.all = live.all.filter((each) => !under.includes(each));
       live.lights = this._play(tile, GROWS, Math.max(at, endsAt(live.dims)));
       live.all.push(live.lights.motion);
       live.dims = null;
-    } else if (stays) {
+    } else if (stays && live.dims) {
       // Nothing is seen of its shrinking yet: it stays full.
-      live.dims?.motion.cancel();
+      live.all.pop()?.cancel();
       live.dims = null;
     }
-    // Nor before the stylesheet has grown it, from now on.
-    const styled = performance.now() + TILE_GROW.duration;
-    if (stays) this._endsAt(tile, Math.max(endsAt(live.lights), styled));
+    if (stays) this._endsAfter(tile, live.lights);
+    return beginsAt(live.lights);
   }
 
   /**
@@ -286,7 +298,7 @@ export class TileTrace {
     const shows = performance.now() + this._expects();
     live.dims = this._play(tile, SHRINKS, Math.max(shows, endsAt(live.lights)));
     live.all.push(live.dims.motion);
-    this._endsAt(tile, endsAt(live.dims));
+    this._endsAfter(tile, live.dims);
   }
 
   /** Plays a way over what the tile shows, which goes on until that begins. */
@@ -302,11 +314,19 @@ export class TileTrace {
     return { motion, waits: delay, takes };
   }
 
-  /** Takes a tile's course off once its last step is through, where the stylesheet has the tile by then. */
-  private _endsAt(tile: HTMLElement, at: number): void {
+  /**
+   * Takes a tile's course off once its last step is through and the stylesheet has the tile where that leaves
+   * it. Both by what has played rather than by the clock: taken off sooner, a tile would jump.
+   */
+  private _endsAfter(tile: HTMLElement, step: Step): void {
     const live = this._live.get(tile)!;
     clearTimeout(live.ends);
-    live.ends = setTimeout(() => this._end(tile), at - performance.now() + this._expects());
+    const left = Math.max(0, step.takes - playedOf(step));
+    live.ends = setTimeout(() => {
+      const others = tile.getAnimations?.().some((each) => !live.all.includes(each));
+      if (playedOf(step) < step.takes || others) this._endsAfter(tile, step);
+      else this._end(tile);
+    }, left + REACHES);
   }
 
   private _end(tile: Element): void {

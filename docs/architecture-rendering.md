@@ -102,7 +102,7 @@ the warning names a fault to fix.
   shrinks again, those between two scrolls the card heard of included, in the order they are passed. Each step is an
   effect of its own, handed to the browser at once with what it waits for, so it runs while the page is busy. None is
   taken back once it may be seen, since a busy page can't know how far a tile has got on the screen: a growth ends in
-  being full and goes on being that, and the shrink is another effect over it that shows nothing until then. A hand's
+  being full and goes on being that, and the shrink is another effect over it that shows nothing until then. Both are taken off by what has played rather than by the clock, which goes on while the page stands still. A hand's
   scroll leaves no day it passed dark, however many at once; where the card or a key takes the list there
   (`MonthDays.leaps`) only the last few play. A day pressed is marked at once, and the card draws four frames
   later, for the last of two presses: Safari shows nothing of a motion a draw comes before it has taken over.

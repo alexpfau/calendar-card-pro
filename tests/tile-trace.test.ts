@@ -35,10 +35,15 @@ let played: Played[] = [];
 let late = () => 0;
 /** Which day is the selected one from when on, which the stylesheet has full. */
 let marked: Array<readonly [number, string]> = [];
+/** How far what has begun is behind the clock, on a page that stood still since. */
+let behind = 0;
+/** Whether the stylesheet still has a tile on its way. */
+let moves = () => false;
 const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
 
 beforeEach(() => {
-  [played, marked, late] = [[], [], () => 0];
+  [played, marked, late, behind, moves] = [[], [], () => 0, 0, () => false];
+  Element.prototype.getAnimations = () => (moves() ? [{} as Animation] : []);
   Element.prototype.animate = function (this: Element, frames: unknown, timing: unknown) {
     const {
       delay = 0,
@@ -63,6 +68,9 @@ beforeEach(() => {
       get startTime() {
         return performance.now() >= one.start ? one.start : null;
       },
+      get currentTime() {
+        return one.canceled < Infinity ? null : Math.max(0, performance.now() - one.start - behind);
+      },
     } as unknown as Animation;
   };
 });
@@ -70,6 +78,7 @@ beforeEach(() => {
 afterEach(() => {
   if (own) Object.defineProperty(Element.prototype, 'animate', own);
   else Reflect.deleteProperty(Element.prototype, 'animate');
+  Reflect.deleteProperty(Element.prototype, 'getAnimations');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -318,6 +327,24 @@ describe('a scroll through days', () => {
     expect(shown('2026-11-19', at.now + 900)).toBe(0);
   });
 
+  it.each([
+    ['has begun', 0, true],
+    ['would have on a page that did not stand still', 60, false],
+  ])(
+    'takes off what lies under a shrink once that %s, as the day lights up again',
+    async (_when, by, isOff) => {
+      const card = await mount();
+      const at = clock();
+      pass(card, '21');
+      const [grows, shrinks] = played.filter(({ day }) => day === '2026-11-19');
+      at.now = shrinks.start + shrinks.delay + 40;
+      behind = by;
+      pass(card, '18');
+      expect(grows.canceled < Infinity).toBe(isOff);
+      expect(shrinks.canceled).toBe(Infinity);
+    },
+  );
+
   it('keeps a day lit that it comes back to before that shrinks', async () => {
     const card = await mount();
     const at = clock();
@@ -329,6 +356,78 @@ describe('a scroll through days', () => {
     pass(card, '19');
     expect(lights('2026-11-19', from, at.now + 900)).toHaveLength(1);
     expect(shown('2026-11-19', at.now + 900)).toBe(1);
+  });
+
+  it('lights days up again in order that it goes back over while they shrink', async () => {
+    const card = await mount();
+    const at = clock();
+    // The one farther on left later, so that its shrink is over later.
+    for (const day of ['19', '20', '21', '22']) {
+      pass(card, day);
+      at.now += day === '21' ? 150 : 20;
+    }
+    at.now += 60;
+    const from = at.now;
+    pass(card, '18');
+    const lit = ['21', '20', '19'].map((day) => lights(`2026-11-${day}`, from, from + 900).pop()!);
+    expect(lit).toEqual([...lit].sort((one, other) => one - other));
+  });
+
+  describe('once it is over', () => {
+    const on = () => played.filter(({ canceled }) => canceled === Infinity);
+    /** How far a day's tile jumps at most from one moment to the next. */
+    const jump = (day: string, from: number, until: number) => {
+      let most = 0;
+      for (let when = from; when < until; when += 2) {
+        most = Math.max(most, Math.abs(shown(day, when + 2) - shown(day, when)));
+      }
+      return most;
+    };
+
+    it.each([0, 120, 300])(
+      'takes its motions off where a tile has come to, also with a page that stands still for %d ms',
+      async (stall) => {
+        const card = await mount();
+        marked = [[0, '2026-11-18']];
+        const from = performance.now();
+        pass(card, '19');
+        await vi.advanceTimersByTimeAsync(20);
+        // Nothing handed over from here on begins before the page goes on.
+        const goesOn = performance.now() + stall;
+        late = () => Math.max(0, goesOn - performance.now());
+        pass(card, '20');
+        pass(card, '21');
+        await vi.advanceTimersByTimeAsync(stall + 700);
+        expect(on()).toEqual([]);
+        for (const day of ['2026-11-20', '2026-11-21']) {
+          expect(lights(day, from, performance.now()), day).toHaveLength(1);
+          expect(jump(day, from, performance.now()), day).toBeLessThan(0.1);
+        }
+        expect(shown('2026-11-20', performance.now())).toBe(0);
+      },
+    );
+
+    it('waits for the stylesheet to have the tile there', async () => {
+      const card = await mount();
+      moves = () => true;
+      pass(card, '19');
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(on().length).toBeGreaterThan(0);
+      moves = () => false;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(on()).toEqual([]);
+    });
+
+    it('holds few of them, however often it goes to and fro between two days', async () => {
+      const card = await mount();
+      for (let time = 0; time < 40; time += 1) {
+        pass(card, time % 2 ? '18' : '19');
+        await vi.advanceTimersByTimeAsync(50);
+      }
+      expect(on().length).toBeLessThanOrEqual(10);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(on()).toEqual([]);
+    });
   });
 
   it('leaves no day dark however fast it goes, and keeps the last ones close behind it', async () => {
