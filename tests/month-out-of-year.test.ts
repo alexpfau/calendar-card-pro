@@ -88,7 +88,7 @@ describe('a month opened out of Year', () => {
   };
 
   it.each(['planner', 'month_columns'])(
-    'lands without a generic zoom when its aperture cannot be drawn: %s',
+    'goes to Month and back without a zoom of its own: %s',
     async (mode) => {
       const card = await year(mode);
       await open(card);

@@ -128,7 +128,7 @@ export class PagesController {
    * Set for a moment after a press on home brought the card back, while home shows a filled
    * house (`_pressHome`); the timer that clears it.
    */
-  private _homeConfirming = false;
+  private _homeConfirming: Toolbar.HomeMark | undefined;
   private _homeConfirmTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
@@ -707,7 +707,7 @@ export class PagesController {
       nextName: this._host.haString('ui.common.next'),
       inert: this._host.isBeingEdited(),
       // Only while the card is still home: paging away ends it at once.
-      homeConfirming: this._homeConfirming && this.pageRequested === null,
+      homeConfirming: this.pageRequested === null ? this._homeConfirming : undefined,
       onPrevious: () => this.slidePage(() => this.turnPage(-1)),
       onHome: () => this.turnHome(),
       onNext: () => this.slidePage(() => this.turnPage(1)),
@@ -795,11 +795,11 @@ export class PagesController {
     if (!away || this.pageRequested !== null) return;
 
     clearTimeout(this._homeConfirmTimer);
-    this._homeConfirming = true;
+    const mark: Toolbar.HomeMark = (this._homeConfirming = {});
     this._homeConfirmTimer = setTimeout(() => {
       this._homeConfirmTimer = undefined;
-      this._homeConfirming = false;
-      this._host.requestUpdate();
+      this._homeConfirming = undefined;
+      mark.end?.();
     }, Constants.TIMING.HOME_CONFIRMATION);
   }
 
@@ -807,7 +807,7 @@ export class PagesController {
   settleHomeConfirmation(): void {
     clearTimeout(this._homeConfirmTimer);
     this._homeConfirmTimer = undefined;
-    this._homeConfirming = false;
+    this._homeConfirming = undefined;
   }
 
   /**

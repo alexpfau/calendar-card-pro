@@ -216,7 +216,7 @@ export class MonthTrack {
    */
   private _taken = false;
   /** Whether the card slides weeks that scroll natively somewhere itself, until that slide ends. */
-  private _driving: 'reveal' | null = null;
+  private _driving = false;
   /** Where a hand left weeks that scroll natively, kept by date, until the card puts them anywhere. */
   private _anchor: Anchor | null = null;
   /** Whether the card wrote a place for them since a hand last took them, which it does once at most. */
@@ -313,7 +313,7 @@ export class MonthTrack {
     if (!box || !anchor || this._week === 0) return false;
     this._slide?.cancel();
     this._slide = null;
-    this._driving = null;
+    this._driving = false;
     this._line.put(box, this._readAt(top + anchor.part));
     this._wrote = true;
     this._read = this._weeksDown(box);
@@ -398,7 +398,7 @@ export class MonthTrack {
     const [goal, had] = [this._place(this._top ?? 0), this._line.at(box)];
     this._slide?.cancel();
     this._slide = null;
-    this._driving = null;
+    this._driving = false;
     clearTimeout(this._later);
     clearTimeout(this._over);
     // The one place a hand has the card write: where the weeks are painted, which it scrolls on from.
@@ -410,7 +410,9 @@ export class MonthTrack {
     const by = notchOf(box, ev, axis) * (box[axis] < 0 ? -1 : 1);
     this._landing.takenOver(Math.sign(by || left) as Way);
     this._browsed(this._at, false);
-    if (Math.abs(had - goal) <= 1.5) keepNotch(box, ev, box[axis], axis);
+    if (Math.abs(had - goal) <= 1.5) {
+      keepNotch(box, ev, box[axis], axis, this._listens.signal);
+    }
   }
 
   private readonly _scrolled = (): void => {
@@ -515,9 +517,9 @@ export class MonthTrack {
       duration: ms,
     });
     this._slide = slide;
-    if (this._native) this._driving = 'reveal';
+    if (this._native) this._driving = true;
     const ended = (): void => {
-      if (this._slide === slide) this._driving = null;
+      if (this._slide === slide) this._driving = false;
     };
     slide.finished?.then(ended, ended);
   }
@@ -525,7 +527,7 @@ export class MonthTrack {
   private _put(top: number): void {
     this._slide?.cancel();
     this._slide = null;
-    this._driving = null;
+    this._driving = false;
     this._anchor = null;
     this._top = top;
     this._read = null;
@@ -592,7 +594,7 @@ export class MonthTrack {
     this._listens = new AbortController();
     this._slide?.cancel();
     this._slide = null;
-    this._driving = null;
+    this._driving = false;
     this._growth?.cancel();
     this._growth = this._was = null;
     this._watch?.disconnect();

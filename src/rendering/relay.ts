@@ -36,6 +36,7 @@ import {
   groundOf,
   planOf,
   showsIn,
+  within,
 } from './relay-layer';
 import { type Clock, LASTS, Motions, type Way, clockFor, fades, paced } from './relay-motions';
 import {
@@ -52,7 +53,6 @@ import {
   standOf,
   wayTo,
   weekIn,
-  within,
 } from './relay-parts';
 import { TIMING } from '../config/constants';
 import * as Logger from '../utils/logger';
@@ -529,6 +529,7 @@ export class Relay {
     // Nothing of a view that is gone is kept.
     this._handed = [];
     this._sources = new Map();
+    this._headed = new Map();
     this._opens = undefined;
     this._letGo();
     this._settle?.();

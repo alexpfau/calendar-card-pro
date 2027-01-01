@@ -6,7 +6,7 @@
  */
 
 import * as Activation from './activation';
-import { type Box, showsIn } from './relay-layer';
+import { type Box, showsIn, within } from './relay-layer';
 import { computedPx } from '../utils/content-box';
 import { pageKey } from '../utils/paging';
 import * as Zone from '../utils/zone';
@@ -76,13 +76,6 @@ export interface Opening {
 }
 
 export const edgesOf = ({ left, top, right, bottom }: Box) => ({ left, top, right, bottom });
-
-export const within = (a: Box, b: Box): Box => ({
-  left: Math.max(a.left, b.left),
-  top: Math.max(a.top, b.top),
-  right: Math.min(a.right, b.right),
-  bottom: Math.min(a.bottom, b.bottom),
-});
 
 export const clamp = (value: number, { least, most }: { least: number; most: number }): number =>
   Math.min(Math.max(value, least), most);

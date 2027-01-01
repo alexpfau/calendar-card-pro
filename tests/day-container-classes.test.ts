@@ -882,7 +882,7 @@ describe('theming.md card-mod selectors', () => {
                   nextName: 'Next',
                   inert: false,
 
-                  homeConfirming: true,
+                  homeConfirming: {},
                   onPrevious: noop,
                   onHome: noop,
                   onNext: noop,

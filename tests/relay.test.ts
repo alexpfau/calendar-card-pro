@@ -597,11 +597,12 @@ describe('a relay', () => {
     // A date of a view that is gone, with all it stood in.
     relay['_handed'] = [document.createElement('span')];
     relay['_sources'] = new Map([['2027-02-10', document.createElement('span')]]);
+    relay['_headed'] = new Map([[document.createElement('span'), 1]]);
     for (const each of live()) each.finish();
     await vi.advanceTimersByTimeAsync(0);
     await frame();
     expect([relay.runs, relay.settled, live(), layers()]).toEqual([false, null, [], 0]);
-    expect([relay['_handed'], [...relay['_sources']]]).toEqual([[], []]);
+    expect([relay['_handed'], [...relay['_sources']], [...relay['_headed']]]).toEqual([[], [], []]);
     expect(card.querySelector('[style]')).toBeNull();
   });
 
