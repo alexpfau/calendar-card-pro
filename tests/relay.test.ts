@@ -141,16 +141,32 @@ describe('a relay', () => {
   let editing: boolean;
   const layers = () => card.querySelectorAll('.gap-copies').length;
 
+  /** What the relay puts in the card: what it took out of it, and the ground that closes in. */
+  const isRelays = (each: Element) => ['gap-copies', ''].includes(each.className);
+  /** What covers a view that leaves: the ground that closes in over it, and what stands still on it. */
+  const grounds = () =>
+    [
+      ...card.querySelectorAll<HTMLElement>('ha-card > div:not([class]) > div'),
+      ...[...card.querySelectorAll('.gap-copies')].flatMap((layer) => [
+        ...layer.shadowRoot!.querySelectorAll<HTMLElement>('div:not([data-bare])'),
+      ]),
+    ].filter(({ style }) => style.background !== '' && style.background !== 'none');
+  /** Gives the card a ground nobody sees through. */
+  const makeSolid = () => {
+    card.style.backgroundColor = 'rgb(255, 255, 255)';
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  };
   /** Draws a view, as the card does, which takes what is not the card's own with it. */
   const draw = (view: string, again = false) => {
     relay.drawing();
     relay.lift();
     if (view) {
-      for (const each of [...card.children]) if (each.className !== 'gap-copies') each.remove();
+      const own = [...card.children].filter((each) => !isRelays(each));
+      for (const each of own) each.remove();
       // As Lit does, after what was put first in the card and before what was put last.
-      const first = card.firstElementChild;
-      if (first && relay['_move'] && !relay['_move'].into)
-        first.insertAdjacentHTML('afterend', view);
+      const last = [...card.children].pop();
+      if (last && relay['_move'] && !relay['_move'].into) last.insertAdjacentHTML('afterend', view);
       else card.insertAdjacentHTML('afterbegin', view);
       for (const cell of card.querySelectorAll<HTMLElement>('[data-at]')) {
         Object.assign(cell, { calendarCardMonthCell: Number(cell.dataset.at) });
@@ -496,9 +512,7 @@ describe('a relay', () => {
       ['the second week', DAY, [-160, 100]],
       ['the first week, where the day itself has no way to go', new Date(2027, 1, 3), [-60, 200]],
     ])('has its ground close in before the draw, over a day of %s', async (_week, date, goes) => {
-      card.style.backgroundColor = 'rgb(255, 255, 255)';
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+      makeSolid();
       relay.begin({ ...INTO, date });
       await heldFor();
       draw(GRID);
@@ -511,8 +525,76 @@ describe('a relay', () => {
         expect(px(each.way[0]) / goes[at]).toBeGreaterThan(0.93);
         expect(px(each.way[0]) / goes[at]).toBeLessThan(1);
       });
+      // The weeks come to lie on it: it goes on as it went, and nothing else covers the day.
+      const went = strips.map(({ on, way }) => [on, way]);
+      await heldFor();
+      draw(MONTH);
+      draw(MONTH);
+      expect(strips.map(({ on, way, playState }) => [on, way, playState])).toEqual(
+        went.map((each) => [...each, 'running']),
+      );
+      expect(grounds()).toEqual(strips.map(({ on }) => on));
+      // Over the day, and under the weeks.
+      expect([...card.children].map(({ className }) => className).slice(0, 2)).toEqual([
+        'gap-copies',
+        '',
+      ]);
       relay.stop();
       expect([...card.children].filter(({ className }) => className === '')).toEqual([]);
+    });
+
+    it('has it close in from where it is by then, over a day reached another way', async () => {
+      makeSolid();
+      draw(GRID);
+      relay['_splits'].clear();
+      relay.begin(BACK);
+      expect(grounds()).toEqual([]);
+      await heldFor();
+      draw(MONTH);
+      const strips = live().filter(({ on }) => grounds().includes(on));
+      expect(strips.map((each) => ends(each)[1])).toEqual(['translateY(0px)', 'translateY(0px)']);
+      expect(px(strips[0].way[0]) / -160).toBeGreaterThan(0.93);
+      expect([...card.children].map(({ className }) => className).slice(0, 2)).toEqual([
+        'gap-copies',
+        '',
+      ]);
+      // By the same clock as the weeks on it.
+      expect(strips[1].startTime).toBe(of('#week-2')[0].startTime);
+      expect(strips[1].way.map(px)).toEqual(of('#week-2')[0].way.map(px));
+    });
+
+    it('has the day fade where one sees through the card and it could not be cut in time', async () => {
+      draw(GRID);
+      relay['_splits'].clear();
+      relay.begin(BACK);
+      await heldFor();
+      const day = () =>
+        live().filter(
+          ({ on, property }) => property === 'opacity' && on.querySelector('.grid-container'),
+        );
+      relay.lift();
+      const layer = card.querySelector('.gap-copies')!.shadowRoot!;
+      expect(layer.querySelector('.grid-container')).not.toBeNull();
+      expect(day()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(200);
+      draw(MONTH);
+      const [fading] = day();
+      const gone = 200 / fading.effect.getTiming().duration;
+      const at = (share: number) => Number(fading.way[Math.round(share * (fading.way.length - 1))]);
+      expect([at(0), at(gone - 0.05), at(1)]).toEqual([1, 1, 0]);
+      expect(at(gone + 0.35)).toBe(0);
+    });
+
+    it('has none fade where it was', async () => {
+      await enter();
+      relay.stop();
+      relay.begin(BACK);
+      await heldFor();
+      draw(MONTH);
+      const fading = live().filter(
+        ({ on, property }) => property === 'opacity' && on.querySelector('.grid-container'),
+      );
+      expect(fading).toEqual([]);
     });
   });
 
@@ -576,13 +658,6 @@ describe('a relay', () => {
   });
 
   describe('turned around on the way back', () => {
-    /** The card's ground over the day, where the weeks close over it. */
-    const grounds = () =>
-      [...card.querySelectorAll('.gap-copies')].flatMap((layer) =>
-        [...layer.shadowRoot!.querySelectorAll<HTMLElement>('div:not([data-bare])')].filter(
-          ({ style }) => style.background !== '' && style.background !== 'none',
-        ),
-      );
     const goBack = async () => {
       await enter();
       relay.stop();
@@ -591,9 +666,7 @@ describe('a relay', () => {
     };
 
     it('lays its ground once, however often the card draws before a frame', async () => {
-      card.style.backgroundColor = 'rgb(255, 255, 255)';
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+      makeSolid();
       await goBack();
       draw(MONTH);
       const once = grounds().length;
@@ -668,9 +741,7 @@ describe('a relay', () => {
     });
 
     it('closes it from the sides again, its ground from the first frame on', async () => {
-      card.style.backgroundColor = 'rgb(255, 255, 255)';
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+      makeSolid();
       draw(columns(isRtl));
       relay.begin(IN);
       await heldFor();
