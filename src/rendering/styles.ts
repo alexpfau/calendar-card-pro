@@ -1762,6 +1762,7 @@ const frameStyles = css`
   .lane-failed,
   .summary-line,
   .now-next,
+  .week-tray,
   .week-row.over-lanes {
     ${TOOLBAR_FILLS}
     ${TOOLBAR_SELECTED}
@@ -1782,6 +1783,7 @@ const frameStyles = css`
     .lane-failed,
     .summary-line,
     .now-next,
+    .week-tray,
     .week-row.over-lanes {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
