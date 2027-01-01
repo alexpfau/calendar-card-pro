@@ -8,6 +8,7 @@
  * is on its way to the side already, and a browser doesn't reliably play two motions on one element.
  */
 
+import { drawnScale } from './edge-fade';
 import { movedBy } from './grid-room';
 import { prefersReducedMotion } from '../utils/media';
 
@@ -22,6 +23,7 @@ const LEAVES_PROPERTY = '--calendar-card-grid-leaves';
 
 /** Where things stood before a draw. */
 interface Stood {
+  /** On the screen, where a card may be drawn larger or smaller than it is laid out. */
   readonly top: number;
   readonly height: number;
   /** How high the all-day rows were, and whether they stay while the hours scroll. */
@@ -81,10 +83,11 @@ export class HoursShift {
       return;
     }
     // Reads first: a read after a write lays the card out again.
-    const top = axis.getBoundingClientRect().top - movedBy(axis, area);
+    const drawn = drawnScale(area);
+    const top = axis.getBoundingClientRect().top - movedBy(axis, area) * drawn;
     const height = axis.offsetHeight;
     const rows = area.querySelector<HTMLElement>('.grid-allday-band')?.offsetHeight ?? 0;
-    const by = was.top - top;
+    const by = (was.top - top) / drawn;
     // Where the hours fill a height they were given, they are shorter under more rows.
     const share = height > 0 ? was.height / height : 1;
     const scale = Math.abs(share - 1) > 0.003 ? share : 1;
@@ -94,7 +97,9 @@ export class HoursShift {
     this._by = key;
     const over = [head, row].filter((each): each is HTMLElement => !!each);
     const from =
-      scale === 1 ? [] : [grid, ...over].map((each) => top - each.getBoundingClientRect().top);
+      scale === 1
+        ? []
+        : [grid, ...over].map((each) => (top - each.getBoundingClientRect().top) / drawn);
     const timing: KeyframeAnimationOptions = {
       duration: Math.max(LEAST, ms),
       easing: CURVE,

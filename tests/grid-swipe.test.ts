@@ -398,6 +398,28 @@ describe('how fast a finger went', () => {
   });
 });
 
+describe('on a card that is drawn scaled', () => {
+  it.each([0.75, 1, 1.5])(
+    'by %s the days go along to the pixel on the screen, and on as fast',
+    async (scale) => {
+      const { area, track, speeds, finger } = onTrack();
+      vi.spyOn(area, 'offsetWidth', 'get').mockReturnValue(400);
+      vi.spyOn(area, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400 * scale, 600));
+      finger('touchstart', 300);
+      for (const x of [292, 272, 252, 232]) {
+        await vi.advanceTimersByTimeAsync(FRAME);
+        finger('touchmove', x);
+      }
+      // 60 px on the screen since it told which way it goes, of days 100 px wide as laid out.
+      expect((track.at - 10) * 100 * scale).toBeCloseTo(60);
+      finger('touchend', 232);
+      // 20 px a frame on the screen.
+      expect(speeds[0] * scale).toBeCloseTo(68 / (4 * FRAME), 1);
+      track.leave();
+    },
+  );
+});
+
 describe('the days on their way', () => {
   it('go on from where they are as they get another width, and get there', async () => {
     const { area, track } = onTrack();

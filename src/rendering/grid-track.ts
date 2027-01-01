@@ -11,6 +11,7 @@
  * fast as they were going, which the browser plays by itself: the card draws the days to come meanwhile.
  */
 
+import { drawnScale } from './edge-fade';
 import { carried, carriedCurve, notchOf, paceOf } from './glide';
 import { stripStart } from './grid';
 import { LANDING, type Way, landsOn } from './landing';
@@ -95,7 +96,7 @@ interface Slide {
   readonly over: ReturnType<typeof setTimeout>;
 }
 
-/** What a finger does, from where it came down. */
+/** What a finger does, from where it came down, as it is told of it: on the screen. */
 interface Stroke {
   readonly id: number;
   readonly x: number;
@@ -103,6 +104,8 @@ interface Stroke {
   /** Which way it goes, told once it went far enough, and from where the days follow it. */
   axis: 'x' | 'y' | null;
   from: number;
+  /** How much larger than laid out the days are drawn, which a way on the screen is divided by to be theirs. */
+  scale: number;
   /** Where it was lately. */
   seen: Array<{ readonly time: number; readonly x: number }>;
 }
@@ -472,7 +475,7 @@ export class GridTrack {
     const isAlone = isFirst && touches.length === 1 && !(ev.touches?.length > 1);
     // Where the days are on their way, the finger has them from the first pixel on.
     this._stroke = isAlone
-      ? { id, x, y, axis: null, from: x, seen: [{ time: performance.now(), x }] }
+      ? { id, x, y, axis: null, from: x, scale: 1, seen: [{ time: performance.now(), x }] }
       : null;
     if (isFirst) this._host.held(true);
   };
@@ -492,6 +495,7 @@ export class GridTrack {
       stroke.axis = across > upright ? 'x' : 'y';
       // From where it was told, as a browser does: nothing jumps by what it took to tell.
       stroke.from = this._px === 0 ? stroke.x + Math.sign(x - stroke.x) * SLOP : stroke.x;
+      if (stroke.axis === 'x') stroke.scale = drawnScale(this._area!);
     }
     const now = performance.now();
     const last = stroke.seen[stroke.seen.length - 1];
@@ -500,7 +504,8 @@ export class GridTrack {
     stroke.seen.push({ time: now, x });
     while (stroke.seen.length > 2 && now - stroke.seen[1].time > LANDING.look) stroke.seen.shift();
     if (stroke.axis !== 'x') return;
-    const px = (this._down - this._base) * this._step - this._sign * (x - stroke.from);
+    const went = (x - stroke.from) / stroke.scale;
+    const px = (this._down - this._base) * this._step - this._sign * went;
     if (px === this._px && this._parts.length > 0) return;
     this._px = px;
     this._hand = true;
@@ -543,7 +548,7 @@ export class GridTrack {
       const [first] = stroke.seen;
       const last = stroke.seen[stroke.seen.length - 1];
       const isStill = performance.now() - last.time >= LANDING.look || last.time <= first.time;
-      const went = -this._sign * (last.x - first.x);
+      const went = (-this._sign * (last.x - first.x)) / stroke.scale;
       speed = isStill || stroke.axis === null ? 0 : went / (last.time - first.time);
       const way = (Math.sign(speed) || Math.sign(at - this._down) || this._caught) as Way;
       day = this._host.swiped(this._from, this._down, at, speed, way);

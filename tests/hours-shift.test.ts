@@ -144,6 +144,18 @@ describe('the hours, as a day that slides in needs room over them', () => {
     expect(slides.style.transformOrigin).toBe('');
   });
 
+  it('go as far on a card that is drawn scaled', () => {
+    size = { top: 100, height: 600, rows: 0 };
+    const area = grid([]);
+    vi.spyOn(area, 'offsetWidth', 'get').mockReturnValue(100);
+    const hours = new HoursShift();
+    hours.before(area);
+    // Drawn at half its size, its rect as wide as half of that: 24 px of the grid are 12 on the screen.
+    size = { top: 112, height: 600, rows: 24 };
+    hours.after(area, 210);
+    expect(played[0].frames).toEqual({ transform: ['translateY(-24px)', 'none'] });
+  });
+
   it('stay where nothing changes over them, and where no draw was announced', () => {
     size = { top: 100, height: 600, rows: 24 };
     const area = grid(['trip']);
