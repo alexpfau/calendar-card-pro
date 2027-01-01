@@ -455,7 +455,7 @@ export class OpenedDayController {
     this._returned = null;
     if (this._host.layoutView() === 'grid') this._room.keepHour(key);
     else this._room.placeAgain();
-    this._behind.minute = this._room.minuteRead;
+    this._behind.minute = this._room.readMinute();
     if (this._host.layoutView() === 'month') {
       this._readingTicket = {};
       this._room.beginReading(key, this._readingTicket);
@@ -586,7 +586,7 @@ export class OpenedDayController {
     this._waited = false;
     this._overHours = 0;
     this._readingTicket = undefined;
-    if (this._behind) this._behind.leftAt = this._room.minuteRead;
+    if (this._behind) this._behind.leftAt = this._room.readMinute();
     this._room.leaveScroll();
     ignoreEscape(this._opened);
     this._unguard?.();

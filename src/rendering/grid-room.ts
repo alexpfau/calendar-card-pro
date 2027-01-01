@@ -386,13 +386,15 @@ export class GridRoom {
     const area = this._area;
     // What one day keeps of its hours is from before, where the several ones scroll by themselves.
     const scrolled = area && area.scrollTop > 1 ? hoursIn(area)?.minuteAt : null;
-    const minute = this.placesHours ? this._place?.minute : scrolled;
+    const minute = this.placesHours ? this.readMinute() : scrolled;
     this.placeAgain();
     if (minute != null) this._place = { key: day, today: getLocalDateKey(new Date()), minute };
   }
 
   /** The minute somebody scrolled one day's hours to, or null where nobody did. */
-  get minuteRead(): number | null {
+  readMinute(): number | null {
+    // A scroll the browser hasn't told of yet counts too.
+    this._scrolled();
     return this._place?.minute ?? null;
   }
 

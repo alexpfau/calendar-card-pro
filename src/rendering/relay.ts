@@ -613,6 +613,8 @@ export class Relay {
     const opens = openingOf(area, port, over, date, under === 'month', pressed);
     this._opens = opens;
     if (!opens) {
+      // Nor is it known from before, when something stood there.
+      this._splits.delete(keyOf(move));
       return [
         { els: childrenIn(area, port), clip: port, covers: port, fades: 'along', isAll: true },
       ];

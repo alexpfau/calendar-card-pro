@@ -29,6 +29,8 @@ const BLOCKS = '.day-table, .lane-day, .day-column, .year-item, .grid-day-header
 const BESIDE = '.columns-month, .day-column, .list-part, .grid-day-header';
 /** A month's row or column in a year, or its name where the names stand in a column of their own. */
 const MONTHS = '.year-month, .year-head, .columns-month, .year-dates-month';
+/** A month as a list of dates has it, over the days in it that have something. */
+const DATED = '.year-dates-month';
 /** What stays at an edge while the rest scrolls under it, and names that. */
 const NAMES = '.year-dates, .lane-heads, .with-lanes > .lane-header';
 /** The dates over Grid's days, and its hours at the side, which one day has in the same place. */
@@ -157,12 +159,14 @@ export function openingOf(
     all(selector).filter((el) => showsIn(port, el.getBoundingClientRect()));
   const key = pageKey(date);
   const year = view === 'year' ? area.querySelector<HTMLElement>('.year') : null;
+  // The month a day is in, where that is a row or a column. In a list of dates it is as tall as they are.
+  const month = year && monthNameIn(year, date)?.closest<HTMLElement>(MONTHS);
   const block =
     view === 'month'
       ? weekIn(area, key)
-      : (((!opensMonth && blockOf(area, port, key, pressed)) ||
-          (year && monthNameIn(year, date)?.closest<HTMLElement>(MONTHS))) ??
-        undefined);
+      : opensMonth
+        ? month
+        : (blockOf(area, port, key, pressed) ?? (month?.matches(DATED) ? null : month));
   if (!block) return undefined;
 
   const own = (block.closest('.grid-day-named') ?? block).getBoundingClientRect();

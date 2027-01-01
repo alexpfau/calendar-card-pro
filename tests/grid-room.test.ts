@@ -492,6 +492,11 @@ describe('where one day’s hours open', () => {
     area().scrollTop = 120;
     await card.pressDate(17);
     expect(top()).toBeCloseTo(120, 1);
+    // Closed before the browser tells of the last scroll.
+    area().dispatchEvent(new Event('wheel'));
+    area().scrollTop = 240;
+    await back();
+    expect(top()).toBeCloseTo(240, 1);
   });
 
   it('keeps the hour in sight by the mode menu too', async () => {

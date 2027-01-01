@@ -261,6 +261,18 @@ describe('a relay', () => {
     expect(ends(of('#week-2')[0])[1]).toBe('translateY(100px)');
   });
 
+  it('has the day stand still where what it came out of before is no longer there', async () => {
+    const away = () => of('.grid-container').map(ends);
+    await enter();
+    expect(away()).toHaveLength(1);
+    relay.stop();
+    draw(MONTH.replace(/2027-02-(?=0[89]|1[0-4])/g, '2026-02-').replace(/data-at="\d+"/g, ''));
+    relay.begin(INTO);
+    await heldFor();
+    draw(GRID);
+    expect(away()).toEqual([]);
+  });
+
   it('leaves weeks where they are that are scrolled out of sight, over a list under the month', () => {
     const weeks = MONTH.split(box('0 50 350 320'))
       .join(box('0 50 350 220'))
@@ -1371,6 +1383,28 @@ describe('a view that parts for a day', () => {
     draw(`<div class="year"><div class="columns-stops" ${box('0 100 400 400')}><i id="stop" ${box('0 100 100 400')}></i></div>
       ${LIST}</div>`);
     expect(open('agenda').parts.join(' ')).not.toContain('stop');
+  });
+
+  it('parts a year for a day at its month, but a list of dates at the day alone', () => {
+    const year = (month: string, more = '') => `<div class="year" ${box('0 100 400 400')}>
+      <section class="${month}" id="feb" ${box('0 250 400 100')}><h3 class="year-month-name"></h3>${more}</section></div>`;
+    const named = (html: string, as: number | string) => {
+      draw(html);
+      for (const el of area.querySelectorAll('.year-month-name, .year-dates-month')) {
+        Object.assign(el, { calendarCardYearMonth: as });
+      }
+    };
+    const opening = () => openingOf(area, port, 'year', WEDNESDAY, false)?.block.id;
+    const first = new Date(2027, 1, 1).getTime();
+    named(year('year-month'), first);
+    expect(opening()).toBe('feb');
+    // Nothing of the month stands for a day that is not in it, or is scrolled away.
+    named(year('year-dates-month').replace('year-month-name', 'year-dates-name'), '2027-2');
+    expect(opening()).toBeUndefined();
+    expect(openingOf(area, port, 'year', WEDNESDAY, true)?.block.id).toBe('feb');
+    const row = `<div class="year-item" id="day" ${box('0 300 400 40')}><button class="year-item-day" data-of="10" ${box('0 300 60 40')}></button></div>`;
+    named(year('year-dates-month', row).replace('year-month-name', 'year-dates-name'), '2027-2');
+    expect(opening()).toBe('day');
   });
 
   it('parts nowhere where the day is out of sight', () => {

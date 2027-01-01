@@ -3216,7 +3216,7 @@ class CalendarCardPro extends LitElement {
     if (!date) return false;
     this._swipe.retire();
     if (into) this._gridRoom.keepHour(Paging.pageKey(date));
-    else this._hourLeft = this._gridRoom.minuteRead;
+    else this._hourLeft = this._gridRoom.readMinute();
     this._relay.begin({ over: 'days', under: 'day', into, date });
     return this._relay.runs;
   }
