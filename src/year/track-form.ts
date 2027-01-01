@@ -265,13 +265,18 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
    * Brings a day into view, or the name of its month, as the keyboard goes there.
    *
    * @param day - Any moment of the day
-   * @param _onName - Whether the month's name is what is gone to
+   * @param onName - Whether the month's name is what is gone to
    * @returns Whether the track holds it
    */
-  reach(day: Date, _onName: boolean): boolean {
+  reach(day: Date, onName: boolean): boolean {
     this._lay();
-    if (!this._track.bring(numberOf(day))) return false;
-    this._host.requestUpdate();
+    const { first } = this._track;
+    const month = numberOf(day);
+    if (!this._track.bring(month)) return false;
+    // A name in view that is drawn already has nothing to be drawn for.
+    const was = this._shown;
+    const isDrawn = was !== undefined && month >= was.from && month <= was.to;
+    if (!onName || !isDrawn || this._track.first !== first) this._host.requestUpdate();
     return true;
   }
 

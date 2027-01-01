@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type DayForm, dayFormCard } from './helpers/day-press-forms';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING, UI } from '../src/config/constants';
@@ -102,6 +103,7 @@ function animate(
   return motion as unknown as Animation;
 }
 
+answerNullForFocusElsewhere();
 beforeEach(() => {
   startDays();
   played = [];

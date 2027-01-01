@@ -15244,6 +15244,19 @@ class CalendarCardPro extends LitElement {
     return { ...step, brief: true, ...HeadingFit.headingStep(beside, fit.fits), alone: false };
   }
 
+  /**
+   * Whether the row takes the way back in as it was drawn before it was measured: everything in full. The
+   * room that leaves is asked for by the chips and by what an opened day says beside its name alone.
+   *
+   * @param step - How the row takes it in, as measured
+   * @returns Whether drawing it again would change nothing
+   */
+  private _isAsUnmeasured(step: NonNullable<ReturnType<CalendarCardPro['_openedStep']>>): boolean {
+    const { month, alone, brief, tight, wraps, doubled, short } = step;
+    if (month !== 'long' || alone || brief || tight || wraps || doubled || short) return false;
+    return !this._calendarFilter.wantsLegendChips && !this.renderRoot.querySelector('.day-facts');
+  }
+
   /** What the row leaves the filter's chips beside a day or a month opened (`FilterHost`). */
   private get _openedChipsRoom(): number | null | undefined {
     if (!this._wayBackName) return undefined;
@@ -15397,7 +15410,13 @@ class CalendarCardPro extends LitElement {
 
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
-    const now = () => JSON.stringify([this._headingStep(), this._openedStep()]);
+    const now = () => {
+      const opened = this._openedStep();
+      return JSON.stringify([
+        this._headingStep(),
+        opened && this._isAsUnmeasured(opened) ? undefined : opened,
+      ]);
+    };
     const was = now();
     if (sharedSignature !== undefined && short !== undefined) {
       const widestMode = (mode: HeadingFit.HeadingStep['mode']) =>
