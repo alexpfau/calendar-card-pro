@@ -20,6 +20,7 @@ import { afterPaint } from '../utils/after-paint';
 import { computedPx, ownSize } from '../utils/content-box';
 import { addDays, getCalendarDayDiff } from '../utils/dates';
 import * as Paging from '../utils/paging';
+import { watchSizes } from '../utils/rests';
 import * as StartDate from '../utils/start-date';
 
 /** How many days long the track is, half of them before the day it was laid for. */
@@ -499,7 +500,7 @@ export class GridRun {
   private _observe(elements: Element[]): void {
     if (typeof ResizeObserver === 'undefined') return;
     if (elements.every((each, at) => each === this._watched[at])) return;
-    this._watch ??= new ResizeObserver(() => {
+    this._watch ??= watchSizes(() => {
       const area = this._watched[0] as HTMLElement;
       const step = this._step;
       const gap = this._room?.gap;

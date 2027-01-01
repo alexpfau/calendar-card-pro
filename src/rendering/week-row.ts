@@ -25,6 +25,7 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as MonthDay from '../utils/month-day';
 import * as Paging from '../utils/paging';
+import { watchSizes } from '../utils/rests';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -304,7 +305,7 @@ export class WeekRowController {
     this._heard?.observer.disconnect();
     this._heard = null;
     if (!area || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
+    const observer = watchSizes(() => {
       if (this._host.isConnected()) this._fit();
     });
     observer.observe(area);

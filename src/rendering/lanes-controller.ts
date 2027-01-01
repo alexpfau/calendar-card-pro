@@ -22,6 +22,7 @@ import type { TodoHost, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Lanes from '../utils/lanes';
+import { watchSizes } from '../utils/rests';
 import * as Visibility from '../utils/visibility';
 
 /** No lanes: the layout on screen draws none (`lanesDrawn`). */
@@ -780,7 +781,7 @@ export class LanesController {
       this.dateColumnObserver = null;
       this.dateColumnWatched = date;
       if (date && typeof ResizeObserver !== 'undefined') {
-        this.dateColumnObserver = new ResizeObserver(() => this._readListDateColumn());
+        this.dateColumnObserver = watchSizes(() => this._readListDateColumn());
         this.dateColumnObserver.observe(date);
       }
     }

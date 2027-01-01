@@ -48,6 +48,7 @@ import { prefersReducedMotion } from '../utils/media';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
+import { watchSizes } from '../utils/rests';
 import { textLengthIn } from '../utils/text-zoom';
 
 /**
@@ -1014,7 +1015,7 @@ export class ListColumnsController {
    */
   private _observe(list: HTMLElement): void {
     if (typeof ResizeObserver === 'undefined') return;
-    const watch = (this._watch ??= new ResizeObserver((boxes) => {
+    const watch = (this._watch ??= watchSizes((boxes) => {
       for (const { target } of boxes) this._stale.add(target);
       this._resized();
     }));

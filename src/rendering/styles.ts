@@ -690,6 +690,22 @@ const frameStyles = css`
      highlight never applied, because the color is the highlighted element's. The panels the
      card opens over the page take none either (shellStyles in popover-shell.ts, and the
      overlay). */
+  /* A card far out of the window keeps its height, its heading and its toolbar, and its body has no boxes,
+     which Safari would go through for each step of any scroll on the page (far-cards.ts, backlog item 1090).
+     Over any rule that lays a body out, the to-do file's included, and on a screen alone: a page printed
+     has them all. */
+  @media screen {
+    ha-card[data-rests] {
+      height: var(--calendar-card-rest-height) !important;
+      min-height: 0 !important;
+      max-height: none !important;
+    }
+
+    ha-card[data-rests] > :not(.header-container) {
+      display: none !important;
+    }
+  }
+
   ha-card {
     -webkit-tap-highlight-color: transparent;
   }

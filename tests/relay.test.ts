@@ -1542,19 +1542,54 @@ describe('a relay', () => {
       },
     );
 
-    it('from where it waits where the move turns around once more before the draw', async () => {
-      relay.begin(INTO);
-      await heldFor();
-      draw(grid);
-      await frame();
-      await vi.advanceTimersByTimeAsync(250);
-      relay.begin(BACK);
-      const [[waits]] = names();
-      await vi.advanceTimersByTimeAsync(20);
-      relay.begin(INTO);
-      expect(waits).toBeGreaterThan(0.5);
-      expect(names()).toEqual(NAMES.map(() => [waits, 'translate(0px, 0px)']));
-    });
+    it.each([
+      ['in', INTO, month, grid],
+      ['back', BACK, grid, month],
+    ] as const)(
+      'from where it is painted each time a move on the way %s is turned around before the draw',
+      async (_way, move, from, to) => {
+        const other = { ...move, into: !move.into };
+        const dates = move.into ? '.week-day > .day' : '#week-1 .month-date .day';
+        /** How far to the side a name and its date are painted now. */
+        const painted = () =>
+          ['.month-weekday', dates].map((selector) => {
+            const [each] = of(selector);
+            const at = each.at(performance.now() - (each.startTime ?? performance.now()));
+            return Number(/\((-?[\d.]+)px/.exec(String(at))![1]);
+          });
+        draw(from);
+        relay.begin(move);
+        await heldFor();
+        draw(to);
+        await frame();
+        await vi.advanceTimersByTimeAsync(200);
+        // There and back before anything is drawn, and there again while it is on its way home.
+        for (const [next, waits] of [
+          [other, 20],
+          [move, 60],
+          [other, 20],
+          [move, 60],
+          [other, 20],
+        ] as const) {
+          const before = painted();
+          expect(Math.min(...before.map(Math.abs))).toBeGreaterThan(0.5);
+          relay.begin(next);
+          painted().forEach((x, at) => expect(x).toBeCloseTo(before[at], 5));
+          await frame();
+          await vi.advanceTimersByTimeAsync(waits);
+        }
+        // And from there it goes on as the other view is drawn.
+        const [name, date] = painted();
+        await heldFor();
+        draw(from);
+        const others = move.into ? '#week-1 .month-date .day' : '.week-day > .day';
+        const first = (selector: string) =>
+          Number(/\((-?[\d.]+)px/.exec(String(of(selector)[0].way[0]))![1]);
+        const way = move.into ? 1 : -1;
+        expect(first('.month-weekday')).toBeCloseTo(name - way * 10, 5);
+        expect(first(others)).toBeCloseTo(date - way * 15, 5);
+      },
+    );
 
     it('and leaves it where it stood in the middle before', async () => {
       const narrow = month.replace(/data-ink="(\d+)"/g, (_all, ink) => `data-ink="${ink - 10}"`);

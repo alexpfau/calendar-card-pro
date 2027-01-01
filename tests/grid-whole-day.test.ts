@@ -5,7 +5,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AREA, HEAD, type HourEvent, LINE, wholeDayCard } from './helpers/whole-day-card';
+import {
+  AREA,
+  EMPTY_LINE,
+  HEAD,
+  type HourEvent,
+  LINE,
+  wholeDayCard,
+} from './helpers/whole-day-card';
 import { EdgeScroll, edgeSpeed, sideOf } from '../src/rendering/edge-scroll';
 import { getTranslations } from '../src/translations/localize';
 import { clearPageStore } from '../src/utils/events';
@@ -215,6 +222,30 @@ describe('where the hours stand', () => {
     const trips = Array.from({ length: 4 }, (_, at) => event(`Trip ${at}`, on(0), on(0, 0, 3)));
     document.body.replaceChildren();
     expect(hour(await wholeDayCard([DENTIST, ...trips]))).toBe(plain);
+  });
+
+  it('has the hours of an empty day stand as on any other, its line where an all-day row would be', async () => {
+    // High enough for the set hours, so a day opens at the first of them.
+    const card = await wholeDayCard([event('Dentist', on(9, 0, 1), on(10, 0, 1))], {}, true, 1000);
+    const hour = () => card.area().style.getPropertyValue('--calendar-card-grid-hour');
+    /** Opens a day, its head so high, and says how tall an hour is and how far down the first one stands. */
+    const opened = async (day: number, head: number) => {
+      card.card._day.openDay(on(0, 0, day));
+      await card.settle(100);
+      await card.over(head);
+      const stands = [hour(), head - card.top()];
+      const isEmpty = card.card.shadowRoot.querySelector('.grid-head .day-empty') !== null;
+      card.card._day.leaveDay();
+      await card.settle(100);
+      await card.over(HEAD);
+      return { stands, isEmpty };
+    };
+    const full = await opened(1, HEAD);
+    const empty = await opened(2, HEAD + EMPTY_LINE);
+    expect([full.isEmpty, empty.isEmpty]).toEqual([false, true]);
+    expect(empty.stands[0]).toBe(full.stands[0]);
+    // The line is a pixel taller than the row.
+    expect(Math.abs(Number(empty.stands[1]) - Number(full.stands[1]))).toBeLessThanOrEqual(1);
   });
 });
 

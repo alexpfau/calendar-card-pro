@@ -11,6 +11,7 @@ import { LANDING, Landing, type Way } from './landing';
 import { TIMING } from '../config/constants';
 import { type DaySpan, SLACK, type Span, stepBack, stepOn } from '../utils/day-steps';
 import { watchFingers } from '../utils/fingers';
+import { watchSizes } from '../utils/rests';
 
 /** The room a focus ring keeps beyond the fade, which a row that a tall day goes on with has as well. */
 const RING = 4;
@@ -345,7 +346,7 @@ export class StepScroll {
   private _watchSizes(area: HTMLElement): void {
     if (typeof ResizeObserver === 'undefined') return;
     if (!this._sizes) {
-      this._sizes = new ResizeObserver(() => this.keep());
+      this._sizes = watchSizes(() => this.keep());
       this._sized = new WeakSet();
     }
     for (const each of [area, ...area.children]) {

@@ -50,7 +50,8 @@ const MAX_READ_DEPTH = 4;
 /**
  * The innermost function in `src/` on the stack, named with its file and without a line.
  * Card startup and teardown delegated directly by the browser's lifecycle hooks keep the
- * hook's name in the trace; the same helpers called during `setConfig` remain distinct.
+ * hook's name in the trace; the same helpers called during `setConfig` remain distinct. What makes an
+ * observer through `watchSizes`, as every one is made, is named rather than that.
  *
  * @returns `name @ src/file.ts`, or `(outside src)`
  */
@@ -62,6 +63,7 @@ export function callerInSrc(): string {
       /^\s*at (?:async )?(?:(.+?) \()?(?:file:\/\/)?([^()]*?\/src\/[^:()]+):\d+:\d+\)?$/.exec(line);
     if (match) {
       const file = match[2].slice(match[2].lastIndexOf('/src/') + 1);
+      if (/^src\/(utils|todos)\/rests\.ts$/.test(file)) continue;
       if (file === 'src/calendar-card-pro.ts') {
         const hook =
           match[1] === 'CalendarCardPro._startCard'

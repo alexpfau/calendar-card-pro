@@ -27,6 +27,7 @@ import * as GridTimeFit from '../utils/grid-time-fit';
 import * as GridTitleFit from '../utils/grid-title-fit';
 import * as GridWeatherFit from '../utils/grid-weather-fit';
 import * as Logger from '../utils/logger';
+import { watchSizes } from '../utils/rests';
 import { TitleMotionController } from '../utils/title-motion-controller';
 import { isScrollPauseOnlyMutation, observeTypographyAncestors } from '../utils/typography-watch';
 
@@ -823,7 +824,7 @@ export class GridController {
     }
 
     if (!this.gridDisclosureObserver) {
-      this.gridDisclosureObserver = new ResizeObserver((entries) => {
+      this.gridDisclosureObserver = watchSizes((entries) => {
         let targetChangedSize = false;
         for (const entry of entries) {
           const previous = this._gridDisclosureObservedSizes.get(entry.target);

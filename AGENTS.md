@@ -2364,6 +2364,17 @@ moved (`src/utils/hass-relevance.ts`). Two consequences for new code:
   (`_nextClockRepaint`). A test that sets `card.hass = { ...card.hass }` to force a render now
   renders nothing; call `requestUpdate()`, or pass time with fake timers.
 
+### A card far out of view has no boxes
+
+On a page with several cards, one more than a window and a half away rests: its body is `display: none`
+(`src/rendering/far-cards.ts`). Two consequences for new code:
+
+- **Make a `ResizeObserver` with `watchSizes`** (`utils/rests.ts`, or `todos/rests.ts` in the to-do file),
+  never with `new`. It says nothing of an element at rest, whose size would read 0 and be remembered.
+  `tests/far-cards-card.test.ts` fails on any other.
+- **What measures the body outside a draw**, from a timer or an event of the window's, wakes the card
+  first (`this._far.wake()`). A draw does that by itself.
+
 ## Editor (`src/rendering/editor/`)
 
 The visual editor is **schema-driven**: each field is an `<ha-form>` of its own, fed a plain
