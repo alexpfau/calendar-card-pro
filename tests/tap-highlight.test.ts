@@ -288,16 +288,17 @@ const named = (element: Element) =>
 
 /** Every element the card draws whose press a touch browser would highlight in a color. */
 function highlightedInColor(card: CardUnderTest): { pressed: number; colored: string[] } {
-  const elements = [...card.shadowRoot!.querySelectorAll('*')];
   const colored = new Set<string>();
   let pressed = 0;
-  for (const element of elements) {
-    const node = highlighted(element);
-    if (!node) continue;
-    pressed += 1;
-    const color = highlightColor(node, card);
-    if (color !== 'transparent') colored.add(`${named(node)} (${color})`);
-  }
+  readStyles(card.shadowRoot!, () => {
+    for (const element of card.shadowRoot!.querySelectorAll('*')) {
+      const node = highlighted(element);
+      if (!node) continue;
+      pressed += 1;
+      const color = highlightColor(node, card);
+      if (color !== 'transparent') colored.add(`${named(node)} (${color})`);
+    }
+  });
   return { pressed, colored: [...colored] };
 }
 
@@ -460,6 +461,52 @@ function deepElements(root: ParentNode): Element[] {
   ]);
 }
 
+/** A declaration these tests ask the value of. */
+const ASKED = /(?<![\w-])(?:cursor|display|visibility|pointer-events)\s*:[^;}]*/g;
+
+/** The rules of each stylesheet that bear on what is asked, as a sheet of their own. */
+const ASKED_SHEETS = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
+
+function askedSheet(sheet: CSSStyleSheet): CSSStyleSheet {
+  let asked = ASKED_SHEETS.get(sheet);
+  if (!asked) {
+    const rules = [...sheet.cssRules].map((rule) => rule.cssText);
+    const values = rules.flatMap((rule) => rule.match(ASKED) ?? []);
+    // And the custom properties those values read.
+    const names = values.flatMap((value) => value.match(/--[\w-]+/g) ?? []);
+    asked = new CSSStyleSheet();
+    asked.replaceSync(
+      rules
+        .filter((rule) => rule.search(ASKED) >= 0 || names.some((name) => rule.includes(name)))
+        .join('\n'),
+    );
+    ASKED_SHEETS.set(sheet, asked);
+  }
+  return asked;
+}
+
+/**
+ * Reads computed styles below `root` with only the rules that set what is asked of them. happy-dom
+ * matches every rule of a sheet, parsed anew, against every element, some 4 ms each with the card's
+ * whole stylesheet, and reads all of it again once an attribute has changed.
+ *
+ * @param root - A card's or a panel's shadow root
+ * @param read - Reads them, and changes nothing
+ * @returns What it returns
+ */
+function readStyles<T>(root: ParentNode, read: () => T): T {
+  const roots = [root, ...deepElements(root).map((element) => element.shadowRoot)].filter(
+    (each): each is ShadowRoot => each instanceof ShadowRoot,
+  );
+  const whole = roots.map((each) => each.adoptedStyleSheets);
+  for (const each of roots) each.adoptedStyleSheets = each.adoptedStyleSheets.map(askedSheet);
+  try {
+    return read();
+  } finally {
+    roots.forEach((each, at) => (each.adoptedStyleSheets = whole[at]));
+  }
+}
+
 /**
  * Every press on an element below `root` that either engine highlights, and the ones it would
  * highlight in a color.
@@ -470,15 +517,17 @@ function deepElements(root: ParentNode): Element[] {
 function presses(root: ParentNode): { pressed: Record<string, number>; colored: string[] } {
   const pressed: Record<string, number> = {};
   const colored = new Set<string>();
-  for (const element of deepElements(root)) {
-    for (const [engine, highlight] of ENGINES) {
-      const node = highlight(element);
-      if (!node) continue;
-      pressed[engine] = (pressed[engine] ?? 0) + 1;
-      const color = pageHighlightColor(node);
-      if (color !== 'transparent') colored.add(`${engine}: ${named(node)} (${color})`);
+  readStyles(root, () => {
+    for (const element of deepElements(root)) {
+      for (const [engine, highlight] of ENGINES) {
+        const node = highlight(element);
+        if (!node) continue;
+        pressed[engine] = (pressed[engine] ?? 0) + 1;
+        const color = pageHighlightColor(node);
+        if (color !== 'transparent') colored.add(`${engine}: ${named(node)} (${color})`);
+      }
     }
-  }
+  });
   return { pressed, colored: [...colored] };
 }
 
@@ -707,19 +756,21 @@ function pressStates(root: ParentNode): {
   const doubled = new Set<string>();
   const names = new Set<string>();
   const rules = new Map<ShadowRoot, PressRule[]>();
-  let controls = 0;
-  for (const element of deepElements(root)) {
-    if (!element.matches(CONTROL) || element.matches(ANSWERS_ITSELF)) continue;
-    if (element.matches(':disabled, [aria-disabled="true"]') || element.closest(OUT_OF_REACH)) {
-      continue;
-    }
-    const style = getComputedStyle(element);
-    if (style.display === 'none' || style.visibility === 'hidden') continue;
-    // The card's tap control covers the card for assistive technology and takes no pointer input:
-    // a tap lands on whatever is under it, and the card's ripple answers.
-    if (style.pointerEvents === 'none') continue;
-    if (element.matches(STILL_ON_PURPOSE)) continue;
-    controls += 1;
+  // All of them before the first press, which would have every style read again.
+  const controls = readStyles(root, () =>
+    deepElements(root).filter((element) => {
+      if (!element.matches(CONTROL) || element.matches(ANSWERS_ITSELF)) return false;
+      if (element.matches(':disabled, [aria-disabled="true"]')) return false;
+      if (element.closest(OUT_OF_REACH) || element.matches(STILL_ON_PURPOSE)) return false;
+      const style = getComputedStyle(element);
+      // The card's tap control covers the card for assistive technology and takes no pointer input:
+      // a tap lands on whatever is under it, and the card's ripple answers.
+      return (
+        style.display !== 'none' && style.visibility !== 'hidden' && style.pointerEvents !== 'none'
+      );
+    }),
+  );
+  for (const element of controls) {
     names.add(named(element));
     const root = element.getRootNode() as ShadowRoot;
     if (!rules.has(root)) rules.set(root, pressRulesOf(root));
@@ -727,7 +778,12 @@ function pressStates(root: ParentNode): {
     if (!painted.length) silent.add(named(element));
     if (painted.length > 1) doubled.add(`${named(element)}: ${painted.map(named).join(', ')}`);
   }
-  return { controls, names: [...names], silent: [...silent], doubled: [...doubled] };
+  return {
+    controls: controls.length,
+    names: [...names],
+    silent: [...silent],
+    doubled: [...doubled],
+  };
 }
 
 /** A repeating event on Ben's calendar, at a place a zone names, with a link in its notes. */
@@ -1199,10 +1255,7 @@ describe('the tap highlight on what a card opens over the page', () => {
       globalThis.ResizeObserver = resizeObserver;
     });
 
-    // Each case mounts a card with lists and presses every control it draws, over a hundred. Alone
-    // on a quiet machine each takes about 2 s; in CI's test jobs they took 3.1 to 4.8 s on
-    // feature/v7.2 (567f4b47) and its pull requests, and Month's once took 5.03 s, past the
-    // default 5 s. Three times the slowest measured run leaves room for a busy runner.
+    // Alone on a quiet machine these take up to 1 s; a busy runner has taken five times as long.
     it.each([
       ['in Month, beside the sidebar', { view: 'month' }, 1200, '.todo-sb .todo-body'],
       ['in the To-dos view', { view: 'todos' }, 1200, '.todo-view-surface .todo-body'],
