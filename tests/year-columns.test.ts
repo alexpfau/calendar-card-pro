@@ -399,6 +399,18 @@ describe('where a month’s events stand', () => {
     expect(says('Ski weekend', 3)).toEqual([33, true, 'Ski…']);
   });
 
+  it('knows how far a trip runs on past its face and its title', () => {
+    const past = (summary: string, days: number) =>
+      place({ runs: [run(summary, 1, days)] }, 4, { row: 20 }).bars[0].past;
+    const title = 273 - past('Rome', 15);
+    expect(title).toBeGreaterThan(0);
+    // The same title on a longer one, and one that is cut.
+    expect(past('Rome', 20)).toBe(373 - title);
+    expect(past('Conference', 2)).toBeLessThan(0);
+    // Without a title there is the face alone.
+    expect([past('', 15), past('Conference', 1)]).toEqual([277, -3]);
+  });
+
   it('ends what is on a day before the trips on it', () => {
     const { marks } = place({ runs: [run('A', 1, 5)], once: { 3: 'Grandmother', 9: 'Leo' } });
     expect(marks.map(({ title }) => title?.width)).toEqual([152 - 4 - 20 - 61, 152 - 4 - 61]);

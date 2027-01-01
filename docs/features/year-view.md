@@ -124,8 +124,8 @@ year:
 - **`auto` shows** eight months at 1,280 pixels, twelve at 1,920 and two on a phone, beginning with this one. Viewers
   change the number in the mode button's menu.
 - **Swipe or scroll sideways** to go on, up to a year back and two ahead.
-- **A trip** stands upright over its days, its title turned to read from top to bottom. What is on a single day has
-  that day's row.
+- **A trip** stands upright over its days, its title turned to read from top to bottom. Where the days scroll, a long
+  trip's title stays in view as long as some of the trip is. What is on a single day has that day's row.
 - **`max_rows`** says how many trips stand side by side.
 
 ## 📃 A Year as a List of Dates

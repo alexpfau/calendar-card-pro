@@ -3077,6 +3077,26 @@ describe('a press in the Planner', () => {
       return shows;
     };
     const SCROLLS = { ...COLUMNS, card_height: '300px' };
+
+    it('has the title of a long trip go along with the days, where they scroll, and no other', async () => {
+      const long = {
+        ...TRIP,
+        summary: 'Rome',
+        start: { date: '2026-12-02' },
+        end: { date: '2026-12-20' },
+      };
+      answers = (id) => (id === 'calendar.anna' ? [TRIP, long] : []);
+      const along = (year: Mounted) =>
+        [...new Set(year.all('.columns-bar.along').map((each) => each.textContent!.trim()))].sort();
+      inRows(300);
+      const year = await mount(SCROLLS);
+      expect(year.all('.columns-bar').length).toBeGreaterThan(1);
+      expect(along(year)).toHaveLength(1);
+      expect(along(year)[0]).toContain('Rome');
+      inRows(900);
+      expect(along(await mount({ ...COLUMNS, card_height: '900px' }))).toEqual([]);
+    });
+
     const scroll = async (year: Mounted, top: number) => {
       const days = year.one('.columns-down')!;
       days.scrollTop = top;

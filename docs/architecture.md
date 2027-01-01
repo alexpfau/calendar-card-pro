@@ -702,10 +702,14 @@ its viewer, or `narrow`, asks for the Planner. So a sidebar beside the year chan
 
 Month Columns scrolls both ways at any width, in two scrollers as well, so that a swipe turns months or moves
 their days and never both. The track is the outer one here: the names stick at the top of the inner one, and
-so do the titles of trips, whose sticking goes by the nearest scroller around them. A scroller rests on what
+so do those of long trips, whose sticking goes by the nearest scroller around them. A scroller rests on what
 is its own alone, so the track has a row of empty stops as wide as the months to rest on (`columns-stops`). iOS hands a finger
 that is past the last day to the next scroller up alone, which is the track, and from there to the page only
 where that has come to its own end: so the track has a pixel to scroll down too (`YearColumns._handOn`).
+
+A trip's title goes along inside it only where the trip runs on more than three days past it (`place.ts` › `RUNS_ON`),
+in the Planner and in Month Columns, and in those only while their days scroll. Safari goes through every sticky box for
+each step of any scroll, the page's too: 274 such titles in the months of one card halved the page's frames.
 
 Months side by side are elements of their own, which stick, snap and are drawn by themselves, so the
 rows of their table can hold none of them. Thirty-two empty rows beside the track take the dates and

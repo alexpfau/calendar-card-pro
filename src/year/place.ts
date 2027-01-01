@@ -49,6 +49,13 @@ export interface PlacedTitle {
   readonly width: number;
 }
 
+/**
+ * How many days a bar runs on past its title for that to go along in it. A browser lays out each title
+ * that does on its own in every frame of a scroll, and most bars end soon after theirs. In Safari that
+ * goes for a scroll of the page too: 274 such titles in a year halved its frames.
+ */
+export const RUNS_ON = 3;
+
 /** A title in a bar. */
 export interface InnerTitle extends PlacedTitle {
   /** How far the bar runs on past it; less than nothing where it is cut. */
