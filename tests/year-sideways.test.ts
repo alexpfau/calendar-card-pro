@@ -165,6 +165,54 @@ describe('where the days are scrolled', () => {
     expect(sideways.sight).toEqual([7, 17]);
   });
 
+  it('waits for a day it glides to on a page too busy to say that it still scrolls', () => {
+    calm = false;
+    const { whole, days } = planner();
+    const sideways = at();
+    sideways.place(whole, across);
+    scroll(sideways, days, 0);
+    days.scrollTo = vi.fn() as unknown as typeof days.scrollTo;
+    sideways.bring(new Date(2026, 11, 16));
+    sideways.place(whole, across);
+    scroll(sideways, days, 40);
+    // The browser goes on meanwhile, and the page hears nothing of it for as long as it is busy.
+    for (const left of [90, 130]) {
+      days.scrollLeft = left;
+      vi.advanceTimersByTime(200);
+      expect(sideways.sight).toBeUndefined();
+    }
+    scroll(sideways, days, 160);
+    expect(sideways.sight).toEqual([10, 21]);
+    // And the day it was brought to stays in view in another width.
+    clientWidth = 206;
+    sideways.place(whole, across);
+    expect(days.scrollLeft).toBe(210);
+  });
+
+  it.each([
+    ['its 160 ms', 100],
+    ['the first frame after them', 165],
+    ['the second', 180],
+  ])('leaves nothing waiting once it is let go of or scrolled anew, in %s', (_when, ms) => {
+    calm = false;
+    const { whole, days } = planner();
+    const sideways = at();
+    sideways.place(whole, across);
+    scroll(sideways, days, 0);
+    days.scrollTo = vi.fn() as unknown as typeof days.scrollTo;
+    sideways.bring(new Date(2026, 11, 16));
+    sideways.place(whole, across);
+    scroll(sideways, days, 40);
+    vi.advanceTimersByTime(ms);
+    expect([vi.getTimerCount(), sideways.sight]).toEqual([1, undefined]);
+    scroll(sideways, days, 80);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(ms);
+    expect([vi.getTimerCount(), sideways.sight]).toEqual([1, undefined]);
+    sideways.leave();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('ends its fade where the card’s room begins, before what is drawn around the 31st', () => {
     const { whole } = planner();
     const sideways = at();

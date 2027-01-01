@@ -247,21 +247,21 @@ export class SwipeController {
   }
 
   /** What fades in beside whatever else moves, until the next motion begins. */
-  private _fade: Animation | null = null;
+  private _fades: ReadonlyArray<Animation | undefined> = [];
 
   private _endFade(): void {
-    this._fade?.cancel();
-    this._fade = null;
+    for (const fade of this._fades) fade?.cancel();
+    this._fades = [];
   }
 
   /**
-   * Fades something in where it stands, as a day's hours once they are loaded.
+   * Fades something in where it stands, as a day's events once they are loaded.
    *
-   * @param element - What fades in
+   * @param elements - What fades in
    */
-  fadeIn(element: HTMLElement): void {
+  fadeIn(elements: ReadonlyArray<HTMLElement>): void {
     this._endFade();
-    this._fade = arrive(element) ?? null;
+    this._fades = elements.map((element) => arrive(element));
   }
 
   private _begins<T>(run: (ticket: MotionTicket) => T): T {

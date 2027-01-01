@@ -398,6 +398,22 @@ describe('what the years hold of some days', () => {
     },
   );
 
+  it('has nothing of a calendar that changed since, until it has answered again', async () => {
+    show(config);
+    await answerAll([TRIP]);
+    const both = ['calendar.family Trip', 'calendar.office Trip'];
+    expect(january()).toEqual(both);
+    // A write the year hasn't heard of may have been to either.
+    advanceWriteGeneration();
+    expect(january()).toEqual([]);
+    years.changed(['calendar.office']);
+    expect(january()).toEqual(['calendar.family Trip']);
+    await answerAll([TRIP]);
+    expect(january()).toEqual(both);
+    live.set('calendar.family', 1);
+    expect(january()).toEqual(['calendar.office Trip']);
+  });
+
   it('has an event two of them were sent once', async () => {
     const ask = { hass, config };
     years.show([

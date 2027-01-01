@@ -762,8 +762,11 @@ export class GridRoom {
    * may move an event. Several days that draw their set hours alone open at the first.
    *
    * After every update, and once the rows over the hours are pinned or their size changed.
+   *
+   * @param still - Whether they stand where they stood on screen whatever has come over them, as events
+   *   come in on a day already drawn
    */
-  placeHours(): void {
+  placeHours(still = false): void {
     const area = this._area;
     const bodies = area?.querySelectorAll<HTMLElement>(DAYS) ?? [];
     const slot = daySlotOn(bodies[0]);
@@ -826,6 +829,18 @@ export class GridRoom {
     };
     const place = this._place!;
     const anchor = this._anchor;
+    // The hours stand where they are on screen, so a row that came over them covers what was under it.
+    const covers = still && same && this._seen?.area === area ? pinned - this._seen.pinned : 0;
+    if (covers !== 0) {
+      const by = covers / perMinute;
+      if (anchor?.position) {
+        anchor.position = { ...anchor.position, minute: anchor.position.minute + by };
+      }
+      if (place.following) {
+        place.following = { ...place.following, minute: place.following.minute + by };
+      }
+      if (place.minute !== null) place.minute += by;
+    }
     // Where the whole day keeps its place across days, a followed one is still that day's alone.
     if (place.following && place.following.day !== key) place.following = undefined;
     let position = anchor?.position ?? place.following;
