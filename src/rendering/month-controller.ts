@@ -512,6 +512,8 @@ export class MonthController {
     return gatherPage(this._host, page);
   }
 
+  /** What a turn has read, until its page is the card's. */
+  private _turnedTo: MonthDay.MonthSelection | null = null;
   /** Whether the day it goes to and the dates around it are still to be said, as of any page turned to. */
   private _tells = false;
   /** One asked for while another is under way that none can go on from, and so follows it. */
@@ -548,7 +550,7 @@ export class MonthController {
     this._tells = true;
     this._sayInMonth('');
     this._reading = { page: host.pageShown(), day: FormatUtils.getLocalDateKey(day) };
-    this.monthSelection = this._reading;
+    this.monthSelection = this._turnedTo = this._reading;
     this.headingSelection = this.monthFocusDay = null;
     // What is at hand of it and not drawn yet is there from the first frame on.
     const waits = this._days.waitsFor(FormatUtils.getLocalDateKey(day));
@@ -2339,12 +2341,24 @@ export class MonthController {
     else this._days.focusInstead(held, FormatUtils.getLocalDateKey(day));
   }
 
+  /** Turns any other month to where the one that ran on was turned right before it gave way. */
+  private _keepTurn(): void {
+    const isTurned = this._turnedTo !== null && this._turnedTo === this.monthSelection;
+    const day = isTurned ? Paging.pageStart(this._turnedTo!.day) : null;
+    this._tells = false;
+    this._turnedTo = null;
+    this._turnsTo = this._turnsThen = null;
+    if (!day || !this._host.isConnected() || this._host.effectiveView() !== 'month') return;
+    this._host.goToPage(this.monthStartsAtWeek ? day : Zone.at(Zone.year(day), Zone.month(day), 1));
+  }
+
   /** Follows the list beside the weeks to the day selected, after every update. */
   syncMonthDays(): void {
     const drawn = this._host.isConnected() && this.drawsNarrowMonth && this._runs;
     if (!this.weeksScroll) this._leaveWeeks();
     if (!this._host.isConnected() || !this.drawsNarrowMonth) this._trace.end();
     if (!drawn) {
+      this._keepTurn();
       this._days.leave();
       if (this._host.isConnected()) this._run.leaveRun();
       else this._run.restRun();
@@ -2495,6 +2509,7 @@ export class MonthController {
   private _adopt(day: Date): boolean {
     const was = this._host.pageShown();
     if (!this._host.adoptPage(day, this._tells)) return false;
+    this._turnedTo = null;
     const page = this._host.pageShown();
     // The same selection by identity, on the page it is on now.
     for (const each of [this.monthSelection, this.headingSelection, this._put]) {
