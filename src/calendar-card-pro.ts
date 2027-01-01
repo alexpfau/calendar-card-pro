@@ -1418,7 +1418,11 @@ class CalendarCardPro extends LitElement {
     const hass = this.safeHass;
     EventUtils.expireStoredCalendars((ids) => CalendarChanges.touchesCalendars(changed, ids, hass));
     const writeGeneration = EventUtils.advanceWriteGeneration();
-    if (shown) shown.writeGeneration = writeGeneration;
+    if (shown) {
+      shown.writeGeneration = writeGeneration;
+      // Its block now stands for the event, and the to-dos make room for it.
+      this.requestUpdate();
+    }
     void this.refreshEvents(writeGeneration);
     this._search?.calendarsChanged();
     CalendarChanges.announceCalendarsChanged(this, changed, writeGeneration);
@@ -11648,6 +11652,8 @@ class CalendarCardPro extends LitElement {
       }
       // While a drag carries an event it floats over the now line (.grid-new-event).
       host.toggleAttribute('data-lifted', shown.moving !== undefined && !shown.saved);
+      // Home Assistant has taken what it stands for.
+      host.toggleAttribute('data-written', shown.writeGeneration !== undefined);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
