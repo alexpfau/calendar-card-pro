@@ -767,6 +767,7 @@ const resize = async (year: Mounted, px: number) => {
 describe('the width a year is drawn for', () => {
   const form = ({ one }: Mounted) => (one('.year-planner') ? 'planner' : 'dates');
   const PLANNER = { year: { mode: 'planner' } };
+  afterEach(() => vi.restoreAllMocks());
 
   it.each([
     ['says it', { borderBoxSize: [{ inlineSize: 605, blockSize: 400 }] }],
