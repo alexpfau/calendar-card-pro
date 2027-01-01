@@ -27,13 +27,6 @@ interface Box {
   readonly height: number;
 }
 
-/** What is on its way out, each with where it stood from the pane's top. */
-interface Gone {
-  readonly holder: HTMLElement;
-  /** How far under the sheet's start as of when the turn began. */
-  top: number;
-}
-
 /** What was taken out for the draw under way. */
 interface Taken {
   readonly items: ReadonlyArray<{
@@ -49,7 +42,8 @@ interface Taken {
 /** A pane whose page may turn. */
 export class PageTurn {
   private readonly _slide = new SheetSlide(() => this._rests());
-  private _gone: Gone[] = [];
+  /** What is on its way out. */
+  private _gone: HTMLElement[] = [];
   private _taken: Taken | null = null;
   private _pane: HTMLElement | null = null;
   private _boxes: readonly Box[] = [];
@@ -149,14 +143,16 @@ export class PageTurn {
           ? taken.height
           : -height;
 
-    const sets = this._slide.runs;
-    if (sets) this._down += by;
+    if (this._slide.runs) this._down += by;
     else this._slide.add(sheet, by);
-    // The sheet begins where the page drawn does, and each that goes stands where it did from there.
-    for (const gone of this._gone) gone.top -= by;
-    this._gone.push({ holder, top: -by });
-    while (this._gone.length > KEPT) this._gone.shift()!.holder.remove();
-    sheet.append(holder);
+    // Each page a layer of its own: on one for all of them Safari draws them anew once that is too tall.
+    this._gone.push(holder);
+    while (this._gone.length > KEPT) {
+      const [last] = this._gone.splice(0, 1);
+      this._slide.drop(last);
+      last.remove();
+    }
+    pane.append(holder);
     dress(holder, sheet.getRootNode() as ShadowRoot);
     Object.assign(pane.style, { height: `${height}px`, width: `${boxes[0].width}px` });
     Object.assign(sheet.style, {
@@ -164,15 +160,15 @@ export class PageTurn {
       marginBlockStart: `${this._down}px`,
       gridTemplateRows: boxes.map((box) => `${box.height}px`).join(' '),
     });
-    for (const gone of this._gone) gone.holder.style.top = `${gone.top}px`;
     pane.setAttribute(TURNS, '');
+    this._slide.add(holder, this._slide.way);
     this._slide.go(by);
   }
 
   /** Ends a turn: the page is there, and what went is gone. */
   end(): void {
     this._slide.end();
-    for (const { holder } of this._gone) holder.remove();
+    for (const holder of this._gone) holder.remove();
     this._gone = [];
     this._taken = this._holder = null;
     this._down = 0;
@@ -246,6 +242,7 @@ function holderOf(inner: HTMLElement, width: number, height: number): HTMLElemen
     position: 'absolute',
     display: 'block',
     insetInlineStart: '0',
+    top: '0',
     width: `${width}px`,
     height: `${height}px`,
     minHeight: '0',

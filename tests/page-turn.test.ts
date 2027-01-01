@@ -57,7 +57,7 @@ afterEach(() => {
 });
 
 /** Lets the frame pass that what moves is painted in. */
-const begins = () => vi.advanceTimersByTimeAsync(40);
+const begins = () => vi.advanceTimersByTimeAsync(60);
 
 describe('a page that turns', () => {
   /** A card whose pane holds the weeks named, each drawn anew unless it was there. */
@@ -70,7 +70,6 @@ describe('a page that turns', () => {
     const draw = (weeks: string[]) => {
       const had = new Map([...sheet.children].map((el) => [(el as HTMLElement).dataset.key, el]));
       for (const [name, el] of had) if (name && !weeks.includes(name)) el.remove();
-      const holders = [...sheet.querySelectorAll(':scope > .month-gone')];
       sheet.replaceChildren(
         ...weeks.map((name) => {
           const el = had.get(name) ?? document.createElement('div');
@@ -78,7 +77,6 @@ describe('a page that turns', () => {
           (el as HTMLElement).dataset.key = name;
           return el;
         }),
-        ...holders,
       );
     };
     draw(names);
@@ -94,8 +92,8 @@ describe('a page that turns', () => {
       turn.go(way);
     };
     const gone = () =>
-      [...sheet.querySelectorAll<HTMLElement>('.month-gone')].map((holder) => ({
-        top: holder.style.top,
+      [...root.querySelectorAll<HTMLElement>('.month-pane > .month-gone')].map((holder) => ({
+        at: holder.style.transform,
         inert: holder.inert,
         hidden: holder.getAttribute('aria-hidden'),
         weeks: [...holder.shadowRoot!.querySelectorAll<HTMLElement>('.week')].map(
@@ -114,7 +112,7 @@ describe('a page that turns', () => {
     expect(sheet.style.transform).toBe('translateY(100px)');
     expect(sheet.children[0]).toBe(shared);
     expect(gone()).toEqual([
-      { top: '-100px', inert: true, hidden: 'true', weeks: ['a@0px', 'b@50px'], sheets: 1 },
+      { at: 'translateY(0px)', inert: true, hidden: 'true', weeks: ['a@0px', 'b@50px'], sheets: 1 },
     ]);
     // Nothing the card looks for in itself finds what goes.
     expect(root.querySelectorAll('.week')).toHaveLength(3);
@@ -122,6 +120,7 @@ describe('a page that turns', () => {
     await begins();
     expect(played.map(({ el, frames }) => [el.className, movedBy(frames).by])).toEqual([
       ['month-sheet', 100],
+      ['month-gone', 100],
     ]);
     expect(rested).not.toHaveBeenCalled();
     played[0].onfinish!();
@@ -143,7 +142,8 @@ describe('a page that turns', () => {
     const back = card('c', 'd');
     back.to(-1, '1', '2', '3');
     await begins();
-    expect(played.map(({ frames }) => movedBy(frames).by)).toEqual([-100, 100, -150]);
+    const sheets = played.filter(({ el }) => el.className === 'month-sheet');
+    expect(sheets.map(({ frames }) => movedBy(frames).by)).toEqual([-100, 100, -150]);
   });
 
   it('bends on for another page, and back for the one it came from, as one slide', async () => {
@@ -151,13 +151,14 @@ describe('a page that turns', () => {
     to(1, 'c', 'd', 'e');
     await begins();
     to(1, 'e', 'f', 'g');
-    expect(gone().map(({ top, weeks }) => [top, weeks])).toEqual([
-      ['-200px', ['a@0px', 'b@50px']],
-      ['-100px', ['c@0px', 'd@50px']],
+    // Each where it stood on the way, and to where that is once it is over.
+    expect(gone().map(({ at, weeks }) => [at, weeks])).toEqual([
+      ['translateY(-200px)', ['a@0px', 'b@50px']],
+      ['translateY(-100px)', ['c@0px', 'd@50px']],
     ]);
     expect(sheet.style.marginBlockStart).toBe('100px');
     to(-1, 'c', 'd', 'e');
-    expect(played.map(({ el, bends }) => [el, bends])).toEqual([[sheet, 2]]);
+    expect(played.filter(({ el }) => el === sheet).map(({ bends }) => bends)).toEqual([2]);
     // By one page in all from where it set off.
     expect(movedBy(played[0].frames).by).toBe(100);
     expect(sheet.style.marginBlockStart).toBe('0px');
@@ -175,7 +176,7 @@ describe('a page that turns', () => {
     to(1, 'b');
     expect(gone()[0].sheets).toBe(1);
     await begins();
-    expect(played).toHaveLength(1);
+    expect(played).toHaveLength(2);
   });
 
   it('is there by the clock where the browser never says it is over', async () => {

@@ -172,7 +172,7 @@ async function swipe(card: CardUnderTest, target: Element, by: [number, number])
  * doesn't. The days as a whole never move.
  */
 const slides = async (card: CardUnderTest): Promise<'up' | 'down' | undefined> => {
-  await vi.advanceTimersByTimeAsync(40);
+  await vi.advanceTimersByTimeAsync(60);
   expect(asked.filter(({ element }) => element === content(card))).toEqual([]);
   const frames = asked.filter(({ element }) => element.matches('.month-sheet')).pop()?.keyframes;
   if (!frames) return undefined;

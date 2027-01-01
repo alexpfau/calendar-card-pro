@@ -77,6 +77,12 @@ export class SheetSlide {
     if (this._legs.length > 0) this._play(el, part);
   }
 
+  /** Has something go along no longer. */
+  drop(el: HTMLElement): void {
+    this._parts.get(el)?.motion?.cancel();
+    this._parts.delete(el);
+  }
+
   /**
    * Sets off, or goes on from a slide under way.
    *
