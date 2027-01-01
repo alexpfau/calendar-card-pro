@@ -6012,13 +6012,16 @@ class CalendarCardPro extends LitElement {
     return `${FormatUtils.getLocalDateKey(now)}|${this._firstDayOfWeek}`;
   }
 
-  /** Swiping needs date arrows and a visible calendar outside the editor. */
+  /**
+   * Swiping needs date arrows and a visible calendar outside the editor, whose own days or months no finger
+   * scrolls sideways: Year's do, unless a day lies over them.
+   */
   private get _canSwipeDates(): boolean {
     return (
       this._pages.wantsNavigation &&
       !this._isBeingEdited &&
       !this._showsTodos &&
-      !this._year.yearScrollsSideways
+      !(this._yearDrawn && this._year.yearScrollsSideways)
     );
   }
 

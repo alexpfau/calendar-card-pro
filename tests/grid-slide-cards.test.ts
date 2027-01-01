@@ -29,6 +29,8 @@ import { cardStyles } from '../src/rendering/styles';
 import { seenIn } from '../src/rendering/veil';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 import { blockSpanPct } from '../src/utils/grid';
+import { setYearImporter } from '../src/utils/year-loader';
+import * as YearFile from '../src/year';
 
 vi.hoisted(() => {
   vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
@@ -96,6 +98,52 @@ describe('a day opened over them', () => {
     expect(card.card._day.dayIsOpen).toBe(false);
     expect(card.card._gridRun.slides).toBe(card.card.effectiveView === 'grid');
   });
+
+  it.each(['planner', 'month_columns'])(
+    'slides over a year whose %s a finger scrolls sideways itself',
+    async (mode) => {
+      const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
+      setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]);
+      const year = { mode, modes: [mode] };
+      const narrow = { view: 'year', mode };
+      const card = await slid({ view: 'month', views: ['month', 'year'] });
+      card.card.setConfig({ ...card.card.given.config, view: 'year', year, narrow });
+      await card.settle(DONE);
+      const swipes = () => [
+        card.card._swipe.swipeAvailable,
+        card.card._swipe.headSwipeAvailable,
+        card.card._gridRun.slides,
+        /\bswipe-/.test(card.card.shadowRoot!.querySelector('ha-card')!.className),
+      ];
+      const none = [false, false, false, false];
+      // A card this narrow has the Planner only where its narrow start says so, which waits for a width.
+      card.card._modes.decideStart(100);
+      card.card.requestUpdate();
+      await card.settle(DONE);
+      expect(card.card._year.yearScrollsSideways).toBe(true);
+      expect(swipes()).toEqual(none);
+      card.card._day.openDay(on(1));
+      await card.settle(DONE);
+      expect(swipes()).toEqual([false, true, true, true]);
+      await drag(card, 200);
+      expect(asked(card)).toBe(localKey(on(2)));
+      await drag(card, -200);
+      expect(asked(card)).toBe(localKey(on(1)));
+      // The year is the finger's own again.
+      card.card._day.leaveDay();
+      await card.settle(DONE);
+      expect(card.card.effectiveView).toBe('year');
+      expect(swipes()).toEqual(none);
+      // A month opened out of it is swiped as well, whichever way it turns.
+      card.card._visit.openMonth(on(0), false);
+      await card.settle(DONE);
+      expect(card.card.effectiveView).toBe('month');
+      expect(card.card._swipe.swipeAvailable).toBe(true);
+      card.card._visit.leaveMonth(false);
+      await card.settle(DONE);
+      expect(swipes()).toEqual(none);
+    },
+  );
 
   it('goes on past what the page under it holds, before its events are in', async () => {
     const card = await slid({ view: 'month' });
