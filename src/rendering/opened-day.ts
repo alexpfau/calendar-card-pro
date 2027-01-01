@@ -171,7 +171,7 @@ export interface OpenedDayHost {
   daysRunOn(): boolean;
   /** Whether Grid's days slide sideways. */
   gridSlides(): boolean;
-  /** Whether the events of a day drawn among those that slide are in. */
+  /** Whether every calendar answered for a day drawn among those that slide. */
   gridKnows(day: Date): boolean;
   /** Has days that slide go on to the next one, or back, where they do (`GridRun.turn`). */
   turnSlid(direction: -1 | 1): boolean;
@@ -1265,7 +1265,9 @@ export class OpenedDayController {
         const date = new Date(each.timestamp);
         if (Zone.sameDay(date, day)) return note;
         // One beside it says the same before it is the one open, but for what nobody knows of it yet.
-        return isEmpty(each) && this._host.gridKnows(date) ? this._emptyNote(date) : nothing;
+        return isEmpty(each) && this._host.gridKnows(date)
+          ? this._emptyNote(date, 'known')
+          : nothing;
       },
       add,
     };
@@ -1285,12 +1287,15 @@ export class OpenedDayController {
    * What the card may say of a day that holds nothing.
    *
    * @param day - The day
+   * @param known - What is known of it, by which of the calendars answered
    * @returns The words, or nothing where no calendar answered
    */
-  private _emptyNote(day: Date): TemplateResult | typeof nothing {
+  private _emptyNote(
+    day: Date,
+    known: MonthRender.EmptyDays = this._host.emptyDays(),
+  ): TemplateResult | typeof nothing {
     const filtered = this._host.filterEmptied(day);
     if (filtered) return html`<div class="day-empty">${filtered}</div>`;
-    const known = this._host.emptyDays();
     if (known === 'unknown') return nothing;
     const words = Localize.getTranslations(this._host.effectiveLanguage());
     return html`<div class="day-empty">

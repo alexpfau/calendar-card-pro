@@ -9,6 +9,7 @@ import { shiftOf } from './helpers/motions';
 import {
   DONE,
   EACH_DAY,
+  FRAME,
   Finger,
   type Mounted,
   ONE,
@@ -97,15 +98,46 @@ describe('a day opened over them', () => {
   });
 
   it('goes on past what the page under it holds, before its events are in', async () => {
-    const card = await opened({ view: 'month' });
-    for (let day = 2; day < 50; day += 1) {
+    const card = await slid({ view: 'month' });
+    // The page of June ends with July 12.
+    card.card._day.openDay(on(25));
+    await card.settle(DONE);
+    const loads = heldBack(card);
+    for (let day = 26; day < 29; day += 1) {
       card.card._day.dayNavigation({}).onNext();
-      await card.settle(40);
+      await card.settle(60);
     }
     await card.settle(DONE);
-    expect(asked(card)).toBe(localKey(on(49)));
-    expect(seen(card)).toEqual(days(49, 1));
+    expect(card.card._day.dayPending).toBe(true);
+    expect(asked(card)).toBe(localKey(on(28)));
     expect(card.area().hasAttribute('inert')).toBe(false);
+    // One picked meanwhile is the one that comes.
+    await drag(card, 200);
+    card.card._gridRun.turn(1);
+    await card.settle(FRAME);
+    card.card._day.slideToDay(on(40));
+    await card.settle(DONE);
+    expect(asked(card)).toBe(localKey(on(40)));
+    await loads.end();
+    expect(card.card._day.dayPending).toBe(false);
+    expect(asked(card)).toBe(localKey(on(40)));
+    expect(seen(card)).toEqual(days(40, 1));
+  });
+
+  it('says that a day beside it is empty once every calendar answered for it', async () => {
+    const lone = EACH_DAY.filter(({ summary }) => summary !== name(2));
+    const says = async (over: object) => {
+      const card = await opened(over, lone);
+      const notes = [...card.card.shadowRoot.querySelectorAll('.grid-head .day-empty')];
+      card.card.remove();
+      return notes.length;
+    };
+    const both = [
+      { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+      { id: 'ben', name: 'Ben', calendars: [DOWN] },
+    ];
+    expect(await says({ view: 'month' })).toBe(1);
+    expect(await says({ view: 'month', profiles: both })).toBe(0);
   });
 
   it('draws each day once as it comes, and the ones there stay as they are', async () => {

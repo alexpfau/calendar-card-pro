@@ -2688,7 +2688,7 @@ class CalendarCardPro extends LitElement {
       yearOptions: () => this._modes.yearOptions,
       columnsDay: () => this._endless?.scrolledDay() ?? null,
       gridSlides: () => this._gridRun.slides,
-      gridKnows: (day) => this._gridRun.eventsOn(day) !== undefined,
+      gridKnows: (day) => this._gridRun.knows(day),
       turnSlid: (direction) => this._gridRun.turn(direction),
       adoptDay: (day, asked) => this._day.slidTo(day, asked),
       dayRunConfig: () => this._day.dayRunConfig,

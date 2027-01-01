@@ -594,8 +594,9 @@ export class GridRun {
       this._host.requestUpdate();
     }
     // An opened day is offered once: while it loads, somebody may ask for another.
-    const isNews = !isOpened || this._offered !== Paging.pageKey(day);
-    if (isAway) this._offered = Paging.pageKey(day);
+    // Nor is one that somebody has asked for another over since these set off.
+    const isNews = !isOpened || (this._offered !== Paging.pageKey(day) && !this._isAwaited);
+    if (isAway && isNews) this._offered = Paging.pageKey(day);
     const adopts = isOpened ? this._host.adoptDay : this._host.adoptPage;
     if (isAway && isNews && adopts(day, !this._isByHand)) {
       this._page = Paging.pageKey(day);
@@ -870,6 +871,11 @@ export class GridRun {
   eventsOn(day: Date): Types.CalendarEventData[] | undefined {
     const events = this._strip && this._days.eventsOn(day);
     return events ? this._host.shownOf([...events]) : undefined;
+  }
+
+  /** Whether all a day drawn holds is known. */
+  knows(day: Date): boolean {
+    return this._strip !== null && this._days.knows(day);
   }
 
   /** Hears that events may have changed, for the days held beside the page's own. */

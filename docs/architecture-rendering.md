@@ -1032,9 +1032,10 @@ state on the card and nowhere else.
   loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
   nothing waits for them, and one that holds nothing says so only where every calendar answered. A calendar that did not
   answer the card for a day is drawn as it answered the week. At another width the row is drawn once to be measured.
-  Where another day is of another week, the row turns with it (`week-slide.ts`): it goes along under a finger, springs back
-  and comes in from the same side, all as a second part of the one motion `SwipeController` owns, so whatever ends that ends
-  both. Until that day has loaded it keeps the week drawn, as the days do. Within a week only its mark moves.
+  Where another day is of another week, the row turns with it (`week-slide.ts`). Over days that slide it stays under a
+  finger and comes in from the same side with the draw they bring (`SwipeController.syncSwipeArrival`), their own slide
+  being `GridTrack`'s. Under a swipe over the heading, or over the row itself, it goes along, springs back and comes in as a second part
+  of the one motion `SwipeController` owns, so whatever ends that ends both. Until that day has loaded it keeps the week drawn, as the days do. Within a week only its mark moves.
 - **A view and what opens under it give way to one another by a relay** (`relay.ts`): a year and its month, and any
   view and its day, in both directions, Grid's own change between several days and one included. The view one goes
   deeper from lies over the one it opens and parts at what was pressed. On the way back it closes over it. Every way in and
