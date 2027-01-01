@@ -1012,6 +1012,9 @@ state on the card and nowhere else.
   - **What must not move.** What a list measures its days from, and what a scroll comes to rest by, stay where they are
     (`HOLDERS`, `STOPS`): WebKit scrolls after a snap point that is moved by a transform. Whatever else measures while
     pieces are on their way does it at rest (`Relay.atRest`), as a list of dates does.
+  - **Hours near their end.** Whenever WebKit lays out a card with a height of its own, it takes the events area for taller on the
+    way and scrolls it back from its end by up to what else the card holds, 40 px with a week over a day. So every step that
+    puts something in the card or takes it out gives the area its place back before a frame shows it (`Relay._inPlace`).
   - **A page that scrolls.** A day opened far down a long list has the dashboard scroll the card's top into view in the same
     draw. What leaves keeps its place on the screen (`LeavingLayer.shift`), and what is out of sight takes no part.
   - **One progress.** Everything goes by one curve and one clock (`relay-motions.ts`), and only how far each part goes

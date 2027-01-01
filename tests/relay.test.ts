@@ -561,6 +561,37 @@ describe('a relay', () => {
     }
   });
 
+  it.each([
+    ['near their end, where WebKit scrolls them back as it lays out the card', 228],
+    ['anywhere else', 60],
+  ])('keeps the hours where they stand, %s', async (_where, stands) => {
+    relay.begin(INTO);
+    await heldFor();
+    draw(GRID);
+    const area = card.querySelector<HTMLElement>('.content-container')!;
+    let [top, children] = [stands, card.childElementCount];
+    const own = (name: string, get: () => number, set?: (to: number) => void) =>
+      Object.defineProperty(area, name, { configurable: true, get, set });
+    own('clientHeight', () => 372);
+    own('scrollHeight', () => 600);
+    own(
+      'scrollTop',
+      () => {
+        // By the 40 px of the week over them, whenever something came into the card or went.
+        if (card.childElementCount !== children) top = Math.min(top, 600 - 372 - 40);
+        children = card.childElementCount;
+        return top;
+      },
+      (to) => (top = to),
+    );
+    await frame();
+    for (const each of live()) each.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([layers(), area.scrollTop]).toEqual([0, stands]);
+    await frame();
+    expect([relay.runs, area.scrollTop]).toEqual([false, stands]);
+  });
+
   it('leaves nothing behind', async () => {
     await enter();
     // A date of a view that is gone, with all it stood in.

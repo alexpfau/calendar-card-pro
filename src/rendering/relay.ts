@@ -317,11 +317,26 @@ export class Relay {
   /** Runs a step of a move. One that fails ends it with what the card draws, and takes no draw with it. */
   private _safely(run: () => void): void {
     try {
-      run();
+      this._inPlace(run);
     } catch (error) {
       this.stop();
       Logger.error(error, 'A change of view could not be played');
     }
+  }
+
+  /**
+   * Runs what puts something in the card or takes it out, with the days scrolled to where they were.
+   * Whenever WebKit lays out a card of a height of its own, it takes the days for taller on the way, by what
+   * else the card holds, and scrolls them back that far from their end.
+   */
+  private _inPlace(run: () => void): void {
+    const area = this._area;
+    const top = area?.scrollTop ?? 0;
+    const others = top > 0 ? this._cardBox.height - area!.clientHeight : 0;
+    const isNear = top > 0 && area!.scrollHeight - area!.clientHeight - top < others;
+    run();
+    // Read right away, the browser lays it all out now, and no frame shows it elsewhere.
+    if (isNear && area === this._area && area!.scrollTop !== top) area!.scrollTop = top;
   }
 
   private _begin(move: Move): void {
@@ -497,6 +512,10 @@ export class Relay {
    * what was taken out for it goes back to wherever it is still wanted.
    */
   stop(): void {
+    this._inPlace(() => this._end());
+  }
+
+  private _end(): void {
     clearTimeout(this._limited);
     this._cancelWaits();
     this._clear();
@@ -1206,7 +1225,7 @@ export class Relay {
     this._limit();
     void Promise.allSettled(animations.map(({ finished }) => finished)).then(() => {
       if (signal.aborted) return;
-      for (const left of this._left) this._drop(left);
+      this._inPlace(() => this._left.forEach((left) => this._drop(left)));
       this._inFrame(() => this.stop());
     });
   }
