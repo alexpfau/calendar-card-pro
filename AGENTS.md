@@ -1831,8 +1831,12 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
   content hashes were normalized, all 23 built pages matched the vite 5 build. The only CSS
   difference was 75 rules for six default-theme components the site never renders (team
   page, sponsors), which vite 6 no longer ships. `docs:dev` rendered pages with a clean
-  console. When `latest` below reads 2.x, bump vitepress, delete the override, and re-run
-  `npm audit`:
+  console. The floor is 6.4.6 because every vite 6 before it lets a crafted request run code
+  on a development server exposed to the network (GHSA-p4f5-76q4-ffq7). `docs:dev` listens on
+  127.0.0.1 only, so **never give it `--host`**. From 6.4.5 to 6.4.6 all 46 built pages
+  matched once content hashes were normalized; the search index chunk differs between two
+  builds of one tree, in order only, so compare its contents rather than its bytes. When
+  `latest` below reads 2.x, bump vitepress, delete the override, and re-run `npm audit`:
 
   ```bash
   npm view vitepress dist-tags
@@ -1867,22 +1871,26 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
   a regression. The regex survives verbatim as the oracle in
   `tests/strip-html-tags.test.ts`, applied through `matchAll` rather than `replace`, and CodeQL
   may flag it there; read that file's docblock on it before acting on an alert that names it.
-- **The `minimatch` alerts are cleared by the lockfile, and one is still dismissed on GitHub.**
-  Alert 33 (`minimatch`, GHSA-g3hv-75wg-m249, patched from 11.0.1) was dismissed while
-  `eslint-plugin-import-x` 4.17.1 carried a nested `minimatch` 10.2.6. Alert 35
-  (GHSA-c859-jr93-m5j4, patched from 11.0.8) was open against the same copy. Both are
-  dev-only and neither reaches `dist/`. `eslint-plugin-import-x` 4.19.0 nests `minimatch`
-  11.0.10, so no copy in the lockfile is inside either range any more, and `@eslint/eslintrc`
-  keeps a `minimatch` 3 of its own, outside both. Alert 33 stays dismissed on GitHub, which is
-  harmless, and alert 35 closes once the lockfile reaches `main`. Alert 38
-  (GHSA-3924-r96c-gp9w, 11.0.6 through 11.0.9, patched from 11.0.10) was open against the
-  copies nested under `eslint`, `@eslint/config-array` and
-  `@typescript-eslint/typescript-estree`, which resolved 11.0.9 and were outside the two older
-  ranges only. `npm audit fix --package-lock-only` moved all three to 11.0.13, so every
-  `minimatch` 11 copy now resolves 11.0.10 or later. Alert 38 is dev-only too, and closes once
-  the lockfile reaches `main`. Alert 31 (`deepmerge`) was withdrawn by GitHub;
-  `@rollup/plugin-node-resolve` still depends on `deepmerge` 4.3.1, and the audit no longer
-  reports it.
+- **The `minimatch` alerts are cleared by the lockfile.** Four packages nest a `minimatch` 11
+  of their own: `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree` and
+  `eslint-plugin-import-x`. All four resolve 11.0.33, past alerts 41 (GHSA-p9q2-3w37-w9wr,
+  patched in 11.0.25), 42 (GHSA-2mvf-44v5-7m6v, 11.0.11) and 43 (GHSA-49wm-jrhm-7jr8,
+  11.0.12), which close once the lockfile reaches `main`. `@eslint/eslintrc` keeps a
+  `minimatch` 3, outside all three. Every copy is development-only and none reaches `dist/`.
+  They match the globs in `eslint.config.mjs` and on the lint command line, never input from a
+  user, so none of the three could be exploited here: one needs a hostile pattern, the other
+  two hostile options. Refresh them by name:
+
+  ```bash
+  npx npm@11 update minimatch --package-lock-only
+  ```
+
+  Do not name `vite` there as well. That moves the top-level vite 8 and its whole Rolldown
+  tree, while vitepress's copy follows the override: raise its floor, then run
+  `npx npm@11 install --package-lock-only`.
+
+  The audit can list more than GitHub's open alerts, because GitHub dismisses some
+  development-only ones by itself (`auto_dismissed` in the alerts API).
 
   `eslint-plugin-import-x` 4.18 and later compares `../x` and `./x` as whole strings in
   `alphabetize`, which puts parent imports before sibling ones in a `['sibling', 'parent']`
