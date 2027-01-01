@@ -9,6 +9,8 @@ import {
 } from './helpers/time-picker';
 import { readTypedTime } from '../src/interaction/typed-time';
 import { type TimePicker, openTimeFieldPicker } from '../src/rendering/time-picker';
+import { CARD_LANGUAGES } from '../src/translations/language-codes';
+import { formatTime } from '../src/utils/format';
 
 type Options = Parameters<typeof openTimeFieldPicker>[2];
 
@@ -35,7 +37,7 @@ async function open(value: string, options: Partial<Options> = {}) {
   });
   const picker = await readTimePicker(form);
   const root = picker.shadowRoot!;
-  const reading = () => root.querySelector<HTMLInputElement>('.typed')!.value;
+  const reading = () => root.querySelector<HTMLInputElement>('.typed')?.value;
   const chosen = (name: 'Hour' | 'Minute') =>
     choicesOf(picker, name)
       .filter((choice) => choice.getAttribute('aria-checked') === 'true')
@@ -120,21 +122,39 @@ describe('a 12-hour clock', () => {
   });
 });
 
-describe('an hour that opens under the finger', () => {
-  it('ignores the second of a double press, and takes a press a moment later', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
-    const { picker, chosen } = await open('14:30', { openerRect: new DOMRect(200, 400, 80, 28) });
-    const press = async (after: number, label: number) => {
-      now.mockReturnValue(10_000 + after);
-      choicesOf(picker, 'Hour')[label].dispatchEvent(
-        new MouseEvent('click', { bubbles: true, detail: 1, clientX: 240, clientY: 410 }),
-      );
-      await picker.updateComplete;
-      return chosen('Hour');
-    };
-    expect(await press(300, 9)).toEqual(['14']);
-    expect(await press(400, 9)).toEqual(['9']);
-  });
+describe('a double press on the field', () => {
+  it.each(['.pick', '.mode-choice', '.step', '.cancel', '.primary'])(
+    'does nothing with its second press on %s, and a press a moment later works',
+    async (what) => {
+      const opened = Date.now();
+      const now = vi.spyOn(Date, 'now').mockReturnValue(opened);
+      const { picker, root, pick, reading } = await open('14:30', { hour24: false, minuteStep: 1 });
+      const before = reading();
+      const press = async (began: number, ended: number, detail = 1) => {
+        const target = root.querySelector(what)!;
+        const at = { bubbles: true, cancelable: true, detail };
+        now.mockReturnValue(opened + began);
+        if (detail) target.dispatchEvent(new PointerEvent('pointerdown', at));
+        now.mockReturnValue(opened + ended);
+        target.dispatchEvent(new MouseEvent('click', at));
+        await picker.updateComplete;
+        await Promise.resolve();
+      };
+      const untouched = () =>
+        picker.isConnected && reading() === before && pick.mock.calls.length === 0;
+      await press(50, 90);
+      await press(300, 420);
+      expect(untouched()).toBe(true);
+      await press(500, 540);
+      expect(untouched()).toBe(false);
+
+      const keyed = await open('14:30', { hour24: false, minuteStep: 1 });
+      keyed.root.querySelector(what)!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await keyed.picker.updateComplete;
+      await Promise.resolve();
+      expect([keyed.picker.isConnected, keyed.reading()]).not.toEqual([true, before]);
+    },
+  );
 });
 
 describe('closing it', () => {
@@ -159,6 +179,17 @@ describe('closing it', () => {
     expect(same.pick).not.toHaveBeenCalled();
     expect(same.picker.isConnected).toBe(false);
   });
+
+  it.each(['pressed', 'typed'])(
+    'takes the suggested time with a press outside where somebody %s it',
+    async (how) => {
+      const { picker, root, pick } = await open('10:00');
+      if (how === 'pressed') await pressChoice(picker, '10');
+      else await typeInPicker(picker, '10:00');
+      await outside(root, picker);
+      expect(pick).toHaveBeenCalledExactlyOnceWith('10:00');
+    },
+  );
 
   it.each(['Cancel', 'Escape', 'Back'])('leaves the form as it was with %s', async (how) => {
     const { field, form, picker, root, pick } = await open('14:30');
@@ -269,6 +300,25 @@ describe('typing', () => {
     expect([field.value, field.hasAttribute('aria-invalid')]).toEqual(['15:30', false]);
   });
 
+  it.each(['', '  ', '21:'.repeat(3)])(
+    'takes no time typed before where the field then holds %j',
+    async (text) => {
+      const { picker, root, pick, key } = await open('14:30');
+      await typeInPicker(picker, '21:45');
+      const field = await typeInPicker(picker, text);
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      await key('Enter', field);
+      await pressDone(picker);
+      expect([pick.mock.calls, picker.isConnected]).toEqual([[], true]);
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2000 });
+      const dialog = root.querySelector('dialog')!;
+      dialog.dispatchEvent(new PointerEvent('pointerdown'));
+      dialog.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+      vi.useRealTimers();
+      expect(pick).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     ['9', 540],
     ['930', 570],
@@ -284,19 +334,64 @@ describe('typing', () => {
     ['12 a.m.', 0],
     ['24:00', undefined],
     ['9:75', undefined],
+    ['๒:๓๐', 150],
+    ['２:３０', 150],
+    ['-1:30', undefined],
+    ['9-10', undefined],
     ['12345', undefined],
     ['', undefined],
     ['noon', undefined],
   ])('reads %j', (text, minutes) => {
-    expect(readTypedTime(text)).toBe(minutes);
+    expect(readTypedTime(text, 'en')).toBe(minutes);
   });
 
   it('puts an hour typed without its half of the day in the one chosen', () => {
-    const halves = ['AM', 'PM'];
-    expect(readTypedTime('4:15', halves, true)).toBe(16 * 60 + 15);
-    expect(readTypedTime('12', halves, false)).toBe(0);
-    expect(readTypedTime('4:15 am', halves, true)).toBe(4 * 60 + 15);
-    expect(readTypedTime('16', halves, false)).toBe(16 * 60);
-    expect(readTypedTime('午後4:15', ['午前', '午後'], false)).toBe(16 * 60 + 15);
+    expect(readTypedTime('4:15', 'en', true)).toBe(16 * 60 + 15);
+    expect(readTypedTime('12', 'en', false)).toBe(0);
+    expect(readTypedTime('4:15 am', 'en', true)).toBe(4 * 60 + 15);
+    expect(readTypedTime('16', 'en', false)).toBe(16 * 60);
+  });
+
+  // Each against the half chosen, which a word not understood would leave it in.
+  it.each([
+    ['zh-CN', '晚上9:30', 21, 30],
+    ['zh-TW', '凌晨2:05', 2, 5],
+    ['ja', '午後4時15分', 16, 15],
+    ['ko', '오후 4시 15분', 16, 15],
+    ['th', '๙:๓๐ ค่ำ', 21, 30],
+    ['ar', '٩:٣٠ مساءً', 21, 30],
+    ['es', '9:30 de la noche', 21, 30],
+    ['hu', 'du. 4:15', 16, 15],
+    ['de', '9:30 Uhr abends', 21, 30],
+    ['de', '9:30 pm', 21, 30],
+    ['bg', '9:30 ч. сутринта', 9, 30],
+    ['en', '2:30 at night', 2, 30],
+    ['tr', 'gece 11:15', 23, 15],
+    ['en', '12 noon', 12, 0],
+  ])('knows the parts of a day in %s: %s', (language, text, hours, minutes) => {
+    expect(readTypedTime(text, language, hours < 12)).toBe(hours * 60 + minutes);
+    expect(readTypedTime(text, language)).toBe(hours * 60 + minutes);
+  });
+
+  it('refuses a word the language does not know, and one the hour contradicts', () => {
+    for (const late of [true, false, undefined]) {
+      expect(readTypedTime('9:30 xyz', 'en', late)).toBeUndefined();
+      expect(readTypedTime('晚上9:30', 'en', late)).toBeUndefined();
+      expect(readTypedTime('14:30 am', 'en', late)).toBeUndefined();
+      expect(readTypedTime('9 pm 30', 'en', late)).toBeUndefined();
+    }
+  });
+
+  it('reads what the card itself writes, in every language and every half hour', async () => {
+    for (const language of CARD_LANGUAGES) {
+      for (let time = 0; time < 1440; time += 30) {
+        const at = new Date(2026, 0, 1, Math.floor(time / 60), time % 60);
+        for (const hour24 of [true, false]) {
+          const text = formatTime(at, hour24, false, language);
+          const read = readTypedTime(text, language, hour24 ? undefined : time < 720);
+          expect([language, text, read]).toEqual([language, text, time]);
+        }
+      }
+    }
   });
 });

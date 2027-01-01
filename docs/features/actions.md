@@ -551,7 +551,7 @@ The card's `language` reaches only the card's own words. Wherever the card uses 
 Tap the start or the end time of an event, or the time of a to-do, and the card's time picker opens. Every hour and every minute it offers is in sight at once: press the hour, press the minute, then **Done**.
 
 - **12 or 24 hours.** It follows the card's [`time_24h`](/features/event-content#time-location-information). On a 12-hour clock, **AM** and **PM** stand above the hours.
-- **Typing a time.** The time at the top is a field. On a computer you can type as soon as the picker opens: `1430`, `14:30`, `2:30 pm` and `9` all work, and so does any minute. Press Return to take it.
+- **Typing a time.** The time at the top is a field. On a computer you can type as soon as the picker opens: `1430`, `14:30`, `2:30 pm` and `9` all work, and so does any minute. So do your language's words for the parts of a day, such as `9:30 in the evening`, and its own digits. Press Return to take it.
 - **Ending an event.** The end shows how long the event then lasts. Choose an end earlier than the start, such as 01:00 for a party from 22:00, and the event ends the next day, which the picker says beside the length. Change your mind, and it goes back to the first day.
 - **Closing it.** **Done**, Return and a press outside the picker take the time. **Cancel**, Escape and Back leave it as it was.
 - **From the keyboard.** The arrow keys move through the hours and the minutes, and Tab goes from one to the other.

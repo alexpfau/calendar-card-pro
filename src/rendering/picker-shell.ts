@@ -34,6 +34,13 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
   /** Whether a key was used for it: a finger that opened it needs no ring around what is chosen. */
   @state() private _rings = false;
   protected override readonly _pagingKeysFirst = false;
+  /**
+   * How long after opening a press is the second of a double press on the field, whatever it lands
+   * on. None here: the date picker ignores one where the field was (`_isRepeatPress`).
+   */
+  protected readonly _secondPressMs: number = 0;
+  /** Whether the press under way began as such a second press. */
+  private _secondPress = false;
 
   protected get _anchor(): PopoverAnchor | undefined {
     return this._params?.anchor;
@@ -57,6 +64,7 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
     if (this._closing) this._closeNow();
     this._params = params;
     this._rings = params.keyboard === true;
+    this._secondPress = false;
     this._begin(params);
     this._onClosed = params.attach?.(() => this.closeDialog());
     this._wantOpen = true;
@@ -72,15 +80,14 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
    * The picker can open over its trigger. Ignore a repeat press there, not a choice elsewhere.
    *
    * @param event - The press
-   * @param within - How long after opening one still counts as a repeat
    * @returns Whether to ignore it
    */
-  protected _isRepeatPress(event: MouseEvent, within = REPEAT_PRESS_MS): boolean {
+  protected _isRepeatPress(event: MouseEvent): boolean {
     const rect = this._params?.openerRect ?? this._params?.anchor?.rect;
     return (
       event.detail > 0 &&
       !!rect &&
-      Date.now() - this._openedAt < within &&
+      Date.now() - this._openedAt < REPEAT_PRESS_MS &&
       event.clientX >= rect.left - REPEAT_PRESS_SLOP &&
       event.clientX <= rect.right + REPEAT_PRESS_SLOP &&
       event.clientY >= rect.top - REPEAT_PRESS_SLOP &&
@@ -98,6 +105,21 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
   protected _pressOutside(event: MouseEvent): void {
     this._cancel(event);
   }
+
+  /** Keeps the second press of a double press on the field from everything in the picker. Keys have none. */
+  private readonly _secondPressGuard = {
+    capture: true,
+    handleEvent: (event: MouseEvent): void => {
+      const early = Date.now() - this._openedAt < this._secondPressMs;
+      if (event.type === 'pointerdown') {
+        this._secondPress = early;
+        return;
+      }
+      if (!event.detail || !(early || this._secondPress)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
 
   /** The keys pressed in the picker. */
   protected abstract _key(event: KeyboardEvent): void;
@@ -140,6 +162,9 @@ export abstract class PickerShell<P extends PickerParams> extends Shell.PopoverS
         lang=${params.language}
         dir=${languageDirection(params.language)}
         style="${this._roomStyle}${this._place?.arrow ? `transform-origin:${Shell.arrowPoint(this._place.arrow)}` : ''}"
+        @pointerdown=${this._secondPressGuard}
+        @mousedown=${this._secondPressGuard}
+        @click=${this._secondPressGuard}
       >
         ${Shell.renderGrabber(this._sheet)}${content}
       </div>
