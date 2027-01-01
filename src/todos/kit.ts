@@ -710,9 +710,8 @@ export interface TodoRuntime {
    */
   gridMoved?(host: TodoHost): boolean;
   /**
-   * Grid painted, moved or took away the block of an event being drawn or dragged, outside the
-   * card's update: its to-dos are placed again around it at once, so no marker is left under it
-   * (spec §4.4).
+   * Grid took away the block of an event being drawn or dragged, outside the card's update: its
+   * to-dos, which stood still while it was drawn, are placed again (spec §4.4).
    */
   gridPreviewed?(host: TodoHost): void;
   /**

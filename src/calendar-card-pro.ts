@@ -11525,11 +11525,11 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Grid's to-dos step around the new event's block, and back once it goes, which happens outside
-   * the card's update (spec §4.4).
+   * Grid's to-dos stay where they stood while the new event's block is drawn, so they are placed
+   * again once it goes, which happens outside the card's update (spec §4.4).
    */
   private _newBlocksMoved(): void {
-    if (this._todoDays) this._todos?.gridPreviewed?.(this._todoHost);
+    if (this._todoDays && !this._newHosts.size) this._todos?.gridPreviewed?.(this._todoHost);
   }
 
   /** The new event's blocks as `_paintNew` paints them. */
@@ -11654,15 +11654,15 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the new event's piece of a day lies over an event the day draws, which is when it
-   * is drawn raised, hiding what is beneath it as a block over another does.
+   * Whether the new event's piece of a day lies over an event or a to-do the day draws, which is
+   * when it is drawn raised, hiding what is beneath it as a block over another does.
    *
    * @param plane - The day's plane
    * @param fromMin - Where the piece starts, in minutes of the day
    * @param untilMin - Where it ends
    * @param band - The day's visible band
-   * @param lane - The lane it is drawn in, where the grid draws lanes: only that lane's blocks
-   *   lie under it
+   * @param lane - The lane it is drawn in, where the grid draws lanes: only what that lane draws
+   *   lies under it
    * @returns True where it covers part of one
    */
   private _coversAnEvent(
@@ -11673,12 +11673,23 @@ class CalendarCardPro extends LitElement {
     lane?: string,
   ): boolean {
     const { topPct, heightPct } = Activation.spanPct(fromMin, untilMin, band);
-    const blocks = [...plane.querySelectorAll<HTMLElement>(':scope > .grid-event')];
-    const under =
-      lane === undefined ? blocks : blocks.filter((block) => block.dataset.lane === lane);
-    return under.some((block) => {
-      const top = parseFloat(block.style.getPropertyValue('--calendar-card-grid-block-top'));
-      const height = parseFloat(block.style.getPropertyValue('--calendar-card-grid-block-height'));
+    const column = this._todoDays
+      ? [...this.renderRoot.querySelectorAll('.grid-day-plane')].indexOf(plane)
+      : -1;
+    const drawn = [
+      ...plane.querySelectorAll<HTMLElement>(':scope > .grid-event'),
+      ...this.renderRoot.querySelectorAll<HTMLElement>(
+        `.todo-grid-day[data-column="${column}"] > .todo-grid-at`,
+      ),
+    ];
+    const under = lane === undefined ? drawn : drawn.filter((each) => each.dataset.lane === lane);
+    return under.some((each) => {
+      const top = parseFloat(each.style.getPropertyValue('--calendar-card-grid-block-top'));
+      const height =
+        parseFloat(each.style.getPropertyValue('--calendar-card-grid-block-height')) ||
+        // A to-do's marker is as tall as its line, whatever the hours are.
+        (100 * each.getBoundingClientRect().height) /
+          plane.parentElement!.getBoundingClientRect().height;
       return top < topPct + heightPct && topPct < top + height;
     });
   }

@@ -1683,46 +1683,126 @@ describe('Grid measuring again', () => {
 });
 
 describe('a new event’s block in Grid', () => {
-  it('takes the place of a marker it moves over, and gives it back as it moves on', async () => {
-    unlayOut = layOutGrid();
-    const card = await mount({ day_tap_action: { action: 'add-event' } });
-    const parcel = () => markers(card).filter((each) => each.includes('Pick up the parcel'));
-    expect(parcel()).toHaveLength(1);
-    let params: { changed?: (draft: unknown) => undefined; calendarId: string } | undefined;
+  const at = (hour: number) => new Date(Date.UTC(2026, 5, 18, hour));
+  const times = (hour: number, hours = 1) => ({
+    allDay: false,
+    start: at(hour),
+    end: at(hour + hours),
+  });
+  const parcel = (card: Card) =>
+    markers(card).filter((each) => each.includes('Pick up the parcel'));
+  const block = (card: Card) =>
+    card.shadowRoot!.querySelector('.grid-new-event > .grid-event')?.classList;
+
+  /** Opens the add form on a new event, and hands back what the form tells the card. */
+  async function adding(card: Card, hour: number) {
+    let params:
+      { changed(draft: unknown): undefined; closed(): undefined; calendarId: string } | undefined;
     card.addEventListener('show-dialog', (ev) => {
       params = (ev as CustomEvent).detail.dialogParams;
     });
-    const at = (hour: number) => new Date(Date.UTC(2026, 5, 18, hour));
-    const times = (hour: number) => ({ allDay: false, start: at(hour), end: at(hour + 1) });
-    const open = card as unknown as {
-      _openCreateEventDialog(times: unknown, origin: undefined, show: boolean): void;
-    };
-    open._openCreateEventDialog(times(10), undefined, true);
+    (
+      card as unknown as {
+        _openCreateEventDialog(times: unknown, origin: undefined, show: boolean): void;
+      }
+    )._openCreateEventDialog(times(hour), undefined, true);
     await play(card, 100);
-    expect(params?.changed).toBeDefined();
-    const draft = (hour: number) => ({
-      calendarId: params!.calendarId,
-      summary: 'Swimming',
-      location: '',
-      description: '',
-      times: times(hour),
-      repeat: { kind: 'none' },
-    });
-    // The block moves over the parcel's 14:00 marker, painted outside the card's update.
-    params!.changed!(draft(14));
+    return {
+      async follow(next: ReturnType<typeof times>) {
+        params!.changed({
+          calendarId: params!.calendarId,
+          summary: 'Swimming',
+          location: '',
+          description: '',
+          times: next,
+          repeat: { kind: 'none' },
+        });
+        await settle([card]);
+      },
+      async close() {
+        params!.closed();
+        await settle([card]);
+      },
+    };
+  }
+
+  it('leaves the to-do it covers where it is, and the band as tall (backlog item 1128)', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({ day_tap_action: { action: 'add-event' } });
+    const before = mores(card);
+    expect(parcel(card)).toHaveLength(1);
+    const form = await adding(card, 10);
+    expect(block(card)?.contains('grid-event-raised')).toBe(false);
+    // Over the parcel's 14:00 marker, hidden beneath the block rather than counted in "+N more",
+    // whose row would move the hours under the press.
+    await form.follow(times(14));
+    expect(parcel(card)).toHaveLength(1);
+    expect(mores(card)).toEqual(before);
+    expect(block(card)?.contains('grid-event-raised')).toBe(true);
+    // Nor does one that comes meanwhile, which has the day's to-dos placed again.
+    await push(card, SHOPPING, [pushed('s1', 'Bread', { due: '2026-06-18T12:30:00Z' })]);
+    expect(markers(card).filter((each) => each.startsWith('1 '))).toHaveLength(2);
+    expect(mores(card)).toEqual(before);
+    await form.follow(times(11));
+    expect(block(card)?.contains('grid-event-raised')).toBe(false);
+    await form.close();
+    expect(parcel(card)).toHaveLength(1);
+    expect(mores(card)).toEqual(before);
+  });
+
+  it('keeps a marker its banner’s row squeezes, and places it again once it goes', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({ day_tap_action: { action: 'add-event' } });
+    const before = mores(card);
+    const form = await adding(card, 10);
+    // A day or longer it is a banner, whose row a card with a height of its own takes from its hours.
+    await form.follow(times(10, 26));
+    setPlaneHeight(90);
+    await play(card, 100);
+    card.requestUpdate();
     await settle([card]);
-    expect(parcel()).toEqual([]);
-    expect(mores(card).find((more) => more.startsWith('1/'))).toContain('+1');
-    params!.changed!(draft(11));
+    expect(parcel(card)).toHaveLength(1);
+    expect(mores(card)).toEqual(before);
+    await form.close();
+    expect(parcel(card)).toEqual([]);
+  });
+
+  it('is drawn on by a finger past a to-do, which is placed again once the press ends', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({ day_tap_action: { action: 'add-event' } });
+    const before = mores(card);
+    const body = $$(card, '.grid-day-body')[1];
+    const point = (type: string, hour: number) =>
+      body.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
+          pointerId: 1,
+          button: 0,
+          isPrimary: true,
+          pointerType: 'touch',
+          clientX: 285,
+          clientY: 100 + (hour - 7) * 60,
+        }),
+      );
+    const drawn = () => text($(card, '.grid-new-event .time-actual'));
+    point('pointerdown', 13);
+    await play(card, Constants.TIMING.HOLD_THRESHOLD + 50);
+    for (const [hour, end] of [
+      [13.75, '14:00'],
+      [14.25, '14:30'],
+      [15, '15:15'],
+    ] as const) {
+      point('pointermove', hour);
+      await play(card, 50);
+      expect(drawn()).toContain(end);
+      expect(parcel(card)).toHaveLength(1);
+      expect(mores(card)).toEqual(before);
+    }
+    // The hours moved by another hand end it, and what stood still for it is measured.
+    setPlaneHeight(90);
+    point('pointermove', 15);
     await settle([card]);
-    expect(parcel()).toHaveLength(1);
-    // Back over it, then thrown away: the block goes, and the marker with it comes back.
-    params!.changed!(draft(14));
-    await settle([card]);
-    expect(parcel()).toEqual([]);
-    (params as unknown as { closed: () => void }).closed();
-    await settle([card]);
-    expect(parcel()).toHaveLength(1);
+    expect(drawn()).toBe('');
+    expect(parcel(card)).toEqual([]);
   });
 });
 
