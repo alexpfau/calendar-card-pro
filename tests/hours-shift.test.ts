@@ -5,6 +5,9 @@ import { HoursShift } from '../src/rendering/hours-shift';
 /** What plays, by what it plays on, as the browser was told. */
 let played: Array<{ on: string; frames: PropertyIndexedKeyframes; ms: number }>;
 const canceled = vi.fn();
+/** The motions themselves, and how each is eased. */
+let motions: Animation[] = [];
+let eased: string[] = [];
 let ended: () => void;
 /** Where the hours begin and how high they are, and how high the rows over them. */
 let size = { top: 100, height: 600, rows: 0 };
@@ -35,15 +38,19 @@ function show(area: HTMLElement, items: string[]): void {
 
 beforeEach(() => {
   played = [];
+  motions = [];
+  eased = [];
   canceled.mockClear();
   Element.prototype.animate = function (this: Element, frames, options) {
-    const { duration } = options as KeyframeAnimationOptions;
+    const { duration, easing } = options as KeyframeAnimationOptions;
+    eased.push(String(easing));
     played.push({
       on: this.className,
       frames: frames as PropertyIndexedKeyframes,
       ms: Number(duration),
     });
     const motion = { cancel: canceled } as unknown as Animation;
+    motions.push(motion);
     ended = () => motion.onfinish!.call(motion, new Event('finish') as AnimationPlaybackEvent);
     return motion;
   };
@@ -154,6 +161,45 @@ describe('the hours, as a day that slides in needs room over them', () => {
     size = { top: 112, height: 600, rows: 24 };
     hours.after(area, 210);
     expect(played[0].frames).toEqual({ transform: ['translateY(-24px)', 'none'] });
+  });
+
+  it('go on from where they are by the clock as another day comes, as fast as they were', () => {
+    vi.useFakeTimers();
+    size = { top: 100, height: 600, rows: 24 };
+    const area = grid(['holiday']);
+    const hours = new HoursShift();
+    hours.before(area);
+    size = { top: 140, height: 600, rows: 64 };
+    hours.after(area, 200);
+    // It sets off as the draw is seen, 40 ms on, and is halfway after another 100.
+    vi.advanceTimersByTime(140);
+    played = [];
+    // The page still has them where they began: no frame was drawn since.
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (at) =>
+        ({
+          transform: at.matches('.slides') ? 'matrix(1, 0, 0, 1, 0, -40)' : 'none',
+        }) as CSSStyleDeclaration,
+    );
+    size = { top: 100, height: 600, rows: 64 };
+    hours.before(area);
+    vi.mocked(window.getComputedStyle).mockRestore();
+    size = { top: 160, height: 600, rows: 84 };
+    hours.after(area, 200);
+    // Half of 40 behind them, and 20 more to go.
+    expect(played[0]).toMatchObject({
+      on: 'slides',
+      frames: { transform: ['translateY(-40px)', 'none'] },
+    });
+    expect((motions[motions.length - 1] as unknown as { startTime: number }).startTime).toBe(
+      performance.now(),
+    );
+    // Measured once more in that draw, nothing is set off anew.
+    hours.after(area, 200);
+    expect(motions).toHaveLength(6);
+    // As fast as halfway down: one and a half times as fast as on average.
+    expect(eased[eased.length - 1]).toBe('cubic-bezier(0.3333, 0.5000, 0.6667, 1.0000)');
+    vi.useRealTimers();
   });
 
   it('stay where nothing changes over them, and where no draw was announced', () => {

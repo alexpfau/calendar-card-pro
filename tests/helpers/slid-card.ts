@@ -46,7 +46,7 @@ export const ONE = { time_grid: { mode: 'day', days: { min_days_to_show: 1 } } }
 export const FRAME = 16;
 
 /** How far a finger goes before the days follow it, in pixels. */
-const SLOP = 8;
+export const SLOP = 8;
 
 /** A finger does something at a place in the window. */
 export const touch = (

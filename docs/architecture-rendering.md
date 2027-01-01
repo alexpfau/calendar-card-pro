@@ -985,18 +985,24 @@ state on the card and nowhere else.
   quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
   (`SWIPE.further`), and a whole page when quicker still (`SWIPE.page`) or once it has dragged half the days; a single day
   goes one on or back, whatever the length, and where the hand stood once it was dragged by `SWIPE.dayShare` of it, counted
-  from where the finger came down. A finger on days on their way has them from where they are. A wheel or a trackpad moves
-  them too, and they rest once nothing more comes.
-- **One motion takes them on from there** (`GridTrack._go`), setting off as fast as the finger went (`glide.ts` ›
-  `carriedCurve`) and at rest about a quarter of a second later (`swipeMs`). The browser plays it by itself, whatever
+  from where the finger came down. A wheel or a trackpad moves them too, and they rest once nothing more comes.
+- **One motion takes them on from there** (`GridTrack._go`), setting off as fast as the finger went and at rest about a quarter of a second later (`swipeMs`). The browser plays it by itself, whatever
   the page is busy with. So the card draws what the days come to meanwhile, two frames after they set off (`SETS_OUT`), and
   between two frames: WebKit takes over what is set off within one only with the next, which a long draw holds up. What
-  such a draw adds joins the motion by its start time. Under a press that holds an event nothing is drawn until they rest, as
+  such a draw adds joins the motion by its start time. Each is given one at once: Safari on a phone has a motion
+  without one stand for another frame of the page's, and then leap to where it should be. Under a press that holds an event nothing is drawn until they rest, as
   it reads its day by where the days lie.
+- **On their way they are bent, never stopped** (`GridTrack._bend`, `slide-path.ts`). Where a browser shows a motion by now is
+  nothing a page can tell: Safari's `currentTime` is that of the last frame the page drew, and what the page does is seen
+  only with its next one, up to 60 ms later. Stopped or begun anew, the days would jump back by what they went meanwhile.
+  So the same motion gets new keyframes: another swipe, an arrow or a key has it go on from where it is by the clock,
+  as fast as it is. A finger that comes down doesn't slow it either. The days come to where they were going, and it moves
+  them on top of that, from its first pixel on (`Slide.by`). What slowed them would be seen late as well, and so as a jump.
 - **The hours move with the room over them** (`hours-shift.ts`). A day with all-day events may need rows the one before had
   none of. They are laid out in that one draw, and the grid as a whole then moves from where the hours stood to where they
   stand, in the time the days have left, while the dates and the rows move against it: a browser doesn't reliably play two
-  motions on one element, and every piece of a day has one already. An entry rides in and out with its day, under the
+  motions on one element, and every piece of a day has one already. They set off as that draw is about to be seen (`SEEN`), and where they
+  are on their way already they go on from there. An entry rides in and out with its day, under the
   dates and the hour axis. What grows with its content, as a card on a phone may, gets its new height at once.
 - **The first picture is a page's.** The strip takes its place once that is painted, with the days on either side in one draw
   (`GridRun.fill`), never while a hand, a move or a press is on it. Each draw is the whole card's, so a day at a time held a page

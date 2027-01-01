@@ -4,11 +4,10 @@
  */
 import { afterEach, beforeEach } from 'vitest';
 
-import { carried } from '../../src/rendering/glide';
-
+/** What a motion is given: where it has its element at each part of its time, and how it goes on from there. */
 interface Played {
-  readonly frames: ReadonlyArray<Keyframe>;
-  readonly pace: number;
+  frames: ReadonlyArray<Keyframe>;
+  readonly easing: string;
   readonly motion: { currentTime: number | null; readonly ms: number };
 }
 
@@ -16,6 +15,14 @@ const played = new WeakMap<Element, Played[]>();
 
 const xOf = (transform: unknown): number =>
   Number(/translateX\((-?[\d.]+(?:e-?\d+)?)px\)/.exec(String(transform ?? ''))?.[1] ?? 0);
+
+/** How far along a curve is whose handles are a third of the time in, as all of Grid's are. */
+const along = (easing: string, part: number): number => {
+  const [, one, two] = (/0\.3333, (-?[\d.]+), 0\.6667, (-?[\d.]+)/.exec(easing) ?? []).map(Number);
+  if (one === undefined) return part;
+  const left = 1 - part;
+  return 3 * left * left * part * one + 3 * left * part * part * two + part ** 3;
+};
 
 /** How far a transform has an element shifted to the side on screen, in pixels: by what plays on it, or its style. */
 export const shiftOf = (element: HTMLElement): number => {
@@ -25,9 +32,14 @@ export const shiftOf = (element: HTMLElement): number => {
   );
   const last = now[now.length - 1];
   if (!last) return xOf(element.style.transform);
-  const [from, to] = last.frames.map(({ transform }) => xOf(transform));
-  const part = Math.max(0, Math.min(1, last.motion.currentTime! / last.motion.ms));
-  return from + (to - from) * carried(part, last.pace);
+  const { frames, motion } = last;
+  const part = Math.max(0, Math.min(1, motion.currentTime! / motion.ms));
+  const offset = (at: number): number => Number(frames[at].offset ?? at / (frames.length - 1));
+  const begun = frames.slice(0, -1).filter((_, each) => offset(each) <= part).length;
+  const at = Math.max(0, begun - 1);
+  const [from, to] = [frames[at], frames[at + 1]].map(({ transform }) => xOf(transform));
+  const into = (part - offset(at)) / (offset(at + 1) - offset(at) || 1);
+  return from + (to - from) * along(String(frames[at].easing ?? last.easing), into);
 };
 
 /** What plays on an element now. */
@@ -40,7 +52,7 @@ export function withMotions(): void {
   beforeEach(() => {
     Element.prototype.animate = function (this: Element, frames, options) {
       const { duration, easing = '' } = options as KeyframeAnimationOptions;
-      const ms = Number(duration);
+      let ms = Number(duration);
       let began = performance.now();
       let state: 'running' | 'finished' | 'idle' = 'running';
       let end: () => void = () => undefined;
@@ -60,7 +72,16 @@ export function withMotions(): void {
         );
       };
       const motion = {
-        ms,
+        get ms() {
+          return ms;
+        },
+        effect: {
+          setKeyframes: (to: Keyframe[]) => void (own.frames = to),
+          updateTiming: ({ duration: to }: EffectTiming) => {
+            ms = Number(to);
+            if (state === 'running') wait();
+          },
+        },
         finished,
         onfinish: undefined as (() => void) | undefined,
         get playState() {
@@ -88,9 +109,9 @@ export function withMotions(): void {
         },
       };
       wait();
-      const pace = 3 * Number(/0\.3333, ([\d.]+)/.exec(easing)?.[1] ?? 0);
+      const own: Played = { frames: frames as Keyframe[], easing, motion };
       const all = (played.get(this) ?? []).filter((each) => each.motion.currentTime !== null);
-      played.set(this, [...all, { frames: frames as Keyframe[], pace, motion }]);
+      played.set(this, [...all, own]);
       return motion as unknown as Animation;
     };
   });

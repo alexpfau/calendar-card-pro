@@ -6,7 +6,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { playsOn } from './helpers/motions';
+import { playsOn, shiftOf } from './helpers/motions';
 import {
   DONE,
   EACH_DAY,
@@ -14,6 +14,7 @@ import {
   Finger,
   type Mounted,
   ONE,
+  SLOP,
   days,
   name,
   on,
@@ -162,26 +163,155 @@ describe('as it lifts', () => {
 });
 
 describe('a finger that comes down while they are on their way', () => {
-  it('takes them from where they are, and goes on from there', async () => {
+  /** Takes the days on for a day by a finger, and waits until they are well on their way. */
+  const onTheirWay = async () => {
     const card = await slid(ONE);
-    await new Finger(card).goes(0);
-    touch(card.area(), 'touchend');
+    const body = card.block(name(0))!.closest<HTMLElement>('.grid-day-body')!;
     const first = new Finger(card);
     await first.goes(90, 4);
     first.lifts();
     await card.settle(6 * FRAME);
     const { _track: track } = card.card._gridRun;
-    const { at } = track;
-    expect(at).toBeGreaterThan(0.3);
-    expect(at).toBeLessThan(1);
-    const second = new Finger(card);
-    expect(track.at).toBeCloseTo(at);
-    await card.settle(100);
-    expect(track.at).toBeCloseTo(at);
-    await second.goes(90, 4);
-    second.lifts();
+    expect(track.glides).toBe(true);
+    expect(track._shift / track._step).toBeGreaterThan(0.3);
+    expect(track._shift / track._step).toBeLessThan(1);
+    return { card, body, track };
+  };
+
+  it.each([
+    ['on', 1],
+    ['back', -1],
+  ])(
+    'moves them to the pixel on top of the way they go, which nothing ends: %s',
+    async (_, way) => {
+      const { card, body, track } = await onTheirWay();
+      const plays = vi.spyOn(body, 'animate');
+      const end = track._px;
+      const alone = (): number => track._shift - track._slide.by;
+      const second = new Finger(card);
+      const was = track._shift;
+      expect(alone()).toBe(was);
+      await second.goes(way * 30, 2);
+      // Off their way by what the finger went, from its first pixel on, and they are still on it.
+      expect(track._slide.by).toBeCloseTo(way * (SLOP + 30));
+      expect(shiftOf(body)).toBeCloseTo(-track._shift);
+      expect(alone()).toBeGreaterThan(was);
+      await second.goes(way * 60, 4);
+      await card.settle(300);
+      // There, they are where it has them.
+      expect(track._slide).toBeNull();
+      expect(shiftOf(body)).toBeCloseTo(-(end + way * (SLOP + 90)));
+      expect(plays).not.toHaveBeenCalled();
+      second.lifts();
+      await card.settle(DONE);
+      expect(seen(card)).toEqual([name(way > 0 ? 2 : 0)]);
+    },
+  );
+
+  it('never has them fall back in swipe after swipe, nor sets one motion off anew', async () => {
+    const { card, body, track } = await onTheirWay();
+    const plays = vi.spyOn(body, 'animate');
+    const at = (): number => track._base * track._step + track._shift;
+    let was = at();
+    let most = 0;
+    for (let swipes = 0; swipes < 3; swipes += 1) {
+      const finger = new Finger(card);
+      for (let frame = 0; frame < 4; frame += 1) {
+        await finger.goes(20, 1);
+        expect(at()).toBeGreaterThanOrEqual(was);
+        was = at();
+      }
+      finger.lifts();
+      for (let ms = 0; ms < 60; ms += 2) {
+        await card.settle(2);
+        expect(at()).toBeGreaterThanOrEqual(was - 0.01);
+        most = Math.max(most, at() - was);
+        was = at();
+      }
+    }
+    // Nor do they leap on.
+    expect(most).toBeLessThan(40);
+    expect(plays).not.toHaveBeenCalled();
     await card.settle(DONE);
-    expect(seen(card)).toEqual([name(2)]);
+    expect(seen(card)).toEqual([name(4)]);
+  });
+
+  it('goes on from where › had them go meanwhile', async () => {
+    const card = await slid(ONE);
+    const { _track: track } = card.card._gridRun;
+    const at = (): number => track._base * track._step + track._shift;
+    const finger = new Finger(card);
+    await finger.goes(20, 2);
+    card.card._gridRun.turn(1);
+    await card.settle(40);
+    const was = at();
+    await finger.goes(1, 1);
+    expect(at()).toBeGreaterThan(was);
+    expect(at() - was).toBeLessThan(120);
+    finger.lifts();
+    await card.settle(DONE);
+    expect(seen(card)).toEqual([name(1)]);
+  });
+
+  it('takes them over from a wheel where that has them', async () => {
+    const { card, track } = await onTheirWay();
+    card.area().dispatchEvent(new WheelEvent('wheel', { deltaX: 20, cancelable: true }));
+    const { by } = track._slide;
+    const finger = new Finger(card);
+    await finger.goes(10, 1);
+    expect(track._slide.by).toBeCloseTo(by + SLOP + 10);
+    finger.lifts();
+    await card.settle(DONE);
+  });
+
+  it('plays nothing any more on what is no longer drawn', async () => {
+    const { card, track } = await onTheirWay();
+    const gone = document.createElement('div');
+    card.card.shadowRoot.querySelector('.slides')!.append(gone);
+    track._carry();
+    expect(playsOn(gone)).toBe(1);
+    gone.remove();
+    track._carry();
+    expect([playsOn(gone), gone.style.transform, track._slide.motions.has(gone)]).toEqual([
+      0,
+      '',
+      false,
+    ]);
+    await card.settle(DONE);
+  });
+
+  it('leaves them on their way where it only rests on them, and the days after are drawn then', async () => {
+    const { card, track } = await onTheirWay();
+    touch(card.area(), 'touchstart');
+    await card.settle(DONE);
+    expect([track._slide, track._px, track.held]).toEqual([null, 0, true]);
+    expect(seen(card)).toEqual([name(1)]);
+    expect(card.card._pages.pageRequested).toBe(localKey(on(1)));
+    touch(card.area(), 'touchend');
+    await card.settle(DONE);
+    expect(seen(card)).toEqual([name(1)]);
+    expect(card.block(name(2))).toBeDefined();
+  });
+
+  it.each([
+    ['› again', 1, 3],
+    ['‹', -1, 1],
+  ])('turns on the way without a seam for %s', async (_, way, lands) => {
+    const { card, track } = await onTheirWay();
+    const at = (): number => track._base * track._step + track._shift;
+    card.card._gridRun.turn(1);
+    await card.settle(40);
+    let was = at();
+    card.card._gridRun.turn(way as -1 | 1);
+    expect(at()).toBeCloseTo(was, 0);
+    for (let ms = 0; ms < 300; ms += 1) {
+      await card.settle(1);
+      // As fast as it ever goes, and no faster.
+      expect(Math.abs(at() - was)).toBeLessThan(12);
+      was = at();
+    }
+    await card.settle(DONE);
+    expect(seen(card)).toEqual([name(lands)]);
   });
 
   it('has them go on as they went where it only taps them', async () => {
