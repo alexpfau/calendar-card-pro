@@ -983,7 +983,7 @@ export class Relay {
     const closes = !move.into && !back;
     // What comes over the sheet takes the ground with it: two layers are never quite in step.
     const solid = new Set(
-      closes && ground
+      !move.into && ground
         ? sides
             .filter(({ goes, covers }) => goes && covers)
             .flatMap(({ els }) => els)

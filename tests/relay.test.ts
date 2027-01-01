@@ -708,6 +708,23 @@ describe('a relay', () => {
       expect(grounds()).toEqual([]);
     });
 
+    it.each([true, false])(
+      'has the weeks carry the ground then too, if the card has one: %s',
+      async (isSolid) => {
+        if (isSolid) makeSolid();
+        await enter();
+        relay.begin(BACK);
+        await heldFor();
+        draw(MONTH);
+        for (const week of ['#week-0', '#week-2']) {
+          const { style } = card.querySelector<HTMLElement>(week)!;
+          expect(style.getPropertyValue('background-color')).toBe(
+            isSolid ? 'rgb(255, 255, 255)' : '',
+          );
+        }
+      },
+    );
+
     it('opens the edges the day is cut at again on a card one sees through', async () => {
       await goBack();
       draw(MONTH);
@@ -800,18 +817,27 @@ describe('a relay', () => {
   });
 
   describe('reads all it has to before it writes, so that the browser lays the card out once', () => {
-    /** What is read of the layout once something on the card was written, while something runs. */
+    /** What is read of the layout or the style once something on the card was written. */
     const readsAfterWriting = (run: () => void): string[] => {
       const reads: string[] = [];
       let wrote = false;
+      // However it was written: by then there is a record of it.
+      const records = new MutationObserver(() => {});
+      const roots = [
+        root,
+        ...[...card.querySelectorAll('.gap-copies')].map((el) => el.shadowRoot!),
+      ];
+      for (const each of roots) {
+        records.observe(each, { subtree: true, childList: true, attributes: true });
+      }
       const undo: Array<() => void> = [];
-      const wrap = (from: object, name: string, before: (self: unknown) => void) => {
+      const wrap = (from: object, name: string, before: () => void) => {
         let on = from;
         while (!Object.getOwnPropertyDescriptor(on, name)) on = Object.getPrototypeOf(on) as object;
         const was = Object.getOwnPropertyDescriptor(on, name)!;
         const noted = (real: (...args: unknown[]) => unknown) =>
           function (this: unknown, ...args: unknown[]) {
-            before(this);
+            before();
             return real.apply(this, args);
           };
         Object.defineProperty(on, name, {
@@ -820,41 +846,85 @@ describe('a relay', () => {
         });
         undo.push(() => Object.defineProperty(on, name, was));
       };
-      const reading = (name: string) => () => void (wrote && reads.push(name));
-      const writing = (self: unknown) => void (wrote ||= (self as Node).isConnected);
-      wrap(Element.prototype, 'getBoundingClientRect', reading('box'));
-      wrap(HTMLElement.prototype, 'clientLeft', reading('clientLeft'));
-      wrap(HTMLElement.prototype, 'clientTop', reading('clientTop'));
-      wrap(HTMLElement.prototype, 'offsetWidth', reading('offsetWidth'));
-      wrap(window, 'getComputedStyle', reading('style'));
-      wrap(HTMLElement.prototype, 'animate', writing);
-      for (const name of ['prepend', 'append', 'remove', 'replaceWith']) {
-        wrap(Element.prototype, name, writing);
+      const look = () => void (wrote ||= records.takeRecords().length > 0);
+      const reading = (name: string) => () => {
+        look();
+        if (wrote) reads.push(name);
+      };
+      wrap(window, 'getComputedStyle', reading('getComputedStyle'));
+      for (const name of ['getBoundingClientRect', 'getClientRects']) {
+        wrap(Element.prototype, name, reading(name));
       }
+      for (const of of ['client', 'offset', 'scroll']) {
+        for (const side of ['Left', 'Top', 'Width', 'Height']) {
+          wrap(HTMLElement.prototype, `${of}${side}`, reading(`${of}${side}`));
+        }
+      }
+      wrap(HTMLElement.prototype, 'animate', () => void (wrote = true));
       try {
         run();
+        look();
       } finally {
         for (const each of undo) each();
+        records.disconnect();
       }
       expect(wrote).toBe(true);
       return reads;
     };
-
-    it.each([
+    /** Draws a view, and looks at what follows on that. */
+    const readsOnceDrawn = (view: string): string[] => {
+      let reads: string[] | null = null;
+      const drawn = relay.drawn.bind(relay);
+      relay.drawn = (again) => void (reads = readsAfterWriting(() => drawn(again)));
+      draw(view);
+      Reflect.deleteProperty(relay, 'drawn');
+      return reads!;
+    };
+    const ways: ReadonlyArray<readonly [string, string, string, Move]> = [
       ['a day', MONTH, GRID, INTO],
-      ['a month', columns(), MONTH, { leg: 'year', into: true, date: DAY } as Move],
-    ])('into %s and back', async (_name, from, to, move) => {
+      ['a month', columns(), MONTH, { leg: 'year', into: true, date: DAY }],
+    ];
+
+    it.each(ways)('into %s and back', async (_name, from, to, move) => {
       makeSolid();
       draw(from);
-      expect(readsAfterWriting(() => relay.begin(move))).toEqual([]);
-      await heldFor();
-      expect(readsAfterWriting(() => relay.lift())).toEqual([]);
-      draw(to);
-      relay.stop();
-      expect(readsAfterWriting(() => relay.begin({ ...move, into: false }))).toEqual([]);
-      await heldFor();
-      expect(readsAfterWriting(() => relay.lift())).toEqual([]);
+      for (const [each, view] of [
+        [move, to],
+        [{ ...move, into: false }, from],
+      ] as const) {
+        expect(readsAfterWriting(() => relay.begin(each))).toEqual([]);
+        await heldFor();
+        expect(readsAfterWriting(() => relay.lift())).toEqual([]);
+        expect(readsOnceDrawn(view)).toEqual([]);
+        relay.stop();
+      }
+    });
+
+    it.each(ways)('into %s, turned around before it is drawn', async (_name, from, _to, move) => {
+      makeSolid();
       draw(from);
+      relay.begin(move);
+      await frame();
+      expect(readsAfterWriting(() => relay.begin({ ...move, into: false }))).toEqual([]);
+    });
+
+    it.each(ways)('into %s, turned around as it comes in, twice', async (_name, from, to, move) => {
+      makeSolid();
+      draw(from);
+      relay.begin(move);
+      await heldFor();
+      draw(to);
+      await frame();
+      for (const [each, view] of [
+        [{ ...move, into: false }, from],
+        [move, to],
+      ] as const) {
+        expect(readsAfterWriting(() => relay.begin(each))).toEqual([]);
+        await heldFor();
+        expect(readsAfterWriting(() => relay.lift())).toEqual([]);
+        expect(readsOnceDrawn(view)).toEqual([]);
+        await frame();
+      }
     });
   });
 
