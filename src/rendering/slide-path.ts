@@ -109,23 +109,58 @@ const inCurves = (leg: Leg): Leg[] => {
   return [cut(leg, at, turn), cut(leg, turn, at + ms)];
 };
 
-/** The way as a browser plays it, by what each place on it makes of what moves. */
+/** How much is seen of what moves, by where it is: evenly more or less from one whole step to the next. */
+interface Fades {
+  readonly seen: (px: number) => number;
+  readonly step: number;
+}
+
+/** A leg in parts that each go from one whole step to the next at most, along which a fade is even. */
+const inSteps = (leg: Leg, step: number): Leg[] => {
+  const { at, ms, from, to } = leg;
+  const way = Math.sign(to - from);
+  const next = way * (Math.floor((way * from + 0.5) / step) + 1) * step;
+  if (way === 0 || step <= 0 || way * (to - next) < 0.5) return [leg];
+  let [before, after] = [at, at + ms];
+  while (after - before > 0.1) {
+    const middle = (before + after) / 2;
+    if (way * (placeAt([leg], middle) - next) < 0) before = middle;
+    else after = middle;
+  }
+  if (after >= at + ms) return [leg];
+  return [cut(leg, at, after), ...inSteps(cut(leg, after, at + ms), step)];
+};
+
+/**
+ * The way as a browser plays it, by what each place on it makes of what moves.
+ *
+ * @param legs - The way
+ * @param transform - Where what moves is drawn, by where it is
+ * @param fades - How much of it is seen, where that changes on the way
+ * @returns The keyframes, and how long they take
+ */
 export const framesOf = (
   legs: readonly Leg[],
   transform: (px: number) => string,
+  fades?: Fades,
 ): { readonly frames: Keyframe[]; readonly duration: number } => {
   const duration = lasts(legs);
+  const at = (px: number): Keyframe => ({
+    transform: transform(px),
+    ...(fades && { opacity: fades.seen(px) }),
+  });
   const frames: Keyframe[] = [];
   const [first] = legs;
-  if (first.at > 0) frames.push({ offset: 0, transform: transform(first.from) });
-  for (const leg of legs.flatMap(inCurves)) {
+  if (first.at > 0) frames.push({ offset: 0, ...at(first.from) });
+  const parts = legs.flatMap(inCurves);
+  for (const leg of fades ? parts.flatMap((each) => inSteps(each, fades.step)) : parts) {
     const third = leg.to === leg.from ? 0 : leg.ms / 3 / (leg.to - leg.from);
     frames.push({
       offset: leg.at / duration,
-      transform: transform(leg.from),
+      ...at(leg.from),
       easing: `cubic-bezier(0.3333, ${(leg.sets * third).toFixed(4)}, 0.6667, ${(1 - leg.ends * third).toFixed(4)})`,
     });
   }
-  frames.push({ offset: 1, transform: transform(legs[legs.length - 1].to) });
+  frames.push({ offset: 1, ...at(legs[legs.length - 1].to) });
   return { frames, duration };
 };

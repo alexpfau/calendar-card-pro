@@ -205,6 +205,7 @@ describe("the selected day's tile (backlog item 1077)", () => {
     '.month-narrow .month-day.month-selected .day-tile',
     ".month-day[aria-selected='true'] + .month-date .day-tile",
     ".week-day[aria-pressed='true'] .day-tile",
+    '.week-day[data-open] .day-tile',
   ];
   const motion = '@media (prefers-reduced-motion: no-preference)';
 
