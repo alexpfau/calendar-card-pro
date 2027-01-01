@@ -16,6 +16,7 @@
  * controller.
  */
 
+import { dayControlOn } from './activation';
 import { ColumnsFit, type ColumnsFitHost, columnsSize } from './columns-fit';
 import type { FadePins } from './edge-fade';
 import { drawnScale, inSizeRound, measureEdges } from './edge-fade';
@@ -747,18 +748,20 @@ export class ListColumnsController {
 
   /**
    * Keeps Tab to the columns in view, and those out of it from a screen reader. The next one may show an
-   * edge, which can still be pressed.
+   * edge, which can still be pressed, and keeps the focus a date there has.
    */
   private _veil(list: HTMLElement, run: ListRun): void {
     const end = run.top + run.size!.inView;
-    const focused = run.held ? this._host.focusedInCard() : null;
+    const focused = this._host.focusedInCard();
     let column = this._drawn!.run!.from;
     let isLater = false;
     for (const box of list.children) {
       if (box.matches('.list-break')) column += 1;
       sayOnce(box, isLater);
       isLater ||= column >= run.top && box.matches('.list-part');
-      const isIn = (column >= run.top && column < end) || box.contains(focused);
+      const isIn =
+        (column >= run.top && column < end) ||
+        ((run.held || column === end) && box.contains(focused));
       veil(box, isIn, isIn || column === end);
     }
     this._veiled = run.top;
@@ -790,7 +793,7 @@ export class ListColumnsController {
     }
     const focused = this._host.focusedInCard();
     const column = focused && !run.held ? this._columnOf(list, focused) : null;
-    if (column !== null && (column < run.top || column >= run.top + run.size!.inView)) {
+    if (column !== null && (column < run.top || column > run.top + run.size!.inView)) {
       (this._itemFrom(list, run.top) ?? area).focus({ preventScroll: true });
     }
     measureEdges(area);
@@ -1190,9 +1193,11 @@ export class ListColumnsController {
     if (this._area === area) return;
     this._area?.removeEventListener('scroll', this._onScroll);
     this._area?.removeEventListener('focusin', this._onFocus);
+    this._area?.removeEventListener('mousedown', this._onPress);
     this._area = area;
     area?.addEventListener('scroll', this._onScroll, { passive: true });
     area?.addEventListener('focusin', this._onFocus);
+    area?.addEventListener('mousedown', this._onPress, { passive: true });
   }
 
   //---------------------------------------------------------------------------
@@ -1258,8 +1263,37 @@ export class ListColumnsController {
     return Math.min(this._mostScrolled, this._going ?? this._firstOfPage);
   }
 
+  /** The date a press is about to focus, and nothing else is. */
+  private _pressedDate: EventTarget | undefined;
+
+  /** A press focuses right after this, before any other task, a finger's as well, once it has lifted. */
+  private readonly _onPress = (ev: Event): void => {
+    this._pressedDate = ev.composedPath().find((each) => dayControlOn(each) !== undefined);
+    if (this._pressedDate) setTimeout(() => (this._pressedDate = undefined));
+  };
+
+  /** Whether focus leaves the columns where they stand, as it is given (`stay`). */
+  private _stays = false;
+
+  /**
+   * Gives focus without bringing its column into view: back from a day, they stand as they were left.
+   *
+   * @param focus - Gives it
+   */
+  stay(focus: () => void): void {
+    const area = this._area;
+    const left = area?.scrollLeft;
+    this._stays = true;
+    focus();
+    this._stays = false;
+    // The edge keeps a ring clear of itself (`edge-fade.ts`).
+    if (area && area.scrollLeft !== left) area.scrollLeft = left!;
+  }
+
   /** Brings a focused item's column wholly into view. */
   private readonly _onFocus = (ev: FocusEvent): void => {
+    // A date pressed opens its day from where it is, in a column cut off as well.
+    if (this._stays || ev.target === this._pressedDate) return;
     const area = this._area;
     const list = area?.querySelector<HTMLElement>('.list-columns');
     const column = list && this._inView > 0 && this._columnOf(list, ev.target as Element);
@@ -1456,13 +1490,14 @@ export class ListColumnsController {
   }
 
   /**
-   * Has a day drawn that the page may have left out as read, as one the reader comes back to.
+   * Has a day in view that the page holds, as one the reader comes back to: one it may have left out as
+   * read, or further on than the columns in view.
    *
    * @param day - The day, `YYYY-MM-DD`
    */
   bringBack(day: string): void {
-    if (this._onTrack) return;
-    if (this._leftOut.includes(day)) this.toDay(day);
+    if (this._onTrack) this._onTrack.showDay(day);
+    else if (this._leftOut.includes(day)) this.toDay(day);
   }
 
   /** The day the page asked for opens inside of, after rows of it the page before listed; else null. */
@@ -1484,6 +1519,35 @@ export class ListColumnsController {
     const row = pressed.closest('.list-part')?.querySelector('.day-table tr');
     const place = this._inView > 0 && list && row ? this._placeOf(list, row) : null;
     return place && place.row > 0 ? place : null;
+  }
+
+  /**
+   * Has a day drawn that the columns are to show, where they scroll on and it is further than what they
+   * draw, as in a narrower card.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   * @returns Whether what is drawn will do; if not, another draw was asked for
+   */
+  reaches(day: string): boolean {
+    const { columns, days } = this._drawn ?? { columns: [], days: [] };
+    const isDrawn = columns.some((parts) => parts.some((part) => dayKey(days[part.day]) === day));
+    return isDrawn || !this._onTrack?.bringDay(day);
+  }
+
+  /**
+   * Where a day stands, to tell later whether it still does: another width, another text size or other
+   * events may have put it in another column, or the columns elsewhere.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   * @param part - The part of it, where it goes on from another column
+   * @returns The same for as long as nothing of it changed, or null while there are no columns
+   */
+  standsAt(day: string, part: RowPlace | null): string | null {
+    const list = this._area?.querySelector<HTMLElement>('.list-columns');
+    if (this._inView === 0 || !list || !this._drawn) return null;
+    const width = this._onTrack?.size!.width ?? this._layout?.width;
+    const column = this._find(list, part ?? { day, row: 0 })?.column;
+    return [column, this._onTrack?.top, this._inView, width].join();
   }
 
   /**
