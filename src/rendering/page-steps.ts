@@ -250,7 +250,6 @@ export class PageSteps {
     return {
       days,
       top: computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)),
-      bySteps: ViewConfig.summaryLines(this._host.config()) !== undefined,
     };
   }
 }

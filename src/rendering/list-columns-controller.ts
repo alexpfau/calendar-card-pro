@@ -1161,7 +1161,7 @@ export class ListColumnsController {
       const target = found && (focusables(found.row)[focus.nth] ?? focusables(found.row)[0]);
       (target as HTMLElement | null)?.focus({ preventScroll: true });
     }
-    if (focus?.seen) this._show(list, focus, false);
+    if (focus?.seen) this._show(list, focus);
     this._read(area);
     measureEdges(area);
   }
@@ -1280,14 +1280,14 @@ export class ListColumnsController {
   }
 
   /** Scrolls no further than it takes to have a row in view. */
-  private _show(list: HTMLElement, place: RowPlace, animated: boolean): void {
+  private _show(list: HTMLElement, place: RowPlace): void {
     const found = this._find(list, place);
     if (!found) return;
     if (this._inView === 0) {
       found.row.scrollIntoView?.({ block: 'nearest' });
       return;
     }
-    this._showColumn(found.column, animated);
+    this._showColumn(found.column, false);
   }
 
   private _showColumn(column: number, animated: boolean): void {
@@ -1305,7 +1305,7 @@ export class ListColumnsController {
     const list = item.closest<HTMLElement>('.list-columns');
     const row = item.closest('tr');
     const place = list && row && this._drawn && this._placeOf(list, row);
-    if (place && this._inView > 0) this._show(list, place, false);
+    if (place && this._inView > 0) this._show(list, place);
   }
 
   /**

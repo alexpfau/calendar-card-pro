@@ -421,9 +421,9 @@ export class Landing {
    * Reads where it is, at a time.
    *
    * @param time - When; earlier than now for where it stood before what was heard
-   * @param at - Where, if not where it is now
    */
-  private _look(time: number, at = this._host.at()): void {
+  private _look(time: number): void {
+    const at = this._host.at();
     const [before, last] = this._seen.slice(-2);
     // Turned back, where it is only watched: how fast it goes now counts from where it turned, not against
     // what it did before. A swipe of days goes by what it did over all.
@@ -469,8 +469,8 @@ export class Landing {
     }, ms);
   }
 
-  private _rest(speed: number, toward?: Way): Rest | null {
-    const way = toward ?? ((Math.sign(speed || this._went) as Way) || this._came || this._caught);
+  private _rest(speed: number): Rest | null {
+    const way = (Math.sign(speed || this._went) as Way) || this._came || this._caught;
     const isStill = Math.abs(speed) < this._momentum.least;
     return this._host.rests?.(this._host.at() + speed * this._momentum.carry, way, isStill) ?? null;
   }

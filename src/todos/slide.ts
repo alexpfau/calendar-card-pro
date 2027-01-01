@@ -96,8 +96,9 @@ const anchorOf = (part: Element, rect: DOMRect, rtl: boolean): number =>
 export function createSlide(host: TodoHost): Slide {
   let frame: number | undefined;
   let painted: Painted | undefined;
-  const started = new WeakMap<Element, Animation[]>();
-  const ghosts = new Set<HTMLElement>();
+  const started = new Map<Element, Animation[]>();
+  /** What is on its way out, and what takes it away should its motion never end. */
+  const ghosts = new Map<HTMLElement, ReturnType<typeof setTimeout> | undefined>();
 
   /** The card, where it is laid out: nothing plays on one that is not, as while it is hidden. */
   const card = () => {
@@ -107,8 +108,13 @@ export function createSlide(host: TodoHost): Slide {
   const allowed = () => !host.inert() && motionAllowed();
 
   const own = (element: Element, animation: Animation) => {
-    animation.finished?.catch(() => undefined);
     started.set(element, [...(started.get(element) ?? []), animation]);
+    const ended = () => {
+      const left = (started.get(element) ?? []).filter((each) => each !== animation);
+      if (left.length > 0) started.set(element, left);
+      else started.delete(element);
+    };
+    animation.finished?.then(ended, ended);
   };
   const cancelOwn = (element: Element) => {
     for (const animation of started.get(element) ?? []) animation.cancel();
@@ -116,6 +122,7 @@ export function createSlide(host: TodoHost): Slide {
   };
   const drop = (ghost: HTMLElement) => {
     cancelOwn(ghost);
+    clearTimeout(ghosts.get(ghost));
     ghosts.delete(ghost);
     ghost.remove();
   };
@@ -166,7 +173,7 @@ export function createSlide(host: TodoHost): Slide {
     const box = origin.getBoundingClientRect();
     element.style.top = `${rect.top - box.top - origin.clientTop + origin.scrollTop}px`;
     element.style.left = `${rect.left - box.left - origin.clientLeft + origin.scrollLeft}px`;
-    ghosts.add(element);
+    ghosts.set(element, undefined);
   };
 
   const retireAfter = (element: HTMLElement, animation: Animation, duration: number) => {
@@ -175,9 +182,10 @@ export function createSlide(host: TodoHost): Slide {
       () => drop(element),
       () => undefined,
     );
-    setTimeout(() => {
-      if (ghosts.has(element)) drop(element);
-    }, duration + LATE_MS);
+    ghosts.set(
+      element,
+      setTimeout(() => drop(element), duration + LATE_MS),
+    );
   };
 
   /** Plays the column's change from what was painted. */
@@ -200,7 +208,7 @@ export function createSlide(host: TodoHost): Slide {
       const after = now.parts.get(key);
       if (before !== undefined && after !== undefined) shift ??= before - after;
     }
-    for (const ghost of [...ghosts]) drop(ghost);
+    for (const ghost of [...ghosts.keys()]) drop(ghost);
     for (const part of at.querySelectorAll<HTMLElement>(BESIDE)) {
       if (part.closest('[data-motion]')) continue;
       if (!part.matches('.todo-pane') && part.closest('.todo-pane')) continue;
@@ -293,7 +301,8 @@ export function createSlide(host: TodoHost): Slide {
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
       painted = undefined;
-      for (const ghost of [...ghosts]) drop(ghost);
+      for (const ghost of [...ghosts.keys()]) drop(ghost);
+      for (const element of [...started.keys()]) cancelOwn(element);
     },
   };
 }

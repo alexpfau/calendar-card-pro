@@ -354,7 +354,7 @@ export class YearController {
       previousName: leadsTo(words.datePickerPrevious, -1) ?? nav.previousName,
       nextName: leadsTo(words.datePickerNext, 1) ?? nav.nextName,
       homeName: Paging.todayWord(language),
-      homeConfirming: false,
+      homeConfirming: undefined,
       // Before the file is here there is no year to turn.
       inert: nav.inert || !this._view,
       ends: { previous: this._view?.leadsOn(-1) === false, next: this._view?.leadsOn(1) === false },

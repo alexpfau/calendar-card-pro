@@ -1110,10 +1110,7 @@ export class YearDates {
         to,
       };
     });
-    // A month may be longer than what is in view, and is where a scroll comes to rest.
-    const months = [...area.querySelectorAll('.year-dates-month')];
-    const rests = months.map((month) => span(month).from + name);
-    return { days, top: name, rests, areLines: true };
+    return { days, top: name, areLines: true };
   }
 
   private _rows(list: HTMLElement | null = this._list): HTMLElement[] {

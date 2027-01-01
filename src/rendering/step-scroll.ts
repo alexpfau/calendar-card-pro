@@ -34,10 +34,6 @@ export interface StepDays {
   readonly days: ReadonlyArray<StepDay>;
   /** How much of the area's top is covered by what stays there. */
   readonly top: number;
-  /** Where a scroll may rest, where that is not each of the days: the months of a year's dates. */
-  readonly rests?: ReadonlyArray<number>;
-  /** Whether each day is a line or two, so that a scroll always rests on one. */
-  readonly bySteps?: boolean;
   /** Whether each is a row of its own, so that only one wholly in view is said to be. */
   readonly areLines?: boolean;
 }
@@ -180,7 +176,7 @@ export class StepScroll {
     if (area.clientHeight <= 0 || most <= 1) return null;
     const at = atEnd ? most : 0;
     const read = this._measure(area);
-    this._go(area, read, at, 0, { atEnd });
+    this._go(area, read, at, 0, atEnd);
     return this._stepped(area, read, at);
   }
 
@@ -254,7 +250,7 @@ export class StepScroll {
     this._halt();
     if (!area || aim === null || last === undefined) return;
     this._landing.takenOver(Math.sign(notchOf(area, ev) || aim - area.scrollTop) as Way);
-    keepNotch(area, ev, last);
+    keepNotch(area, ev, last, 'scrollTop', this._listens.signal);
   }
 
   /** Lets go of the list. */
@@ -418,17 +414,7 @@ export class StepScroll {
     return first < 0 ? { first: most, last: most } : { first, last: counts.lastIndexOf(true) };
   }
 
-  private _go(
-    area: HTMLElement,
-    read: StepDays,
-    at: number,
-    ms: number,
-    {
-      atEnd = false,
-      there = () => this._settle(),
-      pace,
-    }: { atEnd?: boolean; there?: () => void; pace?: number } = {},
-  ): void {
+  private _go(area: HTMLElement, read: StepDays, at: number, ms: number, atEnd = false): void {
     this.watch(area);
     this.letGo();
     this._stop();
@@ -448,10 +434,9 @@ export class StepScroll {
           this._glides = this._aim = null;
           // One that rounds may have stood there for some frames: the fade over a day at rest goes.
           if (Math.abs(this._put - this._aimed) >= 1) area.dispatchEvent(new Event('scroll'));
-          there();
+          this._settle();
         },
         'scrollTop',
-        pace,
       );
     } else this._set(area, at);
     this._settle();
