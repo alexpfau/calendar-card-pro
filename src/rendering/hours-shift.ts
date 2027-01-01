@@ -140,6 +140,7 @@ export class HoursShift {
 
   /** Ends it where everything stands. */
   end(): void {
+    if (!this._stood && this._moved.length === 0) return;
     cancelAnimationFrame(this._frame);
     this._stood = null;
     this._cancel();
