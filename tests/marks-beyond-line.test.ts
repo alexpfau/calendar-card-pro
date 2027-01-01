@@ -481,6 +481,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-bar-title': ['.month-bar-title'],
   '.month-weekday': 'a weekday name, whose own padding is its room',
   '.week-day > .weekday': 'a weekday name in a cell wider than it',
+  '.month-week-number.beside-first': 'a week number beside a 1st, of which all shows or nothing',
   '.month-week': 'a row of day cells, whose lines, bars and dates keep their own',
   '.month-line': 'a line, whose own padding is its room',
   '.month-line-title': ['.month-line-title'],

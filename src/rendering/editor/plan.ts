@@ -335,14 +335,21 @@ export const MONTH_DAY_LIST_ENTRY_OPTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The options Month reads in the Wide Month's days alone: the bars long timed events are drawn as.
- * The Narrow Month's dots, the Day
- * List and the Day Panel read none of them. Measured by rendering each in both forms, with the
+ * The options Month reads in the Wide Month's days alone: the bars long timed events are drawn as,
+ * and the month a 1st names. The Narrow Month, the Day List and the Day Panel read none of them. Measured by rendering each in both forms, with the
  * panel open from each, and pinned in `tests/editor-month-day-list.test.ts`. The two font sizes
  * of the wide days (`month.cell_event_font_size`, `month.cell_time_font_size`) act there alone
  * too, and say so in their labels, so they carry no mark.
  */
-export const MONTH_WIDE_ONLY_OPTIONS: ReadonlySet<string> = new Set(['multiday_banners']);
+export const MONTH_WIDE_ONLY_OPTIONS: ReadonlySet<string> = new Set([
+  'multiday_banners',
+  // A 1st says its month on the wide form: the Narrow Month's title and the Day List's names do.
+  'show_month',
+  'month_font_size',
+  'month_color',
+  'weekend_month_color',
+  'today_month_color',
+]);
 
 /** A calendar's options Month reads in the Wide Month's days alone ({@link MONTH_WIDE_ONLY_OPTIONS}). */
 export const MONTH_WIDE_ONLY_ENTRY_OPTIONS: ReadonlySet<string> = new Set(['multiday_banners']);

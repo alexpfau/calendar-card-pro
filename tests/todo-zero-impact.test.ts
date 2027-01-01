@@ -488,6 +488,12 @@
  * `reconfigured-from-a-list` whose configuration change moves the heading's dates draws once less: by
  * hand, about half its `hass` reads and the timers that draw set again are gone, and with it an
  * `opacity: null` happy-dom writes on a second draw. Every other record is as it was.
+ *
+ * The selected day's tile, the days of the Day List without boxes and a 1st's month beside its tile
+ * (backlog items 1084, 1089 and 1099) change the card's stylesheet fingerprint in every record. A 1st of a
+ * narrow month is its number alone, so `month-narrow-day-list` lost the two months and the two reads of
+ * the language that named them, and the search says "Wide Month" beside the five settings of a date's
+ * month.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

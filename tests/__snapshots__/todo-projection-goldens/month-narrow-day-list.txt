@@ -75,23 +75,13 @@
       <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 1, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em);">
+          <span class="day">
             #comment "?lit$#$"
-            <span class="month-first-over" data-month="Jun">
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "1"
             #comment "?lit$#$"
-            #comment ""
-            <span class="month-date-month">
-              #comment "?lit$#$"
-              #text "Jun "
-            #comment ""
-            #comment ""
-            <span class="month-first-day">
-              <span class="day-n">
-                #comment "?lit$#$"
-                #text "1"
-              #comment "?lit$#$"
-              <span class="day-tile" aria-hidden="true" data-day="2026-06-01" data-n="1">
-            #comment ""
+            <span class="day-tile" aria-hidden="true" data-day="2026-06-01" data-n="1">
             #comment "?"
         #text "\n    "
         #comment "?lit$#$"
@@ -708,23 +698,13 @@
       <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Wednesday, July 1, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em);">
+          <span class="day">
             #comment "?lit$#$"
-            <span class="month-first-over" data-month="Jul">
+            <span class="day-n">
+              #comment "?lit$#$"
+              #text "1"
             #comment "?lit$#$"
-            #comment ""
-            <span class="month-date-month">
-              #comment "?lit$#$"
-              #text "Jul "
-            #comment ""
-            #comment ""
-            <span class="month-first-day">
-              <span class="day-n">
-                #comment "?lit$#$"
-                #text "1"
-              #comment "?lit$#$"
-              <span class="day-tile" aria-hidden="true" data-day="2026-07-01" data-n="1">
-            #comment ""
+            <span class="day-tile" aria-hidden="true" data-day="2026-07-01" data-n="1">
             #comment "?"
         #text "\n    "
         #comment "?lit$#$"

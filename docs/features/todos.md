@@ -67,7 +67,8 @@ A to-do with a due date stands on its day among the events, in every layout but 
 without a time comes after the all-day events. Times are written as those of events, by `time_24h` and
 `time_two_digit_hours`.
 
-- **Overdue** to-dos are counted on today, such as "⊙ 2" beside the date. A press opens them all. In the Day Panel, the
+- **Overdue** to-dos are counted on today, such as "⊙ 2" beside the date. A press opens them all. In a narrow column of a
+  month the date comes first: the count goes, then the mark. In the Day Panel, the
   arrow at the top leads back to the day, as Escape and your browser's Back do.
 - **Completed** ones stay on their day, dimmed. `todos → show_completed: false` hides them.
 - **A long title** follows `title_max_lines` and [`scroll_long_titles`](/features/event-content#scrolling-long-titles) in

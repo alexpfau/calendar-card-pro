@@ -85,6 +85,9 @@ describe('a list read on past the month', () => {
     await settle(card);
     // The one ahead first.
     expect(lab.asked).toEqual(['2026-10-26', '2026-11-30', '2026-09-28']);
+    // Drawn once the reader rests, as nobody is about to see it.
+    expect(words(dayOf(card, '2026-12-20'))).not.toContain('Swim');
+    await settle(card, REST);
     expect(words(dayOf(card, '2026-12-20'))).toContain('Swim 2026-12-20');
 
     await read(card, '2026-11-20', '2026-12-04');
@@ -179,12 +182,15 @@ it('slides the heading the way the reader goes, and leaves out the number of the
       .map((week) => keyOf(week.querySelector('.month-day')!));
   expect(numbers()).toEqual(['2026-10-26']);
   scroll(card, '2026-11-19');
-  await settle(card);
+  await settle(card, REST);
   expect(slides).toEqual([]);
+  // Said once the reader rests: a draw for it on the way would take the frames of the days passed.
   scroll(card, '2026-12-01');
   await settle(card);
+  expect(slides).toEqual([]);
+  await settle(card, REST);
   scroll(card, '2026-11-30');
-  await settle(card);
+  await settle(card, REST);
   expect(slides).toEqual(['translateY(0.8em)', 'translateY(-0.8em)']);
   expect(numbers()).toEqual(['2026-10-26']);
   if (animate) Object.defineProperty(Element.prototype, 'animate', animate);
@@ -877,7 +883,7 @@ describe('a month held beside the page', () => {
       ],
     });
     scroll(card, '2026-11-19');
-    await settle(card);
+    await settle(card, REST);
     expect(words(dayOf(card, '2026-12-20'))).not.toContain('Swim');
     dayOf(card, '2026-12-20').querySelector<HTMLElement>('.calendars-hidden-show')!.click();
     await settle(card);

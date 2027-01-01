@@ -1115,6 +1115,32 @@ describe('the rows’ height', () => {
   });
 });
 
+describe('a week number beside a 1st (backlog item 1099)', () => {
+  it('ends before an unseen copy of the date, as it does of no other day', async () => {
+    const numbers = async (config: Record<string, unknown> = {}) => {
+      // November 2027 begins on a Monday.
+      vi.setSystemTime(new Date('2027-11-10T10:00:00Z'));
+      const card = await mount({
+        entities: ['calendar.anna'],
+        show_week_numbers: 'iso',
+        first_day_of_week: 'monday',
+        ...config,
+      });
+      const drawn = [...month(card).querySelectorAll<HTMLElement>('.month-week-number')];
+      document.body.replaceChildren();
+      return drawn;
+    };
+    const [first, ...others] = await numbers();
+    expect(first.className).toBe('month-week-number beside-first');
+    expect(first.querySelector('.week-number-text')!.textContent).toBe('44');
+    expect(first.querySelector('.week-number-room-month')!.textContent).toBe('Nov ');
+    expect(others.every((each) => each.className === 'month-week-number')).toBe(true);
+    // The name a 1st goes without leaves nothing to make room for.
+    const [bare] = await numbers({ month: { show_month: false } });
+    expect(bare.className).toBe('month-week-number');
+  });
+});
+
 describe('a representative month', () => {
   /** The month's markup as the snapshot holds it. */
   const markupOf = (card: CardUnderTest) =>

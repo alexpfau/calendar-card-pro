@@ -208,33 +208,63 @@ describe("the selected day's tile (backlog item 1077)", () => {
   ];
   const motion = '@media (prefers-reduced-motion: no-preference)';
 
-  it('lays one out-of-flow tile over the number, at scale 0 until its day is selected', () => {
+  it('lays one out-of-flow tile over the number, small and clear until its day is selected', () => {
     expect(rules('.day-tile', 'position')).toMatchObject([{ at: [], value: 'absolute' }]);
     expect(rules('.day-tile', 'pointer-events')).toMatchObject([{ at: [], value: 'none' }]);
     expect(rules('.day-tile', 'transform')).toMatchObject([
-      { at: [], value: 'translate(-50%, -50%) scale(0)' },
+      { at: [], value: 'translate(-50%, -50%) scale(0.25)' },
     ]);
+    expect(rules('.day-tile', 'opacity')).toMatchObject([{ at: [], value: '0' }]);
     for (const selected of SELECTED) {
       expect(rules(selected, 'transform')).toMatchObject([
         { at: [], value: 'translate(-50%, -50%) scale(1)' },
       ]);
+      expect(rules(selected, 'opacity')).toMatchObject([{ at: [], value: '1' }]);
     }
     expect(rules('.day-tile::before', 'content')).toMatchObject([{ value: 'attr(data-n)' }]);
   });
 
-  it('grows in 120 ms and shrinks in 65 ms, from wherever it is, and not at all with reduced motion', () => {
+  it('grows in 160 ms and shrinks in 120 ms, from wherever it is, and not at all with reduced motion', () => {
+    const course = (timing: string) => `transform ${timing}, opacity ${timing}`;
     expect(rules('.day-tile', 'transition')).toEqual([
       expect.objectContaining({
         at: [motion],
-        value: 'transform 65ms cubic-bezier(0.4, 0, 0.65, 0.25)',
+        value: course('120ms cubic-bezier(0.3, 0.42, 0.56, 0.77)'),
       }),
     ]);
     for (const selected of SELECTED) {
       expect(rules(selected, 'transition')).toEqual([
         expect.objectContaining({
           at: [motion],
-          value: 'transform 120ms cubic-bezier(0, 0.82, 0.02, 0.92)',
+          value: course('160ms cubic-bezier(0.19, 0, 0.06, 0.82)'),
         }),
+      ]);
+    }
+  });
+
+  it('has a 1st’s month step aside for it, and not where today’s own tile has the room already', () => {
+    const cell = ".month-day[aria-selected='true'] + .month-date";
+    const day = '.day:not(.today-tile)';
+    const aside = (selector: string) => rules(`${cell} ${selector}`, 'translate');
+    const by = (share: number) => [
+      { at: [], value: `calc(${share}em * var(--calendar-card-first-aside))` },
+    ];
+    // "Jan 1", "1月1日" and "1. Jan.", the number with its tile the other way in the last two.
+    expect(aside(`.month-date-month:has(+ ${day})`)).toMatchObject(by(-0.5625));
+    expect(aside(`.month-date-month:has(+ ${day} + .month-date-month)`)).toMatchObject(by(-0.6875));
+    expect(aside(`${day}:has(+ .month-date-month)`)).toMatchObject(by(-0.125));
+    expect(aside(`${day} + .month-date-month`)).toMatchObject(by(0.46875));
+    // The other way in a right-to-left card.
+    expect(rules('.month-date:dir(rtl)', '--calendar-card-first-aside')).toMatchObject([
+      { at: [], value: '-1' },
+    ]);
+    // In step with the tile, or at once with reduced motion.
+    for (const [selector, timing] of [
+      ['.month-date .month-date-month', '120ms cubic-bezier(0.3, 0.42, 0.56, 0.77)'],
+      [`${cell} .month-date-month`, '160ms cubic-bezier(0.19, 0, 0.06, 0.82)'],
+    ]) {
+      expect(rules(selector, 'transition')).toMatchObject([
+        { at: [motion], value: `translate ${timing}` },
       ]);
     }
   });
@@ -261,8 +291,7 @@ describe("the selected day's tile (backlog item 1077)", () => {
         ) &&
         d.selectors.some(
           (selector) =>
-            selection.test(selector) &&
-            /(\.day|\.day-n|\.month-first-day)(:not\([^)]*\))?$/.test(selector),
+            selection.test(selector) && /(\.day|\.day-n)(:not\([^)]*\))?$/.test(selector),
         ),
     );
     expect(flips.map((d) => `${d.selectors.join(', ')} { ${d.property} }`)).toEqual([]);

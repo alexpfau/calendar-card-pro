@@ -50,7 +50,8 @@ Six weeks, starting with the one that holds the 1st. With `start_date`, it is th
 `start_of_week` and `today+1` it stays today's.
 
 - **Today** has a filled tile. `today_indicator: false` leaves it out.
-- **Days of the months around it** are dimmed. Every 1st says its month, such as "Dec 1", unless `show_month: false`.
+- **Days of the months around it** are dimmed. Every 1st says its month, such as "Dec 1", unless `show_month: false`. The
+  [small month](#the-narrow-month) shows the number alone, and its heading and the list's dates name the month.
 - **Finished events** stay, dimmed. `show_past_events: false` in `month:` hides them.
 - **On a low card,** with room for less than two events a day, it is drawn as the [Day List](#day-list).
 

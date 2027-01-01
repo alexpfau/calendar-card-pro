@@ -707,6 +707,42 @@ function firstOfMonthParts(
 }
 
 /**
+ * What a wide month names its month by on a 1st, beside the number.
+ *
+ * @param date - The day
+ * @param config - Effective configuration
+ * @param language - Card language
+ * @returns The text, or an empty one on any other day and without `show_month`
+ */
+function monthTextOn(date: Date, config: Types.Config, language: string): string {
+  if (Zone.date(date) !== 1 || !config.show_month) return '';
+  return firstOfMonthParts(date, language, Localize.getTranslations(language))
+    .filter((part) => !part.day)
+    .map((part) => part.text)
+    .join('');
+}
+
+/**
+ * A wide month's week number, across the date line from the date. A 1st needs the most room there, and
+ * comes first: beside an unseen copy of it the number falls below what shows where the two don't fit.
+ *
+ * @param number - The week number
+ * @param monthText - What the first day of the week names its month by, if it is a 1st
+ * @returns The number
+ */
+function renderWeekNumber(number: number, monthText: string): TemplateResult {
+  return monthText === ''
+    ? html`<div class="month-week-number" aria-hidden="true">${number}</div>`
+    : html`<div class="month-week-number beside-first" aria-hidden="true">
+        <span class="week-number-text">${number}</span
+        ><span class="week-number-room"
+          ><span class="week-number-room-month">${monthText}</span
+          ><span class="week-number-room-day"></span
+        ></span>
+      </div>`;
+}
+
+/**
  * How many events a day holds, in words: "5 events", "1 event", or the card's "No events".
  *
  * The language's own plural rules choose between the two forms, `eventCountOne` for the numbers
@@ -1673,13 +1709,7 @@ function renderWeek(
       weekNumber,
       short,
       unnamed: week.unnamed.get(column)?.length,
-      monthText:
-        Zone.date(date) === 1 && config.show_month
-          ? firstOfMonthParts(date, language, Localize.getTranslations(language))
-              .filter((part) => !part.day)
-              .map((part) => part.text)
-              .join('')
-          : '',
+      monthText: monthTextOn(date, config, language),
       more,
     });
   });
@@ -1843,7 +1873,7 @@ function renderWeek(
       ${
         weekNumber === null
           ? nothing
-          : html`<div class="month-week-number" aria-hidden="true">${weekNumber}</div>`
+          : renderWeekNumber(weekNumber, monthTextOn(week.starts[0], config, language))
       }
       ${[
         ...visible.map((placement) => {
@@ -2295,16 +2325,6 @@ export function renderMonthGroupedEvents(
 //-----------------------------------------------------------------------------
 
 /**
- * How a narrow month's 1st sizes the month over its number where the two do not fit side by side
- * (`fitNarrowFirsts`): from `month_font_size`, by the share that gives Month's 16px the 10px that
- * fits over the number's 14px (`.month-first` in the stylesheet sets the number to 0.875em of
- * `day_font_size`), and never more than the box leaves it beside the number, 0.75em of
- * `day_font_size`.
- */
-const NARROW_FIRST_MONTH_SCALE = 0.625;
-const NARROW_FIRST_MONTH_CAP = '0.75em';
-
-/**
  * One narrow day: its number and its capsule. The selected day's number sits on a neutral
  * mark, today's on the today tile, and both at once on the tile filled. Where today_indicator
  * draws no tile, today is drawn as any other day, selected or not. A tap selects the day
@@ -2360,34 +2380,10 @@ function renderNarrowDay(
     : (isToday && config.today_day_color) ||
       (isWeekendDay && config.weekend_day_color) ||
       Leaves.inlineCardValue(config.day_color);
-  // A 1st names its month, as every 1st does on the wide form: beside its number, in the language's
-  // order, or where that is wider than the day, the card's short month over the number
-  // (`fitNarrowFirsts`), sized from month_font_size (NARROW_FIRST_MONTH_SCALE). On a mark it takes
-  // the mark's ink, as the number does; elsewhere the month's color.
-  const translations = Localize.getTranslations(language);
-  const first = Zone.date(date) === 1 && config.show_month;
-  const dashboard = first ? TextDirection.dashboardDirection(hass) : undefined;
-  const direction = languageDirection(language);
-  const firstDir = dashboard && direction !== dashboard ? direction : undefined;
-  const monthInk = todayTile ? 'inherit' : own.month || Leaves.inlineCardValue(config.month_color);
-  const tileClass = todayTile ? 'day today-tile' : 'day';
-  const dayClass = first ? `${tileClass} month-first` : tileClass;
-  const number = first
-    ? html`<span
-          class="month-first-over"
-          data-month=${translations.months[Zone.month(date)]}
-          style=${Leaves.datePartStyle({ color: monthInk })}
-        ></span
-        >${firstOfMonthParts(date, language, translations).map((part) =>
-          part.day
-            ? html`<span class="month-first-day"
-                ><span class="day-n">${part.text}</span>${DayTile.dayTile(date, part.text)}</span
-              >`
-            : html`<span class="month-date-month" style=${Leaves.datePartStyle({ color: monthInk })}
-                >${part.text}</span
-              >`,
-        )}`
-    : html`<span class="day-n">${Zone.date(date)}</span>${DayTile.dayTile(date, Zone.date(date))}`;
+  // A 1st is its number alone, as on any other day: the title names the month, the list's headings the
+  // whole date and another month's days are dimmed, while its cell's name says it (backlog item 1089).
+  const number = html`<span class="day-n">${Zone.date(date)}</span
+    >${DayTile.dayTile(date, Zone.date(date))}`;
 
   return html`<div
     class=${classMap({
@@ -2412,17 +2408,11 @@ function renderNarrowDay(
   >
     <span class="month-date"
       ><span
-        class=${dayClass}
-        dir=${firstDir ?? nothing}
+        class=${todayTile ? 'day today-tile' : 'day'}
         style=${Leaves.datePartStyle({
           color: ink,
           'font-weight': weight,
           '--calendar-card-date-fade': opacity,
-          ...(first
-            ? {
-                '--calendar-card-month-first-size': `min(${ViewConfig.scaleFontSize(config.month_font_size, NARROW_FIRST_MONTH_SCALE)}, ${NARROW_FIRST_MONTH_CAP})`,
-              }
-            : {}),
         })}
         >${number}</span
       ></span

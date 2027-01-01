@@ -2434,8 +2434,13 @@ describe('a wide month’s date-row mark beside a week number', () => {
     return card;
   };
   const markOf = (card: Card, key: string) => $(card, `.todo-month-mark[data-todo-day="${key}"]`)!;
-  const weekNumberOf = (mark: HTMLElement) =>
-    text(mark.closest('.month-week')!.querySelector('.month-week-number'));
+  const weekNumberOf = (mark: HTMLElement) => {
+    const number = mark.closest('.month-week')!.querySelector('.month-week-number')!;
+    const drawn = number.cloneNode(true) as HTMLElement;
+    // Not the copy of a 1st beside it, which is out of sight.
+    drawn.querySelector('.week-number-room')?.remove();
+    return text(drawn);
+  };
 
   it('holds the week number it starts after in a week’s first cell, and nowhere else', async () => {
     const card = await monday({ show_week_numbers: 'iso' });
@@ -5290,10 +5295,19 @@ describe('what the to-do stylesheet keeps', () => {
       ],
     ]);
     // It spans its cell and ends before an unseen copy of the date's room, each part of it in the
-    // size the date's own part takes, so any unit the card sets reserves what the date draws.
+    // size the date's own part takes, so any unit the card sets reserves what the date draws. Where the
+    // two don't fit the copy wraps onto a line on top, and the mark falls below what shows.
     const mark = of('.todo-month-mark')[0];
     expect(mark).toEqual(
-      expect.arrayContaining(['justify-self: stretch', 'padding-inline: 5px 11.5px']),
+      expect.arrayContaining([
+        'justify-self: stretch',
+        'align-self: stretch',
+        'padding-inline: 5px 11.5px',
+        'flex-wrap: wrap-reverse',
+        'align-content: flex-end',
+        'overflow: hidden',
+        'contain: size',
+      ]),
     );
     expect(mark.filter((declaration) => declaration.startsWith('font-size'))).toEqual([]);
     expect(of('.todo-mark-room')).toEqual([
@@ -5301,31 +5315,40 @@ describe('what the to-do stylesheet keeps', () => {
         'display: flex',
         'flex: none',
         'order: 2',
-        'block-size: 0',
+        'block-size: 100%',
         'margin-inline-start: auto',
         'visibility: hidden',
       ],
+    ]);
+    // But for the keyboard, which has to see where it is.
+    expect(of('.todo-month-mark:focus-within')).toEqual([
+      ['flex-wrap: nowrap', 'overflow: visible'],
     ]);
     expect(of('.todo-mark-room-month')).toEqual([
       ['font-size: var(--calendar-card-font-size-month)', 'font-weight: 1000', 'white-space: pre'],
     ]);
     expect(of('.todo-mark-room-day')).toEqual([
       [
-        'inline-size: calc(1.45 * var(--calendar-card-text-em, 1em))',
+        'inline-size: calc(0.15em + max(1.5em, 1.45 * var(--calendar-card-text-em, 1em)))',
         'font-size: var(--calendar-card-font-size-day)',
       ],
     ]);
-    // Short of room, the overdue entry keeps its glyph and target and wraps its number away.
+    // Before that the overdue entry wraps its number away, down to its glyph.
     expect(of('.todo-mark-overdue')[0]).toEqual(
       expect.arrayContaining([
+        'flex: 1 1 auto',
         'flex-wrap: wrap',
-        'min-inline-size: max(24px, 1.1em)',
+        'inline-size: 1.1em',
+        'min-inline-size: 0',
+        'max-inline-size: max-content',
         'block-size: max(24px, 1.1em)',
         'overflow: hidden',
         'font-size: var(--calendar-card-font-size-time, 0.8em)',
       ]),
     );
-    expect(of('.todo-mark-overdue-n')).toEqual([['line-height: 1']]);
+    expect(of('.todo-mark-overdue-n')).toEqual([
+      ['min-inline-size: calc(max(24px, 1.1em) - 1.1em - 2px)', 'line-height: 1'],
+    ]);
   });
 
   it('holds the overdue entry’s kept place, in Month and in Grid’s mark, unseen and taking no press', () => {
