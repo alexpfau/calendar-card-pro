@@ -2625,8 +2625,8 @@ class CalendarCardPro extends LitElement {
         const at = { ...this._layoutsAt(of), mode: this._modes.modeOf(view) };
         this._kept(DeviceChoices.rememberView(of.card, view, at));
       },
-      calendarPx: () => this._layoutWidth(this.offsetWidth),
-      cardPx: () => this.offsetWidth,
+      calendarPx: () => this._layoutWidth(this._heardPx),
+      cardPx: () => this._heardPx,
       hiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       holdForYear: (file) => this._holdFirstPaint('year', file),
       startIsOpen: () => this._modes.startOpen,
@@ -6985,6 +6985,16 @@ class CalendarCardPro extends LitElement {
   /** The card's width once the dashboard has settled at one, or null. */
   private get _settledWidth(): number | null {
     return this._widthUnsettled ? null : this._cardWidthPx;
+  }
+
+  /**
+   * The card's width as its observer last heard it, in whole pixels as `offsetWidth` has it, and read from
+   * the page only before that. Year asks for it as its template is built, and a read there has the browser
+   * lay out the view that leaves once more, for nobody.
+   */
+  private get _heardPx(): number {
+    const heard = this._toolbarWidthPx;
+    return heard === null ? this.offsetWidth : Math.round(heard);
   }
 
   /**

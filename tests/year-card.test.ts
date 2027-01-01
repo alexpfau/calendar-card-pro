@@ -119,7 +119,7 @@ const settle = async (card: Card) => {
 
 async function mount(config: Record<string, unknown> = {}) {
   const card: Card = document.createElement('calendar-card-pro-dev');
-  Object.defineProperty(card, 'offsetWidth', { get: () => widthPx });
+  Object.defineProperty(card, 'offsetWidth', { configurable: true, get: () => widthPx });
   card.setConfig({
     config_version: 8,
     card_height: 'auto',
@@ -3426,6 +3426,45 @@ describe('a press in the Planner', () => {
       expect(head(year)).toBe('Dec 2026+1');
       await tapOn(year, '.columns-month.current .year-unnamed');
       expect(focused(year)).toBe(year.one('.columns-month.current .year-month-name'));
+    });
+
+    it('reads no width from the page as it draws: that lays out the view that leaves', async () => {
+      const year = await mount({ year: { mode: 'month_columns' } });
+      const { card } = year;
+      const { render } = card;
+      let isDrawing = false;
+      card.render = function () {
+        isDrawing = true;
+        const drawn = render.call(this);
+        isDrawing = false;
+        return drawn;
+      };
+      let reads = 0;
+      Object.defineProperty(card, 'offsetWidth', {
+        get: () => {
+          if (isDrawing) reads += 1;
+          return widthPx;
+        },
+      });
+      card.requestUpdate();
+      await year.settle();
+      expect(reads).toBe(0);
+    });
+
+    it('measures its words off the page, where the browser can', async () => {
+      const asked = vi.spyOn(document, 'createElement');
+      const pen = { font: '', measureText: () => ({ width: 21 }) };
+      vi.stubGlobal(
+        'OffscreenCanvas',
+        class {
+          getContext = () => pen;
+        },
+      );
+      vi.resetModules();
+      const { widthsIn } = await import('../src/year/measure');
+      expect([widthsIn('serif', 12, 700)('May'), pen.font]).toEqual([21, '700 12px serif']);
+      expect(asked).not.toHaveBeenCalledWith('canvas');
+      vi.unstubAllGlobals();
     });
 
     it('says in the menu how many months would fit now, whatever the year is drawn as', async () => {
