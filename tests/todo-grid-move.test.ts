@@ -257,12 +257,14 @@ describe('a to-do with a time', () => {
 
   it('stays in the hours drawn, wherever in it the finger took it', async () => {
     await mount();
-    // By its foot, and by its head.
     await lift('parcel', [X(1), Y(14, 30)], [X(1), Y(7)]);
     expect(text(carried())).toContain('· 7:10');
+    point(haCard(), 'pointermove', [X(1), Y(14, 30)]);
     await letGo([X(1), Y(14, 30)]);
     await lift('parcel', [X(1), Y(14)], [X(1), Y(21, 59)]);
     expect(text(carried())).toContain('· 21:55');
+    await letGo([X(1), Y(21, 59)]);
+    expect(sent()).toEqual([{ item: 'parcel', due_datetime: '2026-06-18T21:55:00+00:00' }]);
   });
 
   it('stays under the finger where the days lose their last to-do meanwhile', async () => {

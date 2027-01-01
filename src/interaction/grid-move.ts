@@ -100,17 +100,21 @@ export function movableTimes(entry: DetailEntry): EventTimes | undefined {
  * across. Its minute within the quarter stays, so an event at 10:10 moves to 10:25 or 9:55, and
  * so does its length in time, which a clock change on either day would otherwise stretch or
  * shrink. It stays on the day it is dropped on, its end at that day's midnight at the latest,
- * and in the repeated hour of a day the clocks go back, at the offset it had.
+ * and in the repeated hour of a day the clocks go back, at the offset it had. And a quarter hour of
+ * it, or all of a shorter one, stays within the hours drawn: a pointer at their edge that grabbed it
+ * by its other end would take it to where nothing shows it.
  *
- * @param times - The event's span, from `movableTimes`
+ * @param times - The event's span, from `movableTimes`, or a to-do's, which has no length
  * @param grab - Where the pointer grabbed it
  * @param at - Where the pointer is now
+ * @param hours - The hours the day draws, in minutes; all of them unless told
  * @returns The span it would have, or undefined if it cannot fit on the destination day
  */
 export function movedTimes(
   times: EventTimes,
   grab: MovePoint,
   at: MovePoint,
+  hours: { readonly startMin: number; readonly endMin: number } = { startMin: 0, endMin: 24 * 60 },
 ): EventTimes | undefined {
   const step = Constants.UI.ADD_SLOT_MINUTES;
   const start = times.start;
@@ -134,7 +138,13 @@ export function movedTimes(
       Math.floor((dayMs - startMin * 60_000 - length) / (step * 60_000)),
     ),
   );
-  const steps = Math.min(highest, Math.max(lowest, Math.round((at.minute - grab.minute) / step)));
+  const lengthMin = length / 60_000;
+  const seen = Math.min(step, lengthMin);
+  // One that shows less than that already may stay as it is.
+  const first = Math.min(0, Math.ceil((hours.startMin + seen - lengthMin - startMin) / step));
+  const last = Math.max(0, Math.floor((hours.endMin - Math.max(1, seen) - startMin) / step));
+  const pointed = Math.max(first, Math.min(last, Math.round((at.minute - grab.minute) / step)));
+  const steps = Math.min(highest, Math.max(lowest, pointed));
   const place = (count: number) => {
     const wall = atMinute(day.getTime(), startMin + count * step);
     Zone.setSeconds(wall, Zone.seconds(start), Zone.milliseconds(start));
