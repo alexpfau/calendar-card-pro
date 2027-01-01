@@ -167,5 +167,8 @@
   "moreNow": "+{count} עכשיו",
   "calendarUnavailable": "לא זמין: {name}",
   "laneUnavailable": "לא זמין",
-  "laneUnavailableSpoken": "לוח השנה לא זמין"
+  "laneUnavailableSpoken": "לוח השנה לא זמין",
+  "timePickerHour": "שעה",
+  "timePickerMinute": "דקה",
+  "timePickerDone": "סיום"
 }

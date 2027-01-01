@@ -31,18 +31,19 @@ import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
 import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
-import { type OpenDateField, renderDateField } from './date-field';
+import { type OpenDateField, renderDateField, renderTimeField } from './date-field';
 import { openDateFieldPicker } from './date-field-picker';
 import type { DatePicker } from './date-picker';
 import { EVENT_POPOVER_TAG } from './dialog-names';
 import { FADE, fadeEdges } from './edge-fade';
 import { syncIdentityStyles } from './identity-styles';
+import { type FieldPickerOptions } from './picker-shell';
 import { renderPicture } from './picture';
 import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import { SWITCH_KNOB, SWITCH_ON, SWITCH_TRACK } from './switch-look';
-import { fieldStep } from '../config/minute-step';
+import { type OpenTimeField, type TimePicker, openTimeFieldPicker } from './time-picker';
 import * as Types from '../config/types';
 import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
@@ -60,11 +61,12 @@ import {
   placeInField,
 } from '../todos/field-text';
 import * as Localize from '../translations/localize';
-import { getLocalDateKey } from '../utils/dates';
+import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import * as EventAge from '../utils/event-age';
-import { formatNameList, isolateClockReadings } from '../utils/format';
+import { formatNameList, formatSpan, formatTime, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
+import { dayTime } from '../utils/paging';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import { titleDirection } from '../utils/title-words';
 import { connectionLost } from '../utils/websocket-errors';
@@ -400,13 +402,10 @@ export class EventPopover extends Shell.PopoverShell {
    * to "last Thursday", rather than inheriting the intermediate "day 3" rule.
    */
   private _startHeld?: Pick<Model.Draft, 'times' | 'repeat'>;
-  private _fieldPicker?: { field: HTMLButtonElement; picker: DatePicker };
-  /**
-   * The `step` a time field had as it took focus, which it keeps until it is left (`fieldStep`).
-   * A step changed under Chromium's two-digit entry starts the minutes over: from 19:05, "4" made
-   * 19:04, off the step, and the "7" after it 19:07 rather than 19:47.
-   */
-  private _stepHeld?: { bound: 'start' | 'end'; step: number };
+  /** An end its time put on the day after (`_endAt`), which another time may bring back. */
+  private _rolledEnd?: Date;
+  private _fieldPicker?: { field: HTMLButtonElement; picker: DatePicker | TimePicker };
+
   /** Whether a finger or a pen opened it, which leaves even a new event's title unfocused. */
   private _touched = false;
   /**
@@ -498,7 +497,6 @@ export class EventPopover extends Shell.PopoverShell {
     this._original = undefined;
     this._timedBefore = undefined;
     this._startHeld = undefined;
-    this._stepHeld = undefined;
     this._stopMidnight();
   }
 
@@ -552,7 +550,6 @@ export class EventPopover extends Shell.PopoverShell {
     if (params.todo) {
       this._todo = params.todo;
       this._params = params;
-      this._stepHeld = undefined;
       this._draft = undefined;
       this._original = undefined;
       this._onClosed = params.closed;
@@ -594,7 +591,6 @@ export class EventPopover extends Shell.PopoverShell {
       params.mode === 'event' && params.moved ? Model.moveDraft(draft, params.moved) : draft;
     this._timedBefore = undefined;
     this._startHeld = undefined;
-    this._stepHeld = undefined;
     this._onClosed = params.closed;
     // Nothing is being edited when it opens. A new event opened by mouse or key starts in its
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
@@ -1824,7 +1820,6 @@ export class EventPopover extends Shell.PopoverShell {
   /** Closes the time's editor with Done, and puts the focus back on the time, as on opening. */
   private _closeTime(): void {
     this._editing = undefined;
-    this._stepHeld = undefined;
     void this.updateComplete.then(() => {
       if (this._editing !== undefined) return;
       this._focusOnPurpose(this.renderRoot.querySelector<HTMLElement>('button.cell.time'));
@@ -1911,30 +1906,56 @@ export class EventPopover extends Shell.PopoverShell {
     opened?.picker.remove();
   }
 
-  private readonly _openFieldPicker: OpenDateField = (field, pick) => {
+  private readonly _openFieldPicker: OpenDateField = (field, pick) =>
+    this._opensPicker(field, pick, (params, options) =>
+      openDateFieldPicker(field, field.value, {
+        ...options,
+        calendar: params.datePickerCalendar?.() ?? {
+          firstDay: getFirstDayOfWeek('system', this.hass?.locale),
+          todayColor: 'var(--primary-color, #03a9f4)',
+          tints: {},
+          isWeekend: (day: Date) => isWeekendDate(day, this.hass),
+        },
+      }),
+    );
+
+  private readonly _openTimePicker: OpenTimeField = (field, value, ask, pick) =>
+    this._opensPicker(field, pick, (params, options) =>
+      openTimeFieldPicker(field, value, {
+        ...options,
+        ...ask,
+        hour24: params.hour24,
+        twoDigitHours: params.twoDigitHours,
+        minuteStep: params.minuteStep,
+      }),
+    );
+
+  /** Opens a picker beside a field, which takes back only what changed in it. */
+  private _opensPicker(
+    field: HTMLButtonElement,
+    pick: (value: string) => void,
+    open: (
+      params: Model.PopoverParams,
+      options: FieldPickerOptions,
+    ) => DatePicker | TimePicker | undefined,
+  ): void {
     const params = this._params;
     if (!params || this._busy || this._fieldPicker) return;
-    const picker = openDateFieldPicker(field, field.value, {
+    const picker = open(params, {
       dark: params.dark,
       feedback: params.feedback,
       language: this._cardLanguage,
       keyboard: !this._pressedLast,
-      calendar: params.datePickerCalendar?.() ?? {
-        firstDay: getFirstDayOfWeek('system', this.hass?.locale),
-        todayColor: 'var(--primary-color, #03a9f4)',
-        tints: {},
-        isWeekend: (day: Date) => isWeekendDate(day, this.hass),
-      },
       focus: (button) => this._focusOnPurpose(button),
-      pick: (day) => {
-        if (day !== field.value) pick(day);
+      pick: (value) => {
+        if (value !== field.value) pick(value);
       },
       didClose: () => {
         this._fieldPicker = undefined;
       },
     });
     if (picker) this._fieldPicker = { field, picker };
-  };
+  }
 
   private _setStartDate(value: string): void {
     const from = this._startHeld ?? this._draft;
@@ -1943,9 +1964,9 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   private _setStartTime(value: string): void {
-    const from = this._startHeld ?? this._draft;
-    const start = from && Times.withTime(from.times.start, value);
-    if (from && start) this._setTimes(Times.moveStart(from.times, start), from);
+    const draft = this._draft;
+    const start = draft && Times.withTime(draft.times.start, value);
+    if (draft && start) this._setTimes(Times.moveStart(draft.times, start));
   }
 
   private _setEndDate(value: string): void {
@@ -1954,16 +1975,25 @@ export class EventPopover extends Shell.PopoverShell {
     if (draft && end) this._setTimes({ ...draft.times, end });
   }
 
+  /** The span whose end takes a new time: on the day it had before its time put it on the next. */
+  private _endingSpan({ times }: Model.Draft): Times.EventTimes {
+    return times.end === this._rolledEnd
+      ? { ...times, end: addDaysKeepingTime(times.end, -1) }
+      : times;
+  }
+
   private _setEndTime(value: string): void {
     const draft = this._draft;
-    const end = draft && Times.withTime(draft.times.end, value);
-    if (draft && end) this._setTimes({ ...draft.times, end });
+    const span = draft && this._endingSpan(draft);
+    const end = span && Times.endAt(span, value);
+    if (!end) return;
+    this._rolledEnd = Times.dateValue(end) === Times.dateValue(span.end) ? undefined : end;
+    this._setTimes({ ...span, end });
   }
 
   private _setAllDay(allDay: boolean): void {
     const draft = this._draft;
     if (!draft) return;
-    this._stepHeld = undefined;
     if (allDay && !draft.times.allDay) this._timedBefore = draft.times;
     const before = this._timedBefore;
     this._setTimes(
@@ -2213,6 +2243,7 @@ export class EventPopover extends Shell.PopoverShell {
         this.renderRoot as ShadowRoot,
         () => this.requestUpdate(),
         this._openFieldPicker,
+        this._openTimePicker,
       );
     }
     const place = this._place;
@@ -2306,6 +2337,7 @@ export class EventPopover extends Shell.PopoverShell {
         this.renderRoot as ShadowRoot,
         () => this.requestUpdate(),
         this._openFieldPicker,
+        this._openTimePicker,
       );
     }
     const todo = this._addMode === 'todo' && this._todo === shared.todo ? shared.todo : undefined;
@@ -2391,7 +2423,6 @@ export class EventPopover extends Shell.PopoverShell {
       shared.todo.busy
     )
       return;
-    this._stepHeld = undefined;
     const carry = shared.todo.carry;
     // The day only where the viewer moved the event since the halves last agreed on it, as the
     // form opened or as To-do last handed it over: each half keeps its own seed otherwise, and a
@@ -2745,50 +2776,6 @@ export class EventPopover extends Shell.PopoverShell {
     }
 
     const times = draft.times;
-    // A time a clock change skips moves to the first one that exists, and given back to the field
-    // while it was still being typed in, the next key went into the hour it moved to: "2" then "P"
-    // on a spring day read 3 PM. Such a time is taken once the field is left; any other as typed.
-    const time =
-      (bound: 'start' | 'end') =>
-      (ev: Event): void => {
-        const value = (ev.target as HTMLInputElement).value;
-        const at = Times.withTime(times[bound], value);
-        if (!at || (Times.timeValue(at) === value) === (ev.type === 'blur')) return;
-        if (bound === 'start') this._setStartTime(value);
-        else this._setEndTime(value);
-      };
-    const startTime = time('start');
-    const endTime = time('end');
-    // The picker's minute column moves by `minute_step`; a time off it steps by single minutes, so
-    // it shows and saves as it is (`fieldStep`). A field keeps the step it took focus with until it
-    // is left (`_stepHeld`).
-    const step = (bound: 'start' | 'end'): number =>
-      this._stepHeld?.bound === bound
-        ? this._stepHeld.step
-        : fieldStep(Times.timeValue(times[bound]), this._params?.minuteStep);
-    // Read from the draft, not the field: a time a clock change skips is taken as the start is
-    // left, which moves the end, and the end takes focus before Lit draws the step that follows.
-    const holdStep = (bound: 'start' | 'end') => (): void => {
-      const draft = this._draft;
-      if (!draft) return;
-      this._stepHeld = {
-        bound,
-        step: fieldStep(Times.timeValue(draft.times[bound]), this._params?.minuteStep),
-      };
-    };
-    const letStepGo = (): void => {
-      this._stepHeld = undefined;
-      this.requestUpdate();
-    };
-    const startTimeLeft = (ev: Event): void => {
-      startTime(ev);
-      this._startHeld = undefined;
-      letStepGo();
-    };
-    const endTimeLeft = (ev: Event): void => {
-      endTime(ev);
-      letStepGo();
-    };
     return html`<div class="cell time open" role="group" aria-label=${first + gap + (last ?? '')}>
       <label class="row">
         ${fieldIcon(mdiWeatherSunny)}<span class="key">${this._t('allDay')}</span>
@@ -2805,45 +2792,14 @@ export class EventPopover extends Shell.PopoverShell {
           ${fieldIcon(mdiCalendarStart)}<span class="key">${this._t('start')}</span>
           <span class="fields">
             ${this._dateField('start', Times.dateValue(times.start))}
-            ${
-              times.allDay
-                ? nothing
-                : html`<input
-                    class="clock-field"
-                    type="time"
-                    step=${step('start')}
-                    aria-label=${this._t('start')}
-                    .value=${Times.timeValue(times.start)}
-                    @focus=${() => {
-                      this._holdStart();
-                      holdStep('start')();
-                    }}
-                    @input=${startTime}
-                    @change=${startTime}
-                    @blur=${startTimeLeft}
-                  />`
-            }
+            ${times.allDay ? nothing : this._timeField('start', times)}
           </span>
         </div>
         <div class="row">
           ${fieldIcon(mdiCalendarEnd)}<span class="key">${this._t('end')}</span>
           <span class="fields">
             ${this._dateField('end', Times.dateValue(times.end))}
-            ${
-              times.allDay
-                ? nothing
-                : html`<input
-                    class="clock-field"
-                    type="time"
-                    step=${step('end')}
-                    aria-label=${this._t('end')}
-                    .value=${Times.timeValue(times.end)}
-                    @focus=${holdStep('end')}
-                    @input=${endTime}
-                    @change=${endTime}
-                    @blur=${endTimeLeft}
-                  />`
-            }
+            ${times.allDay ? nothing : this._timeField('end', times)}
           </span>
         </div>
       </div>
@@ -2853,6 +2809,41 @@ export class EventPopover extends Shell.PopoverShell {
         <span>${words}</span>${fieldEnd(mdiChevronUp)}
       </button>
     </div>`;
+  }
+
+  private _timeField(bound: 'start' | 'end', times: Times.EventTimes): TemplateResult {
+    const { hour24, twoDigitHours } = this._params!;
+    const language = this._cardLanguage;
+    const { separator } = Localize.getTranslations(language);
+    const span = this._endingSpan(this._draft!);
+    // How long the event lasts, and the day it ends on where that is another than it starts on.
+    const note = (end: Date): string =>
+      [
+        formatSpan(times.start, end, language),
+        Times.dateValue(end) === Times.dateValue(times.start)
+          ? ''
+          : dayTime(end, '', language, new Date(), separator),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    return renderTimeField({
+      ids: [`event-time-label-${bound}`, `event-time-value-${bound}`],
+      label: this._t(bound),
+      value: Times.timeValue(times[bound]),
+      text: formatTime(times[bound], hour24, twoDigitHours, language),
+      language,
+      onOpen: (field) => {
+        if (!this._editable) return;
+        this._openTimePicker(
+          field,
+          field.value,
+          bound === 'start'
+            ? { title: this._t('start'), at: (value) => Times.withTime(times.start, value) }
+            : { title: this._t('end'), at: (value) => Times.endAt(span, value), note },
+          (value) => (bound === 'start' ? this._setStartTime(value) : this._setEndTime(value)),
+        );
+      },
+    });
   }
 
   private _dateField(kind: DateField, value: string): TemplateResult {
@@ -3618,6 +3609,7 @@ export class EventPopover extends Shell.PopoverShell {
     ${Shell.cellStyles}
     ${Shell.bodyStyles}
     ${choiceStyles}
+    ${Shell.modeSwitchStyles}
     /* The panel scrolls once its rows run past its height; no row shrinks to fit instead. A flex
        row keeps its content's height only through its automatic minimum, which .notes replaces
        with its own min-height and .map and the sheet's grabber do not have, so a long
@@ -3682,9 +3674,7 @@ export class EventPopover extends Shell.PopoverShell {
       transform: scaleX(-1);
     }
     .title {
-      font-size: 21px;
-      font-weight: 500;
-      padding: 12px 14px;
+      ${Shell.leadFieldStyles}
     }
     /* The title wraps and grows with its words, so a long one is never cut off; nothing to drag,
        and nothing to scroll. Where the browser cannot size a field to its text, the popover sets
@@ -3777,7 +3767,7 @@ export class EventPopover extends Shell.PopoverShell {
       display: contents;
     }
     .open input:not(.switch),
-    .date-field,
+    :is(.date-field, .time-field),
     .row-choice {
       height: 28px;
       padding: 0 7px;
@@ -3793,7 +3783,7 @@ export class EventPopover extends Shell.PopoverShell {
     /* A repeat row's choice (choice-menu.ts): its value and the up-and-down mark, in the field
        a select drew here, opening the card's menu rather than the browser's. */
     .row-choice,
-    .date-field {
+    :is(.date-field, .time-field) {
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -3811,19 +3801,12 @@ export class EventPopover extends Shell.PopoverShell {
       inline-size: 16px;
       block-size: 16px;
     }
-    .open input.clock-field,
-    .date-field {
+    :is(.date-field, .time-field) {
       height: auto;
       min-height: 28px;
-    }
-    .date-field {
       justify-content: space-between;
       gap: 4px;
       padding-inline: 7px;
-    }
-    /* Chromium sets its clock well off the time. */
-    .clock-field::-webkit-calendar-picker-indicator {
-      margin-inline-start: 0;
     }
     /* A format of someone's own may hold several spaces in a row. */
     .date-value {
@@ -3838,12 +3821,12 @@ export class EventPopover extends Shell.PopoverShell {
     }
     @media (hover: hover) {
       .row-choice:hover,
-      .date-field:hover {
+      :is(.date-field, .time-field):hover {
         background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
       }
     }
     .row-choice:active,
-    .date-field:active {
+    :is(.date-field, .time-field):active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     .short {
@@ -4217,76 +4200,7 @@ export class EventPopover extends Shell.PopoverShell {
        its margins give back, so it sits where it would without. While the panel scrolls, on a
        short screen or over a keyboard, it stays at the panel's foot, so Cancel and Add stay in
        sight, on a solid band: the rows fade out above it and none shows through it. */
-    .foot {
-      position: sticky;
-      bottom: calc(-1 * var(--panel-end));
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin: -3px -14px calc(-1 * var(--panel-end));
-      padding: 6px 14px var(--panel-end);
-    }
-    /* The band reaches a little up into the clear end of the fade: the two are rounded to the screen's
-       pixels apart, and a row would show between them. */
-    .scrolls .foot {
-      background: var(--pop-solid);
-      box-shadow:
-        inset 0 0.5px 0 var(--pop-edge),
-        0 -2px 0 var(--pop-solid);
-    }
-    .foot .end {
-      margin-inline-start: auto;
-    }
-    .btn {
-      height: 28px;
-      padding: 0 14px;
-      border: 0;
-      border-radius: 7px;
-      background: var(--button);
-      color: var(--text);
-      font: inherit;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    /* The foot's and a question's buttons are the To-dos view's add row's (backlog item 757):
-       pills 36px tall, 44px where a finger presses them, the filled one with Add's wider sides.
-       The rest keep the rule above: the round close and back, and what the keyboard reveals. */
-    .foot .btn,
-    .ask .btn {
-      height: auto;
-      min-height: 36px;
-      padding: 0 12px;
-      border-radius: 18px;
-    }
-    .foot .btn.primary,
-    .foot .btn.danger {
-      padding: 0 16px;
-    }
-    .ask .btn {
-      width: 100%;
-    }
-    @media (pointer: coarse) {
-      .foot .btn,
-      .ask .btn {
-        min-height: 44px;
-        border-radius: 22px;
-      }
-    }
-    /* Only the button a dialog is for keeps a fill; Cancel, Close and the foot's Delete are their
-       words alone, as the add row's Cancel and the edit row's Done are. Cancel steps back in the
-       dim ink, Close finishes in the accent's ink as Done does, and Delete, which only asks,
-       keeps the text's. Their wash still answers the pointer behind the words. */
-    .btn.words {
-      background-color: transparent;
-    }
-    .btn.words.cancel {
-      color: var(--dim-text);
-    }
-    .btn.words.finish {
-      color: var(--accent-ink);
-      font-weight: 600;
-    }
+    ${Shell.footStyles}
     /* A question's Cancel, its words alone under the filled answers, takes back the gap between
        answers: without a fill to show where it starts, the gap read as Cancel standing apart.
        Its box still meets the answer's above without reaching into it. */
@@ -4358,26 +4272,17 @@ export class EventPopover extends Shell.PopoverShell {
       cursor: default;
       opacity: 0.5;
     }
-    .btn.primary {
-      background: var(--accent);
-      color: var(--accent-on);
-    }
     .btn.danger {
       background-color: #c62828;
       color: #fff;
       --danger-hover: rgba(0, 0, 0, 0.1);
       --danger-press: rgba(0, 0, 0, 0.2);
     }
-    /* A button answers the pointer and a press as the card's controls do (backlog item 558): the
-       accent's wash laid over its own fill; one filled with the accent or with red with black
-       laid over it, so the white words keep their contrast, which only grows. */
     @media (hover: hover) {
-      .btn:hover,
       .day:hover,
       .pin:hover {
         background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
       }
-      .btn.primary:hover,
       .day.on:hover {
         background-image: linear-gradient(var(--accent-hover), var(--accent-hover));
       }
@@ -4385,12 +4290,10 @@ export class EventPopover extends Shell.PopoverShell {
         background-image: linear-gradient(var(--danger-hover), var(--danger-hover));
       }
     }
-    .btn:active,
     .day:active,
     .pin:active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
-    .btn.primary:active,
     .day.on:active {
       background-image: linear-gradient(var(--accent-press), var(--accent-press));
     }

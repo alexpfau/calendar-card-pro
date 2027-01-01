@@ -14,6 +14,7 @@ import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
 import { CHOICES_KEY, storedChoices } from './helpers/device-choice';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
+import { pickTime } from './helpers/time-picker';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -1991,7 +1992,7 @@ describe('+ in the To-dos view', () => {
     calendarAdd!.click();
     await settle([card]);
     const form = await popover(card, at);
-    expect(form.querySelector('.todo-add-switch')).toBeNull();
+    expect(form.querySelector('.mode-switch')).toBeNull();
     expect(form.querySelector('textarea.cell.title')).not.toBeNull();
     // Headed as the item's details: the list's bar beside the title and the notes in one tile, a
     // hairline between them, and no ring.
@@ -2446,13 +2447,8 @@ describe('the to-do popover', () => {
 
     row().click();
     await settle([card]);
-    await typeIn(card, root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!, '');
-    expect(fold()).toBeNull();
-    await typeIn(
-      card,
-      root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!,
-      '15:30',
-    );
+    await pickTime(root.querySelector<HTMLButtonElement>('.todo-due .time-field')!, '15:30');
+    await settle([card]);
     fold()!.click();
     await settle([card]);
     expect(row().querySelector('.when')!.textContent).toBe('Tomorrow, 15:30');
@@ -2703,12 +2699,6 @@ describe('the to-do popover', () => {
   }
 
   /** Types into a time field as Safari reports it: `input` alone, no `change`. */
-  async function typeIn(card: Card, field: HTMLInputElement, value: string): Promise<void> {
-    field.value = value;
-    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    await settle([card]);
-  }
-
   it('starts a time added to a dated to-do at the next hour, and takes one typed as it is', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
@@ -2721,29 +2711,16 @@ describe('the to-do popover', () => {
     expect(button(root, 'Save')).toBeUndefined();
     const switches = root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]');
     await flip(card, switches[1], true);
-    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+    const time = root.querySelector<HTMLButtonElement>('.todo-due .time-field')!;
     // Due today at 10:00, so the next full hour, shown at once and ready to save.
-    expect([time.value, time.className]).toEqual(['11:00', 'clock-field']);
+    expect([time.value, text(time.querySelector('bdi'))]).toEqual(['11:00', '11:00']);
     expect(button(root, 'Save')).toBeDefined();
-    // Cleared, it is blank and drawn so: Safari shows a blank time as "12:30 PM", in a set one's ink.
-    await typeIn(card, time, '');
-    expect(time.className).toBe('clock-field todo-blank');
-    // Left blank, it stays blank, never read as midnight and no minute.
-    time.dispatchEvent(new Event('blur'));
+    await pickTime(time, '18:30');
     await settle([card]);
-    expect([time.value, time.className]).toEqual(['', 'clock-field todo-blank']);
-    expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
-      '2026-11-20',
-    );
-    // Safari sends `change` only once the field is left, which a press outside does as it closes.
-    await typeIn(card, time, '18:30');
-    expect(time.className).toBe('clock-field');
     // Turned off and on again, the time typed comes back rather than the next hour.
     await flip(card, switches[1], false);
     await flip(card, switches[1], true);
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!.value).toBe(
-      '18:30',
-    );
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .time-field')!.value).toBe('18:30');
     button(root, 'Save')!.click();
     await settle([card]);
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
@@ -2751,7 +2728,7 @@ describe('the to-do popover', () => {
     ]);
   });
 
-  it('saves no due while Time is switched on and empty, and says it is required', async () => {
+  it('saves no due while a time its list came to need is missing, and says it is required', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
@@ -2770,26 +2747,28 @@ describe('the to-do popover', () => {
     );
     await settle([card]);
     expect(required()).toBe('');
-    // The time emptied with Time on: the same, where it would have saved the date alone.
-    await flip(
-      card,
-      root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]')[1],
-      true,
-    );
-    await typeIn(card, root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!, '');
+    // Its list reloads as one that takes a due only with a time.
+    const list = at.hass.states[CHORES];
+    const attributes = { ...list.attributes, supported_features: 103 };
+    at.hass = {
+      ...at.hass,
+      states: { ...at.hass.states, [CHORES]: { ...list, attributes } },
+    } as Home['hass'];
+    card.hass = at.hass;
+    await settle([card]);
+    at.fake.push(CHORES, CHORE_ITEMS);
+    await settle([card]);
+    const time = root.querySelector<HTMLButtonElement>('.todo-due .time-field')!;
+    expect([required(), text(time.querySelector('bdi'))]).toEqual(['Required', '–:–']);
     button(root, 'Save')!.click();
     await settle([card]);
     expect([at.fake.calls.length, required()]).toEqual([0, 'Required (error)']);
-    // Turned off, the date alone saves.
-    await flip(
-      card,
-      root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]')[1],
-      false,
-    );
+    await pickTime(time, '08:15');
+    await settle([card]);
     button(root, 'Save')!.click();
     await settle([card]);
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
-      { item: 'b1', due_date: '2026-11-24' },
+      { item: 'b1', due_datetime: '2026-11-24T08:15:00+00:00' },
     ]);
   });
 
@@ -2825,14 +2804,9 @@ describe('the to-do popover', () => {
       true,
     );
     const date = root.querySelector<HTMLButtonElement>('.todo-due .date-field')!;
-    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-    for (const typed of ['09:03', '09:30']) {
-      time.value = typed;
-      time.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-      time.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-      await settle([card]);
-      expect(time.value).toBe(typed);
-    }
+    const time = root.querySelector<HTMLButtonElement>('.todo-due .time-field')!;
+    await pickTime(time, '09:30');
+    await settle([card]);
     const picker = await openEventDatePicker(date);
     picker
       .shadowRoot!.querySelector('dialog')!
@@ -3263,7 +3237,7 @@ describe('the to-do popover', () => {
     expect(button(root, 'Add')!.disabled).toBe(false);
   });
 
-  it('adds the date picked and time typed without leaving the time field', async () => {
+  it('adds the date picked and the time typed', async () => {
     const at = home();
     const { card, root, enter } = await addForm(at, 'Bins in');
     await flip(card, root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!, true);
@@ -3274,11 +3248,8 @@ describe('the to-do popover', () => {
     await settle([card]);
     const switches = root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]');
     await flip(card, switches[1], true);
-    await typeIn(
-      card,
-      root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!,
-      '07:45',
-    );
+    await pickTime(root.querySelector<HTMLButtonElement>('.todo-due .time-field')!, '07:45');
+    await settle([card]);
     enter();
     await settle([card]);
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
@@ -3310,10 +3281,10 @@ describe('the to-do popover', () => {
   it('starts the time a list requires as its date turns on, at the next full hour today', async () => {
     const at = timedChores();
     const { card, root, enter } = await addForm(at, 'Bins in');
-    expect(root.querySelector('.todo-due input[type="time"]')).toBeNull();
+    expect(root.querySelector('.todo-due .time-field')).toBeNull();
     await flip(card, root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!, true);
-    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-    expect([time.getAttribute('aria-required'), time.value]).toEqual(['true', '11:00']);
+    const time = root.querySelector<HTMLButtonElement>('.todo-due .time-field')!;
+    expect(time.value).toBe('11:00');
     expect(root.querySelector('.todo-required')).toBeNull();
     enter();
     await settle([card]);
@@ -3326,11 +3297,11 @@ describe('the to-do popover', () => {
     const at = withFeatures(SHOPPING, 103);
     const { card, root, enter } = await addForm(at, 'Bins in');
     await flip(card, root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!, true);
-    expect(root.querySelector('.todo-due input[type="time"]')).toBeNull();
+    expect(root.querySelector('.todo-due .time-field')).toBeNull();
     choose(root, '.cell.calendar', SHOPPING);
     await settle([card]);
-    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-    expect([time.getAttribute('aria-required'), time.value]).toEqual(['true', '11:00']);
+    const time = root.querySelector<HTMLButtonElement>('.todo-due .time-field')!;
+    expect(time.value).toBe('11:00');
     enter();
     await settle([card]);
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
@@ -3345,8 +3316,8 @@ describe('the to-do popover', () => {
     await press(card, '.todo-tile[data-at="today"]');
     await press(card, '.toolbar-start .add-event-button');
     const root = await popover(card, at);
-    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-    expect([time.getAttribute('aria-required'), time.value]).toEqual(['true', '11:00']);
+    const time = root.querySelector<HTMLButtonElement>('.todo-due .time-field')!;
+    expect(time.value).toBe('11:00');
   });
 
   it('starts the time a list requires as a dated to-do’s due is opened', async () => {
@@ -3359,9 +3330,7 @@ describe('the to-do popover', () => {
     expect(button(root, 'Save')).toBeUndefined();
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await settle([card]);
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!.value).toBe(
-      '11:00',
-    );
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .time-field')!.value).toBe('11:00');
     button(root, 'Save')!.click();
     await settle([card]);
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([

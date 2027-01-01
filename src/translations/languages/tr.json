@@ -167,5 +167,8 @@
   "moreNow": "+{count} şimdi",
   "calendarUnavailable": "kullanım dışı: {name}",
   "laneUnavailable": "Kullanım dışı",
-  "laneUnavailableSpoken": "takvim kullanım dışı"
+  "laneUnavailableSpoken": "takvim kullanım dışı",
+  "timePickerHour": "Saat",
+  "timePickerMinute": "Dakika",
+  "timePickerDone": "Bitti"
 }

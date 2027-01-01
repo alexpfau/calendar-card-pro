@@ -2358,33 +2358,31 @@ class CalendarCardPro extends LitElement {
         this._heldSidebarList = key;
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
-      openDatePicker: (field, value, pick, didClose, openerRect, keyboard) => {
-        let discarded = false;
-        let picker: DatePicker.DatePicker | undefined;
-        const waits = this._withDialogs(
-          ({ openDateFieldPicker }) => {
-            if (discarded) return;
-            picker = openDateFieldPicker(field, value, {
-              dark: this._panelsDark(),
-              language: this.effectiveLanguage,
-              calendar: this._datePickerCalendar(),
-              openerRect,
-              keyboard,
-              ...this._panelFeedback,
-              pick,
-              didClose,
-            });
-            if (!picker) didClose();
-          },
-          didClose,
-          field,
-        );
-        if (!waits && !picker) return undefined;
-        return () => {
-          discarded = true;
-          picker?.remove();
-        };
-      },
+      openDatePicker: (field, value, pick, didClose, openerRect, keyboard) =>
+        this._openFieldPicker(field, didClose, ({ openDateFieldPicker }) =>
+          openDateFieldPicker(field, value, {
+            ...this._fieldPickerLook(),
+            calendar: this._datePickerCalendar(),
+            openerRect,
+            keyboard,
+            pick,
+            didClose,
+          }),
+        ),
+      openTimePicker: (field, value, ask, pick, didClose, openerRect, keyboard) =>
+        this._openFieldPicker(field, didClose, ({ openTimeFieldPicker }) =>
+          openTimeFieldPicker(field, value, {
+            ...this._fieldPickerLook(),
+            ...ask,
+            hour24: FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
+            twoDigitHours: Boolean(this.effectiveConfig.time_two_digit_hours),
+            minuteStep: this.config.minute_step,
+            openerRect,
+            keyboard,
+            pick,
+            didClose,
+          }),
+        ),
       addsEvents: () => this._canAddEvents,
       openShared: (add, day, anchor) =>
         this._openCreateEventDialog(
@@ -15899,6 +15897,46 @@ class CalendarCardPro extends LitElement {
     else if (dock.style.getPropertyValue('--todo-dock-radius') !== radius) {
       dock.style.setProperty('--todo-dock-radius', radius);
     }
+  }
+
+  /** How a picker beside a to-do's field draws. */
+  private _fieldPickerLook() {
+    return {
+      dark: this._panelsDark(),
+      language: this.effectiveLanguage,
+      ...this._panelFeedback,
+    };
+  }
+
+  /**
+   * Opens a picker beside a to-do's field, once the page has the dialogs.
+   *
+   * @param field - The field
+   * @param didClose - Runs where it never opens, as it does once it has closed
+   * @param open - Opens it
+   * @returns What discards it, or nothing where there is none
+   */
+  private _openFieldPicker(
+    field: HTMLButtonElement,
+    didClose: () => void,
+    open: (dialogs: DialogsLoader.Dialogs) => HTMLElement | undefined,
+  ): (() => void) | undefined {
+    let discarded = false;
+    let picker: HTMLElement | undefined;
+    const waits = this._withDialogs(
+      (dialogs) => {
+        if (discarded) return;
+        picker = open(dialogs);
+        if (!picker) didClose();
+      },
+      didClose,
+      field,
+    );
+    if (!waits && !picker) return undefined;
+    return () => {
+      discarded = true;
+      picker?.remove();
+    };
   }
 
   /** Builds the Month conventions the heading, event and to-do pickers share. */

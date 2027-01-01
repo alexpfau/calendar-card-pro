@@ -193,6 +193,31 @@ export function withTime(date: Date, value: string): Date | undefined {
   return localTime(Zone.year(date), Zone.month(date), Zone.date(date), hours, minutes);
 }
 
+/** The second time a clock change has a local time read, or undefined where it comes once. */
+function secondReading(date: Date): Date | undefined {
+  const turned = Zone.offset(addDaysKeepingTime(date, 1)) - Zone.offset(date);
+  const again = new Date(date.getTime() + turned * 60_000);
+  return turned > 0 && timeValue(again) === timeValue(date) ? again : undefined;
+}
+
+/**
+ * An event's end at another time of day. It keeps its day, but for one that would then come before a
+ * start on that same day: from 22:00, 01:00 is the next day's. In the hour that comes twice, a start
+ * in the first can end in the second.
+ *
+ * @param times - The span
+ * @param value - The end's new time, `HH:mm`
+ * @returns The end, or undefined when the value is not a time
+ */
+export function endAt(times: EventTimes, value: string): Date | undefined {
+  const end = withTime(times.end, value);
+  if (!end || end > times.start || dateValue(end) !== dateValue(times.start)) return end;
+  const again = secondReading(end);
+  if (again && again > times.start) return again;
+  if (+end === +times.start) return end;
+  return withTime(addDaysKeepingTime(times.end, 1), value);
+}
+
 /**
  * The span with a new start, keeping its length, as calendars do: moving a meeting moves its
  * end with it. An all-day event keeps its number of days.

@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { choiceAt } from './helpers/choice';
 import { pickEventDate } from './helpers/event-date-picker';
+import { pickTime } from './helpers/time-picker';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -26,7 +27,6 @@ import {
   adds,
   details,
   key,
-  lastPopoverParams,
   lines,
   notesIn,
   removes,
@@ -101,7 +101,7 @@ describe('before Save', () => {
     const readout = text(due);
     due.click();
     await draw();
-    const time = root.querySelector<HTMLInputElement>('input[type="time"]')?.value;
+    const time = root.querySelector<HTMLButtonElement>('.time-field')?.value;
     await type('textarea.title', 'Fix the front porch');
     await press('Save');
     expect(at.fake.calls.map((call) => [call.message.service, call.message.service_data])).toEqual([
@@ -116,7 +116,7 @@ describe('before Save', () => {
     const { at, root, pick, press } = await details('r1', { chores: [item] });
     expect(text(root.querySelector('.todo-due-summary'))).not.toContain('23:59');
     await pick(REPAIRS);
-    const timeField = root.querySelector('input[type="time"]');
+    const timeField = root.querySelector('.time-field');
     await press('Save');
     expect(adds(at).map((call) => call.message.service_data)).toEqual([
       { item: 'Fix the porch', due_datetime: '2026-11-22T23:59:59+00:00' },
@@ -165,28 +165,6 @@ describe('before Save', () => {
     expect(notesIn(root)).toBe('Twice a week');
   });
 
-  // A step held while a time field has focus belongs to its popover (issue #1123): one ended while
-  // its field had focus, which sends no blur, must not hand its step to the next on the card.
-  it('lets a popover’s held time step go with it, so the next one steps its own time', async () => {
-    const OFF_STEP = pushed('w9', 'Feed the cat', { due: '2026-11-21T18:47:00+00:00' });
-    const { card, element, root, draw } = await details('w1', {
-      chores: [...CHORE_ITEMS, OFF_STEP],
-    });
-    const time = () => root.querySelector<HTMLInputElement>('.todo-due input[type="time"]');
-    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
-    await draw();
-    expect([time()!.value, time()!.getAttribute('step')]).toEqual(['18:30', '300']);
-    time()!.dispatchEvent(new Event('focus'));
-    // The next to-do opened in the same popover ends this one's session; the field had no blur.
-    $(card, `[data-key="${CSS.escape(key(CHORES, 'w9'))}"] .todo-info`)!.click();
-    await draw();
-    (element as unknown as { showDialog(params: unknown): void }).showDialog(lastPopoverParams());
-    await draw();
-    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
-    await draw();
-    expect([time()!.value, time()!.getAttribute('step')]).toEqual(['18:47', '60']);
-  });
-
   it('keeps a timed due’s day on a list of dates', async () => {
     const { root, pick } = await details('w1');
     await pick(ERRANDS);
@@ -194,32 +172,22 @@ describe('before Save', () => {
     expect(text(root.querySelector('.todo-due-summary'))).not.toMatch(/18:30/);
   });
 
-  it('starts the time a list requires, as Time does, and a cleared one asks for it', async () => {
-    const { at, root, pick, draw, press } = await details('b1');
+  it('starts the time a list requires, as Time does, and again as it is chosen again', async () => {
+    const { at, root, pick, press } = await details('b1');
     await pick(REPAIRS);
-    const time = root.querySelector<HTMLInputElement>('input[type="time"]')!;
-    expect(time.getAttribute('aria-required')).toBe('true');
+    const time = root.querySelector<HTMLButtonElement>('.time-field')!;
     const save = () =>
       [...root.querySelectorAll<HTMLButtonElement>('button')].find(
         (each) => text(each) === 'Save',
       )!;
     // Due on the 22nd, two days from now at 10:00: this hour, on its day, whole and ready to save.
-    expect([time.value, time.className]).toEqual(['10:00', 'clock-field']);
+    expect(time.value).toBe('10:00');
     expect(root.querySelector('.todo-required')).toBeNull();
     expect(save().disabled).toBe(false);
-    // Cleared by hand, it stays cleared: Save waits, and leaving it says so in the error ink.
-    time.value = '';
-    time.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    await draw();
-    expect(save().disabled).toBe(true);
-    time.dispatchEvent(new Event('blur'));
-    await draw();
-    expect(text(root.querySelector('.todo-required.todo-error'))).toBe('Required');
-    expect([time.value, time.className]).toEqual(['', 'clock-field todo-blank']);
     // Another list and back starts it again, as a new choice.
     await pick(CHORES);
     await pick(REPAIRS);
-    expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('10:00');
+    expect(root.querySelector<HTMLButtonElement>('.time-field')!.value).toBe('10:00');
     await press('Save');
     expect(adds(at).map((call) => call.message.service_data)).toEqual([
       { item: 'Bins out', due_datetime: '2026-11-22T10:00:00+00:00' },
@@ -424,15 +392,14 @@ describe('what a move draft carries', () => {
   });
 
   it('carries what the list chosen keeps, though the to-do’s own list updates nothing', async () => {
-    const { at, root, pick, type, button, press } = await details('i1', { source: INBOX });
+    const { at, root, pick, button, press } = await details('i1', { source: INBOX });
     expect(root.querySelector('textarea.title')).toBeNull();
     await pick(REPAIRS);
-    const time = root.querySelector<HTMLInputElement>('input[type="time"]')!;
-    expect(time.getAttribute('aria-required')).toBe('true');
+    const time = root.querySelector<HTMLButtonElement>('.time-field')!;
     // Started at this hour on its day, so Save is ready before anything is typed.
     expect(time.value).toBe('10:00');
     expect(button('Save')!.disabled).toBe(false);
-    await type('input[type="time"]', '09:15');
+    await pickTime(time, '09:15');
     expect(button('Save')!.disabled).toBe(false);
     await press('Save');
     expect(adds(at).map(data)).toEqual([
@@ -444,14 +411,14 @@ describe('what a move draft carries', () => {
     const { root, draw, pick, type } = await details('w1');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await draw();
-    expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('18:30');
+    expect(root.querySelector<HTMLButtonElement>('.time-field')!.value).toBe('18:30');
     await type('textarea.notes', 'Twice a week, more in summer');
     await pick(ERRANDS);
-    expect(root.querySelector('input[type="time"]')).toBeNull();
+    expect(root.querySelector('.time-field')).toBeNull();
     await pick(SHOPPING);
     expect(root.querySelector('.cell.notes')).toBeNull();
     await pick(CHORES);
-    expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('18:30');
+    expect(root.querySelector<HTMLButtonElement>('.time-field')!.value).toBe('18:30');
     expect(notesIn(root)).toBe('Twice a week, more in summer');
   });
 

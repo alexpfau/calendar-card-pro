@@ -76,6 +76,9 @@ export type CardTranslations = Types.Translations &
     /** What a lane whose calendar failed says beside its name, and spoken after it. */
     laneUnavailable: string;
     laneUnavailableSpoken: string;
+    timePickerHour: string;
+    timePickerMinute: string;
+    timePickerDone: string;
   };
 
 /**

@@ -180,5 +180,8 @@
   "moreNow": "+{count} الآن",
   "calendarUnavailable": "غير متاح: {name}",
   "laneUnavailable": "غير متاح",
-  "laneUnavailableSpoken": "التقويم غير متاح"
+  "laneUnavailableSpoken": "التقويم غير متاح",
+  "timePickerHour": "الساعات",
+  "timePickerMinute": "الدقائق",
+  "timePickerDone": "تم"
 }

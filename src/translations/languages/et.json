@@ -188,5 +188,8 @@
   "moreNow": "+{count} nüüd",
   "calendarUnavailable": "{name} pole saadaval",
   "laneUnavailable": "Pole saadaval",
-  "laneUnavailableSpoken": "kalender pole saadaval"
+  "laneUnavailableSpoken": "kalender pole saadaval",
+  "timePickerHour": "Tund",
+  "timePickerMinute": "Minut",
+  "timePickerDone": "Valmis"
 }

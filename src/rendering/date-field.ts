@@ -95,26 +95,27 @@ function numericDate(
   return order.join(find('literal') ?? '') + suffix;
 }
 
-/** The event and to-do popovers' shared date button. */
-export function renderDateField(field: DateField): TemplateResult {
-  const {
-    ids: [labelId, valueId],
-    label,
-    value,
-    language,
-    numericLanguage,
-    format,
-    customFormat,
-  } = field;
-  const date = parseDate(value);
-  const short = date ? numericDate(date, numericLanguage, format, customFormat) : value;
-  const full = date
-    ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(date)
-    : short;
+/** What a field's button draws: its value, its end icon and its name. */
+interface FieldButton extends Pick<DateField, 'ids' | 'label' | 'value' | 'onOpen'> {
+  className: string;
+  /** Its icon at the end, where it has one. */
+  icon?: string;
+  language: string;
+  /** What a screen reader says after the label. */
+  spoken: string;
+  shown: string | TemplateResult;
+  shownLanguage?: string;
+  onFocus?: () => void;
+  onBlur?: (event: FocusEvent) => void;
+}
+
+/** A field of a form as a button, which opens its picker. */
+function renderFieldButton(field: FieldButton): TemplateResult {
+  const [labelId, valueId] = field.ids;
   return html`<button
     type="button"
-    class="date-field"
-    value=${value}
+    class=${field.className}
+    value=${field.value}
     aria-labelledby=${`${labelId} ${valueId}`}
     aria-haspopup="dialog"
     @focus=${field.onFocus ?? nothing}
@@ -123,15 +124,50 @@ export function renderDateField(field: DateField): TemplateResult {
       if (ev.currentTarget instanceof HTMLButtonElement) field.onOpen(ev.currentTarget);
     }}
   >
-    <span class="visually-hidden" id=${labelId}>${label}</span>
-    <span class="visually-hidden" id=${valueId} lang=${language}>${full}</span>
-    <bdi
-      class="date-value"
-      aria-hidden="true"
-      lang=${!date ? language : format === 'system' ? nothing : numericLanguage}
-      >${short}</bdi
-    ><svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      ${svg`<path d=${mdiCalendarBlankOutline}></path>`}
-    </svg>
+    <span class="visually-hidden" id=${labelId}>${field.label}</span>
+    <span class="visually-hidden" id=${valueId} lang=${field.language}>${field.spoken}</span>
+    <bdi class="date-value" aria-hidden="true" lang=${field.shownLanguage ?? nothing}
+      >${field.shown}</bdi
+    >${
+      field.icon
+        ? html`<svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            ${svg`<path d=${field.icon}></path>`}
+          </svg>`
+        : nothing
+    }
   </button>`;
+}
+
+/** The event and to-do popovers' shared date button. */
+export function renderDateField(field: DateField): TemplateResult {
+  const { value, language, numericLanguage, format, customFormat } = field;
+  const date = parseDate(value);
+  const short = date ? numericDate(date, numericLanguage, format, customFormat) : value;
+  const full = date
+    ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(date)
+    : short;
+  return renderFieldButton({
+    ...field,
+    className: 'date-field',
+    icon: mdiCalendarBlankOutline,
+    spoken: full,
+    shown: short,
+    shownLanguage: !date ? language : format === 'system' ? undefined : numericLanguage,
+  });
+}
+
+/** Their shared time button, beside the date's. */
+export function renderTimeField(
+  field: Pick<DateField, 'ids' | 'label' | 'value' | 'language' | 'onOpen'> & {
+    /** The time as the card writes it. */
+    text: string;
+  },
+): TemplateResult {
+  return renderFieldButton({
+    ...field,
+    className: 'time-field',
+    spoken: field.text,
+    shown: field.text,
+    shownLanguage: field.language,
+  });
 }

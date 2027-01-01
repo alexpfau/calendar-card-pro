@@ -167,5 +167,8 @@
   "moreNow": "+{count} сада",
   "calendarUnavailable": "недоступно: {name}",
   "laneUnavailable": "Недоступно",
-  "laneUnavailableSpoken": "календар недоступан"
+  "laneUnavailableSpoken": "календар недоступан",
+  "timePickerHour": "Сат",
+  "timePickerMinute": "Минут",
+  "timePickerDone": "Готово"
 }
