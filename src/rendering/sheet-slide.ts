@@ -95,7 +95,7 @@ export class SheetSlide {
       // On a page nobody sees no frame comes.
       clearTimeout(this._over);
       this._over = setTimeout(() => this._rests(), ms + 2 * OVERDUE);
-      this._next = afterFrame(() => {
+      this._next = onceShown(() => {
         this._next = undefined;
         this._legs = [{ at: 0, ms, from: 0, to: this._to, sets: (pace * this._to) / ms, ends: 0 }];
         this._began = performance.now();
@@ -171,12 +171,11 @@ export class SheetSlide {
   }
 }
 
-/** Runs something in a task of its own right after the next frame, and says how to call it off. */
-function afterFrame(run: () => void): () => void {
-  let task: ReturnType<typeof setTimeout> | undefined;
-  const frame = requestAnimationFrame(() => (task = setTimeout(run)));
-  return () => {
-    cancelAnimationFrame(frame);
-    clearTimeout(task);
-  };
+/**
+ * Runs something once a frame was shown, and says how to call it off: the second frame a busy browser gets
+ * to comes after the first one was, however long that took.
+ */
+function onceShown(run: () => void): () => void {
+  let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(run)));
+  return () => cancelAnimationFrame(frame);
 }

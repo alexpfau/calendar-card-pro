@@ -127,8 +127,8 @@ the configuration.
 - **A month turns by all of it** (backlog item 1137), as if somebody had scrolled there quickly: up to the next one
   and down to the one before, its weeks and its days as one sheet, whatever turns it (‹ and ›, a swipe, a key, Home
   or the picker), in `TURN.ms`. `SheetSlide` (`sheet-slide.ts`) plays it by the browser's own animation, so a card busy
-  drawing what comes holds nothing up. It sets off in a task after the next frame, since Safari's clock runs while it
-  paints new layers, which cost the first 40% of the way. What moves is put there for good only once it is over, in one
+  drawing what comes holds nothing up. It sets off once the next frame was shown, since Safari's clock runs while it
+  paints new layers, which cost the first 40% of the way, and on a busy page all of it. What moves is put there for good only once it is over, in one
   go with the transforms' end, so a finger may scroll meanwhile. Another turn bends the same effects on
   (`slide-path.ts`): one that is stopped or replaced jumps back in Safari, and two on one property of an element are
   never to be.
