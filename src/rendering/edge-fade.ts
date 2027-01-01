@@ -385,6 +385,12 @@ class Region {
     queueMicrotask(() => this._watch());
   }
 
+  /** Takes what it keeps at its ends by now, without its template drawn again. */
+  keep(ends: Pick<FadeOptions, 'before' | 'after'>): void {
+    this._options = { ...this._options, ...ends };
+    this.measure();
+  }
+
   /** Observes the region and what it draws directly, once its template has drawn it. */
   private _watch(): void {
     this._due = false;
@@ -932,6 +938,20 @@ export function speakEdges(root: Node, language: () => string): void {
  */
 export function measureEdges(element: Element | null | undefined): void {
   if (element) regions.get(element)?.measure();
+}
+
+/**
+ * Has a region keep other room at its ends than it was drawn with, until it is drawn again: as it is
+ * scrolled, where a draw is the whole card's.
+ *
+ * @param element - Its scroller
+ * @param ends - How much of what comes before and after it shows at rest (`FadeOptions`)
+ */
+export function keepEdges(
+  element: Element | null | undefined,
+  ends: Pick<FadeOptions, 'before' | 'after'>,
+): void {
+  if (element) regions.get(element)?.keep(ends);
 }
 
 /**

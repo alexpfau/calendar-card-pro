@@ -158,6 +158,10 @@ the warning names a fault to fix.
   as are in view are loaded before and after them, and twice as many the way a reader goes. 32 pixels of the box
   show the weeks before and after, split anew once the week the card opens with has left the top
   (`WEEKS_DRAWN`), and the fades cover no more.
+  A draw is the whole card's, so while the weeks scroll there is one only for weeks not drawn yet, or for
+  events of some that are (`differs`). Another month is named in the title's words alone
+  (`MonthController._nameWeeks`), the fades take their new split where they are (`keepEdges`), and the
+  toolbar's dates and the card's page follow at rest.
 - **No day of those weeks is asked for twice.** A page of weeks starts where a reader rests, so its load
   overlaps others. `joinLoad` asks only for the days no load holds or is about to
   (`EventUtils.missingDays`) and makes the page's entry of the rest (`joinHeldDays`), as old as its
