@@ -7518,10 +7518,28 @@ class CalendarCardPro extends LitElement {
     return true;
   }
 
-  /** Runs what draws more than is in view: at once, or once a view on its way has come in and is painted. */
-  private _onceIn(run: () => void): void {
-    if (this._relay.settled) this._whenSettled(() => afterPaint(run));
-    else run();
+  /**
+   * Runs what draws more than is in view: at once, or once a view on its way has come in and is painted, and
+   * any that has set out since.
+   *
+   * @returns Has it left undone
+   */
+  private _onceIn(run: () => void): () => void {
+    let isOff = false;
+    let cancel = (): void => undefined;
+    const look = (): void => {
+      if (isOff) return;
+      const { settled } = this._relay;
+      if (!settled) return run();
+      void settled.then(() => {
+        if (!isOff) cancel = afterPaint(look);
+      });
+    };
+    look();
+    return () => {
+      isOff = true;
+      cancel();
+    };
   }
 
   /** Draws what Grid left out at first: its hours out of sight, and then the days beside those in view. */

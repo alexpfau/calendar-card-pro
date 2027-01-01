@@ -24,6 +24,7 @@ import {
 import { type KnownDays, ListDays, type ListDaysHost, RUN_LOADS } from './list-days';
 import { MonthTrack, type TrackLine } from './month-track';
 import type * as Types from '../config/types';
+import { afterTask, inTurn } from '../utils/after-paint';
 import * as Flow from '../utils/columns-flow';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import * as Columns from '../utils/list-columns';
@@ -134,7 +135,7 @@ export class ListRun {
   private _from: number | null = null;
   private _until = 0;
   private _wide = false;
-  private _widens?: ReturnType<typeof setTimeout>;
+  private _widens?: () => void;
   /** Where the arrows are to go once its days are there. */
   private _owes: number | null = null;
   /** The card's page as last followed, undefined before any, and the day it opened on then. */
@@ -918,12 +919,14 @@ export class ListRun {
     } else if (this._relays !== 0) this._waits = true;
     this._payOwed();
     this._track.syncTrack(this._top);
-    if (!this._wide && this._widens === undefined) {
-      this._widens = setTimeout(() => {
-        this._host.onceIn(() => {
-          if (this._widen()) this._host.requestUpdate();
-        });
-      }, 0);
+    if (!this._wide) {
+      this._widens ??= inTurn(
+        afterTask,
+        this._host.onceIn,
+      )(() => {
+        this._widen();
+        this._host.requestUpdate();
+      });
     }
     // What is in view is painted before anything beside it is asked for.
     if (!this._wide || this._host.isInitialLoad()) return;
@@ -934,16 +937,13 @@ export class ListRun {
   /**
    * Has the next draw take in the columns beside those in view, where that waits: at once where a reader
    * moves on, who would find none there.
-   *
-   * @returns Whether it does now
    */
-  private _widen(): boolean {
-    if (this._widens === undefined) return false;
-    clearTimeout(this._widens);
+  private _widen(): void {
+    if (!this._widens) return;
+    this._widens();
     this._widens = undefined;
     this._wide = true;
     this._from = null;
-    return true;
   }
 
   /** Holds the days around those in view, and at rest makes their first the start of the card's page. */
@@ -1220,7 +1220,7 @@ export class ListRun {
 
   /** Lets go of the page as the list is no longer drawn; it stands where it did when it is again. */
   rest(): void {
-    clearTimeout(this._widens);
+    this._widens?.();
     this._widens = undefined;
     this._track.leaveTrack();
     this._days.rest();

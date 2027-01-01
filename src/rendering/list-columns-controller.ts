@@ -528,14 +528,16 @@ export class ListColumnsController {
     // What is drawn there next starts at its start.
     if ((this._layout || this._run?.laid) && this._area) this._area.scrollLeft = 0;
     // Under a day opened over them they keep their size and heights, and are drawn once as it closes.
-    if (!this._host.dayIsOpen()) this._run?.resize(null, null);
+    if (!this._host.dayIsOpen()) {
+      this._run?.resize(null, null);
+      this._layout = null;
+    }
     this.rest(fitting);
     this._unguard?.();
     this._unguard = undefined;
     this._left = this._kept = null;
     this._settledOn = undefined;
     this._pressed = 0;
-    this._layout = null;
     this._drawn = null;
     this._width = null;
     this._arrive = this._focus = null;

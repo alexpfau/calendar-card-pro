@@ -881,6 +881,33 @@ describe('a day opened from its date', () => {
     expect(track(card)).toEqual(all);
   });
 
+  it('closes with one draw again where another day was opened before the last had come to rest', async () => {
+    onDay = each(4);
+    const card = await mount();
+    const all = track(card);
+    const ends: Array<() => void> = [];
+    const { draws } = watchDraws(card);
+    const drew: number[] = [];
+    for (const date of [18, 19]) {
+      day(card).openDay(new Date(2026, 5, date));
+      await settle(card, 5);
+      const before = draws();
+      // What the first one had waiting would run as the second closes.
+      ends[0]?.();
+      day(card).leaveDay();
+      ends.push(holdView(card));
+      await settle(card, 5);
+      drew.push(draws() - before);
+    }
+    const before = draws();
+    await settle(card, 80);
+    expect([...drew, draws() - before]).toEqual([1, 1, 0]);
+    expect(track(card).size).toBeLessThan(all.size);
+    ends[1]();
+    await settle(card, 80);
+    expect(track(card)).toEqual(all);
+  });
+
   it('has those around the columns in view at once where no move plays', async () => {
     onDay = each(4);
     const card = await mount();

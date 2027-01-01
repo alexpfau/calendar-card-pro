@@ -8,6 +8,23 @@ const REST_FOLLOWS = 30;
 /** The same where a browser draws no frame, as in a tab behind another one. */
 const NO_FRAME = 250;
 
+/** Runs something later, and says how to have it left undone. */
+export type Wait = (then: () => void) => () => void;
+
+/** Once what runs now is over. */
+export const afterTask: Wait = (then) => {
+  const timer = setTimeout(then, 0);
+  return () => clearTimeout(timer);
+};
+
+/** One wait and then another. */
+export const inTurn =
+  (first: Wait, next: Wait): Wait =>
+  (then) => {
+    let cancel = first(() => (cancel = next(then)));
+    return () => cancel();
+  };
+
 /**
  * Does something once what was just drawn is on the screen.
  *

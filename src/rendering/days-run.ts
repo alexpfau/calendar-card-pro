@@ -32,7 +32,7 @@ import { FOCUSABLE, veil } from './veil';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
-import { afterPaint } from '../utils/after-paint';
+import { afterPaint, inTurn } from '../utils/after-paint';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { PANEL_HEIGHT } from '../utils/events-room';
 import * as Helpers from '../utils/helpers';
@@ -853,8 +853,7 @@ export class DaysRun {
     if (this._ends) this._fillUp(area);
     else if (!this._isEnough(this._indexOf(this._read)) || this._isShort()) host.requestMove();
     this._keepFocus(area);
-    if (!this._wide)
-      this._widens ??= afterPaint(() => host.onceIn(() => this._widens && this._widen()));
+    if (!this._wide) this._widens ??= inTurn(afterPaint, host.onceIn)(() => this._widen());
     this._headDates();
     // What is in view is painted before anything beside it is asked for, but for what is to be in view.
     const isFull =
