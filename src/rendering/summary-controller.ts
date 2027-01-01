@@ -110,6 +110,12 @@ interface Laid {
   readonly over: ReadonlyArray<HTMLElement>;
 }
 
+/** What a day holds of its own, and what that has to fit into. */
+interface Stood {
+  readonly sizes: ReadonlyArray<Size>;
+  readonly room: SummaryFit.DayRoom;
+}
+
 /** What all the days of a pass share. */
 interface Pass {
   readonly days: ReadonlyArray<Day>;
@@ -142,6 +148,11 @@ export class SummaryController {
   private _gap = 0;
   /** The date each event without room on its first day was given. */
   private _places = new Map<string, string>();
+  /**
+   * What each day held when it was last drawn, by its date. Days that scroll on are drawn around what is
+   * in view alone, and one further out is taken for as full as it was.
+   */
+  private readonly _stood = new Map<string, Stood>();
   /** Whether a day was laid out anew since. */
   private _unsettled = false;
 
@@ -204,11 +215,15 @@ export class SummaryController {
   }
 
   /**
-   * Forgets where events stood that are no longer held.
+   * Forgets where events stood that are no longer held, and what days held that aren't.
    *
    * @param days - The days held
    */
   keepPlaces(days: ReadonlyArray<Types.EventsByDay>): void {
+    if (this._stood.size > 0) {
+      const dates = new Set(days.map(({ timestamp }) => getLocalDateKey(new Date(timestamp))));
+      for (const date of this._stood.keys()) if (!dates.has(date)) this._stood.delete(date);
+    }
     if (this._places.size === 0) return;
     const held = new Set(days.flatMap(({ events }) => events.map((each) => each._standsOnce?.key)));
     for (const key of this._places.keys()) if (!held.has(key)) this._places.delete(key);
@@ -217,6 +232,7 @@ export class SummaryController {
   /** Stops watching. */
   stop(): void {
     this._places = new Map();
+    this._stood.clear();
     this._observer?.disconnect();
     this._observer = null;
     this._observed = null;
@@ -381,14 +397,24 @@ export class SummaryController {
         return [dateOf(day), { sizes: stays.map(sizeOf), room: roomFor(stays) }] as const;
       }),
     );
-    // A day that isn't drawn has nothing on it.
+    taken.forEach((stood, date) => this._stood.set(date, stood));
     const [{ room: any }] = taken.values();
-    const free = { sizes: [], room: { ...any, beyond: false, mark: 0, keep: [], last: [] } };
+    const dates = [...taken.keys()];
+    // A day that isn't drawn has nothing on it, but for one before or after those drawn as days scroll
+    // on, which holds what it did when it was.
+    const isOut = (date: string) => isRun && (date < dates[0] || date > dates[dates.length - 1]);
+    const undrawn = (date: string): Stood => {
+      const { sizes, room } = (isOut(date) ? this._stood.get(date) : undefined) ?? {
+        sizes: [],
+        room: { ...any, beyond: false, mark: 0, keep: [], last: [] },
+      };
+      return { sizes, room: { ...room, line: any.line, moreApart: any.moreApart } };
+    };
     const places = new Map(kept);
     for (const element of homeless) {
-      const { key, days: dates } = element.calendarCardOnce!;
-      for (const date of dates) {
-        const { sizes, room } = taken.get(date) ?? free;
+      const { key, days: later } = element.calendarCardOnce!;
+      for (const date of later) {
+        const { sizes, room } = taken.get(date) ?? undrawn(date);
         const all = [...sizes, sizeOf(element)];
         const beside = { ...room, last: [...room.last, sizes.length] };
         if (!shows(sizes.length, all, beside)) continue;
@@ -444,6 +470,7 @@ export class SummaryController {
     this._gap = computedPx(gap);
     this._known = new WeakMap();
     this._laid = new WeakMap();
+    this._stood.clear();
     for (const known of [this._lengths, this._mores, this._marks, this._dates, this._texts])
       known.clear();
   }

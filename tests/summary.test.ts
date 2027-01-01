@@ -642,6 +642,51 @@ describe('a Summary’s days', () => {
     expect(words(more(night, 9))).toBe('+2');
   });
 
+  it('go to no day further on that was full when it was last drawn', async () => {
+    const trip: Entry = [ANNA, 'Trip', '2026-12-09', '2026-12-11'];
+    const card = await mount({}, [trip, ...FULL]);
+    await resize(card, 230);
+    expect([annas(card), words(more(card, 9))]).toEqual([[], '+2']);
+    // Days that scroll on are drawn around what is in view alone, here the first.
+    const { _summary } = card as unknown as {
+      _summary: {
+        _drawn(): unknown[];
+        _host: { daysRunOn(): boolean };
+        places: ReadonlyMap<string, string>;
+      };
+    };
+    vi.spyOn(_summary._host, 'daysRunOn').mockReturnValue(true);
+    const lines = _summary._drawn.bind(_summary);
+    vi.spyOn(_summary, '_drawn').mockImplementation(() => lines().slice(0, 1));
+    await resize(card, 220);
+    await resize(card, 230);
+    expect([..._summary.places]).toEqual([]);
+    expect(words(more(card, 9))).toBe('+2');
+  });
+
+  it.each([
+    ['pages', false, FULL],
+    ['pages, the last of them', false, FULL.slice(0, 4)],
+    ['days that scroll on', true, FULL],
+  ])(
+    'go to a day that was full once nothing is on it any more, in %s',
+    async (_how, runs, full) => {
+      const entries: Entry[] = [[ANNA, 'Trip', '2026-12-09', '2026-12-11'], ...full];
+      const card = await mount({}, entries);
+      const { _summary } = card as unknown as {
+        _summary: { _host: { daysRunOn(): boolean } };
+      };
+      vi.spyOn(_summary._host, 'daysRunOn').mockReturnValue(runs);
+      await resize(card, 230);
+      expect(annas(card)).toEqual([]);
+      const left = entries.filter(([, , start]) => !start.startsWith('2026-12-10'));
+      entries.splice(0, entries.length, ...left);
+      await (card as unknown as { refreshEvents(): Promise<void> }).refreshEvents();
+      await settle([card]);
+      expect(annas(card)).toEqual(['10 A Trip Dec 9 – 10']);
+    },
+  );
+
   it('take the place of the word that a day is free', async () => {
     const card = await mount({ show_empty_days: true, days_to_show: 4 }, [HOLIDAYS, ...FULL]);
     expect(page(card).slice(2)).toEqual(['11 A Holidays Dec 7 – 18', '12 No events']);
