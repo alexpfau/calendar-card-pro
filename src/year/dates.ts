@@ -34,6 +34,7 @@ import { renderCardContent } from '../rendering/render';
 import { type StepDays, StepScroll, type Stepped, spansIn } from '../rendering/step-scroll';
 import { stopCardGesture } from '../rendering/toolbar';
 import { getTranslations } from '../translations/localize';
+import type { Wait } from '../utils/after-paint';
 import { ownSize } from '../utils/content-box';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { isAccentTextSentinel } from '../utils/entity-colors';
@@ -59,7 +60,7 @@ export interface DatesHost {
   /** Runs what measures with everything in its place, however far it is on its way in. */
   atRest(run: () => void): void;
   /** Runs something at once, or once a view on its way has come in. */
-  onceIn(run: () => void): void;
+  readonly onceIn: Wait;
   requestUpdate(): void;
 }
 
@@ -480,6 +481,7 @@ export class YearDates {
   /** Lets go, as the card shows something else; the place is kept for the way back. */
   leave(): void {
     clearTimeout(this._tick);
+    this._asksAgain?.();
     this._endBlur();
     this._watch(undefined);
     this._steps.leave();
@@ -1063,10 +1065,14 @@ export class YearDates {
     this._said = undefined;
   }
 
+  /** Leaves undone what is asked for below. */
+  private _asksAgain?: () => void;
+
   /** Somebody scrolled on from there: ‹ and › may lead elsewhere now. */
   private _leftSteps(): void {
     this._said = undefined;
-    this._host.onceIn(() => this._host.requestUpdate());
+    this._asksAgain?.();
+    this._asksAgain = this._host.onceIn(() => this._host.requestUpdate());
   }
 
   /** Whether all of the year asked for is drawn. */

@@ -359,16 +359,25 @@ describe('the way between several days that slid and one', () => {
 
   afterEach(() => void Reflect.deleteProperty(Element.prototype, 'animate'));
 
-  /** The dates that come by themselves, by their numbers, and from how far across, to ten pixels. */
+  /** The dates that come by themselves, by their numbers, and from how far across. */
   const came = () => {
     // Made anew by another draw before a frame, as the last of them has it.
     const each = new Map<number, number>();
     for (const { on: date, from } of played) {
       const [, by] = /^translate\((\S+)px, /.exec(String(from.transform)) ?? [];
       const day = Number(date.textContent);
-      if (by && day) each.set(day, 10 * Math.round(Number(by) / 10));
+      if (by && day) each.set(day, Number(by));
     }
     return [...each];
+  };
+  /** That they come from so far across, less the little what left had gone by the draw. */
+  const cameFrom = (expected: ReadonlyArray<readonly [day: number, by: number]>) => {
+    const now = came();
+    expect(now.map(([day]) => day)).toEqual(expected.map(([day]) => day));
+    now.forEach(([, by], at) => {
+      expect(by / expected[at][1]).toBeGreaterThan(0.79);
+      expect(by / expected[at][1]).toBeLessThanOrEqual(1.01);
+    });
   };
 
   it('takes the dates in view along, there and back, after a slide in each', async () => {
@@ -410,7 +419,7 @@ describe('the way between several days that slid and one', () => {
     await drag(card, 200);
     expect(seen(card)).toEqual(days(2));
     await pick('day');
-    expect(came()).toEqual([
+    cameFrom([
       [18, -160],
       [19, -100],
       [20, -40],
@@ -419,7 +428,7 @@ describe('the way between several days that slid and one', () => {
     await drag(card, 300);
     await pick('days');
     expect(seen(card)).toEqual(days(3));
-    expect(came()).toEqual([
+    cameFrom([
       [19, 200],
       [20, 140],
     ]);

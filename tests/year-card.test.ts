@@ -3641,6 +3641,26 @@ describe('a day closed over Dates', () => {
     await year.settle();
     expect([draws(), [rows(), area.scrollTop]]).toEqual([1, was]);
   });
+
+  it('has nothing of that drawn in the layout picked meanwhile', async () => {
+    const year = await mount({ year: { mode: 'dates' }, views: ['month', 'year'] });
+    const { card } = year;
+    card._day.openDay(new Date(2026, 11, 24));
+    await year.settle();
+    card._day.leaveDay();
+    const comeIn = holdView(card);
+    await year.settle();
+    card._year._view._dates._steps._left();
+    card._switcher.chooseLayout('month');
+    await vi.advanceTimersByTimeAsync(400);
+    await year.settle();
+    expect(year.one('.year')).toBeNull();
+    const { draws } = watchDraws(card);
+    comeIn();
+    await vi.advanceTimersByTimeAsync(400);
+    await year.settle();
+    expect(draws()).toBe(0);
+  });
 });
 
 describe('a year as months side by side', () => {
