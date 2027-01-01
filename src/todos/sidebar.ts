@@ -73,6 +73,7 @@ import {
   sourceOf,
   whichList,
 } from './profile-groups';
+import { watchSizes } from './rests';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import { type Landing, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
@@ -2998,7 +2999,7 @@ export function createSidebar(
         ...surface.querySelectorAll(`.todo-sb-scroll, ${FOLLOWED}, [data-measure]`),
       ];
       if (!observer && typeof ResizeObserver === 'function') {
-        observer = new ResizeObserver((entries) => {
+        observer = watchSizes((entries) => {
           followScroll();
           settle(surface);
           if (entries.every(({ target }) => target.matches(FOLLOWED))) {

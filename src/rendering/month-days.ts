@@ -25,6 +25,7 @@ import { watchFingers } from '../utils/fingers';
 import * as FormatUtils from '../utils/format';
 import { prefersReducedMotion } from '../utils/media';
 import * as Paging from '../utils/paging';
+import { RESTS, watchSizes } from '../utils/rests';
 
 /** The room above the first day, which the list writes on itself. */
 const LEAD = '--calendar-card-month-days-lead';
@@ -57,17 +58,11 @@ const REACH_LISTS = 3;
 /** How many steps like the last one of a scroll that covers besides. */
 const REACH_STEPS = 6;
 
-/** Set on a day without boxes, which keeps its height (`styles/month.ts`). */
-const RESTS = 'data-rests';
-
 /** A day of such a list. Something on it may name its day as well. */
 const DAY = '.month-days-day';
 
 /** What the card itself writes on a day, which changes nothing of its height. */
 const OWN = new Set([RESTS, 'style', 'data-pinned']);
-
-/** Whether something in a list's day has a box: a day that rests is measured once it has them again. */
-export const hasBoxes = (item: Element): boolean => item.closest(`[${RESTS}]`) === null;
 
 /** The least a day is taken to be high, in pixels, for how many a list holds. */
 const LEAST_DAY = 8;
@@ -1428,7 +1423,7 @@ export class MonthDays {
     this._watched = box;
     const run = box?.firstElementChild;
     if (!box || !run || typeof ResizeObserver === 'undefined') return;
-    this._watch ??= new ResizeObserver(() => {
+    this._watch ??= watchSizes(() => {
       if (!this._hidden) {
         this._keep();
         this.restFar();

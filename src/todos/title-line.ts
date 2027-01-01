@@ -8,6 +8,8 @@
  * the row closing after an edit move the line under a pointer at rest. No other row is read.
  */
 
+import { watchSizes } from './rests';
+
 /** Where a row's end changes under the pointer or the focus, as the stylesheet asks. */
 export const SLIDES = '(hover: hover) and (pointer: fine)';
 
@@ -87,7 +89,7 @@ export function followTitleLine(ev: Event): void {
   // A row taken away hears no leaving.
   for (const each of [...rows.keys()]) if (!each.isConnected) release(each);
   rows.set(row, {
-    observer: new ResizeObserver(() => read(row)),
+    observer: watchSizes(() => read(row)),
     held: new Set([by]),
     parts: [],
   });

@@ -23,6 +23,7 @@ import * as ViewConfig from '../config/view';
 import { computedPx, pageScale } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/dates';
 import { textWidth } from '../utils/month-line-fit';
+import { watchSizes } from '../utils/rests';
 import * as SummaryFit from '../utils/summary-fit';
 import * as Zone from '../utils/zone';
 
@@ -254,7 +255,7 @@ export class SummaryController {
   /** Watches the length of the lines, all of them as long as the first, and the fonts. */
   private _watch(line: HTMLElement): void {
     if (typeof ResizeObserver !== 'undefined' && this._observed !== line) {
-      this._observer ??= new ResizeObserver(() => this._schedule());
+      this._observer ??= watchSizes(() => this._schedule());
       this._observer.disconnect();
       this._observer.observe(line);
       this._observed = line;

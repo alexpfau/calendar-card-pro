@@ -16,6 +16,7 @@ import {
   unusedUnder,
   withoutPadding,
 } from '../utils/events-room';
+import { watchSizes } from '../utils/rests';
 
 /** One form's reading of its room, and what it is drawn by. */
 export class FormRoom {
@@ -135,7 +136,7 @@ export class FormRoom {
     const last = this._watched;
     const same = last.length === boxes.length && boxes.every((box, at) => box === last[at]);
     if (same || typeof ResizeObserver === 'undefined') return;
-    this._watch ??= new ResizeObserver(() => this._moved());
+    this._watch ??= watchSizes(() => this._moved());
     for (const box of last) if (!boxes.includes(box)) this._watch.unobserve(box);
     this._watched = boxes;
     for (const box of boxes) if (!last.includes(box)) this._watch.observe(box);

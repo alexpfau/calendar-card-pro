@@ -58,6 +58,7 @@ import {
   settledOverdueCount,
   splitByLane,
 } from './project';
+import { watchSizes } from './rests';
 import { readOnly, ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
@@ -299,7 +300,7 @@ export function createCalendar(
     if (typeof ResizeObserver === 'undefined' || typeof requestAnimationFrame === 'undefined') {
       return;
     }
-    besideWatch ??= new ResizeObserver((entries) => {
+    besideWatch ??= watchSizes((entries) => {
       for (const { target } of entries) {
         const watched = besideOf.get(target) ?? target;
         if (!watched.isConnected || watched.parentElement === null) {

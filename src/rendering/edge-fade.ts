@@ -23,6 +23,7 @@ import { type DirectiveResult, type ElementPart, directive } from 'lit/directive
 
 import { cardGround, setSurfaceColor } from './surface';
 import * as Localize from '../translations/localize';
+import { watchSizes } from '../utils/rests';
 
 /** How long a fade is where content scrolls, in CSS pixels. */
 export const FADE = 32;
@@ -396,7 +397,7 @@ class Region {
     this._due = false;
     const element = this._element;
     if (typeof ResizeObserver === 'undefined' || !element.isConnected) return;
-    const sizes = (this._sizes ??= new ResizeObserver(() => this.measure()));
+    const sizes = (this._sizes ??= watchSizes(() => this.measure()));
     const children = this._options.off ? [] : [...element.children];
     for (const child of this._children) if (!children.includes(child)) sizes.unobserve(child);
     for (const child of children) if (!this._children.includes(child)) sizes.observe(child);

@@ -43,6 +43,7 @@ import { listAvatar } from './list-avatar';
 import { fitMarkers } from './marker-fit';
 import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
 import type { DayTodo } from './project';
+import { watchSizes } from './rests';
 import { ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import type { Session } from './session';
 import { countNumber, dayName, timePassedText, timeText } from './text';
@@ -852,7 +853,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       stop(state);
       return;
     }
-    state.observer ??= new ResizeObserver((entries) => {
+    state.observer ??= watchSizes((entries) => {
       // An element's first report, which comes as it is first watched, is its size to compare
       // with: the measurement that began watching it has just read it. Measured again all the
       // same, in case it moved in between, but nothing is hidden for it.

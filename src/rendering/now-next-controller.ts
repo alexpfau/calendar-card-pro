@@ -7,6 +7,7 @@ import { type NowNextContent, SIDE_BY_SIDE } from './now-next';
 import { computedPx } from '../utils/content-box';
 import { SCROLL_ROOM_LINE, hasRoom } from '../utils/events-room';
 import { focusOn } from '../utils/press-focus';
+import { watchSizes } from '../utils/rests';
 
 /** How much more room than they take the two lines need to become one, so an edge doesn't flicker. */
 const ONE_LINE_SPARE = 8;
@@ -121,7 +122,7 @@ export class NowNextController {
     this._observed = tile;
     this._observer?.disconnect();
     if (!tile) return;
-    this._observer ??= new ResizeObserver(() => {
+    this._observer ??= watchSizes(() => {
       this._frame ??= requestAnimationFrame(() => {
         this._frame = null;
         if (this._observed?.isConnected) this.fit(this._content);

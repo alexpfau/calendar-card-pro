@@ -83,6 +83,7 @@ import {
   sourceOf,
   whichList,
 } from './profile-groups';
+import { watchSizes } from './rests';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { ROW_BUTTON } from './row-body';
 import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
@@ -2860,7 +2861,7 @@ export function createView(
     const pane = surface?.querySelector('.todo-pane-body');
     const watched = probes && pane ? [pane, ...probes.querySelectorAll('[data-measure]')] : [];
     if (watched.length && !boardObserver && typeof ResizeObserver === 'function') {
-      boardObserver = new ResizeObserver((entries) => {
+      boardObserver = watchSizes((entries) => {
         for (const entry of entries) {
           const box = entry.borderBoxSize?.[0];
           const isPane = entry.target.classList.contains('todo-pane-body');
@@ -3313,7 +3314,7 @@ export function createView(
         const fits = railFits();
         bodyHeight = heightOf(body) || bodyHeight;
         if (fits !== railFits()) host.requestUpdate();
-        observer = new ResizeObserver((entries) => {
+        observer = watchSizes((entries) => {
           const entry = entries[entries.length - 1];
           const height =
             entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect?.height ?? body.offsetHeight;

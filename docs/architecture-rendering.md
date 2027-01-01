@@ -296,6 +296,27 @@ ring or a surface reading, through attributes, template-bound classes or custom 
 by adding an element from `updated()`.
 :::
 
+## 🛌 Cards Far Out of the Window
+
+Safari goes through every box and layer on the page for each step of any scroll, whatever scrolls, and a dashboard with
+a dozen of these cards scrolled at 11 to 14 steps a second on an iPad. Nothing but having no boxes takes a card out of
+that; one with `content-visibility: hidden` costs what it did. So a card more than a window and a half out of view
+rests (`far-cards.ts`, `data-rests` on its `ha-card`): its body is `display: none`, its height a fixed one, and its
+heading and toolbar stay, where Tab and a screen reader find it.
+
+- **It is never seen that way.** The scroll itself wakes what it leads to, in the event the browser tells of it in and
+  so before that frame is painted: what is within a window and a quarter, and what six more such steps would bring
+  there. An `IntersectionObserver` does the same for what moves without a scroll.
+- **Nothing measures it.** A draw wakes the card first (`performUpdate`), and so do another size of its own, a font that
+  has loaded and leaving the page. Every `ResizeObserver` is made by `watchSizes` (`utils/rests.ts`, and `todos/rests.ts`
+  for the to-do file), which says nothing of an element at rest. It tells the size once the element has its boxes back.
+- **It is as it was.** The scroll positions in it are kept, as Safari has some of them back short of where they were. Its
+  height is measured again after the window has another, as a card's height may go by that.
+- **Somebody goes through the page.** Tab and a search by the keyboard wake every card for five minutes. A dashboard
+  being edited has none at rest, and a printed one shows every card whole, as the rules are for a screen alone.
+- **It costs little.** Cards rest one at a time, once a scroll and the draws are over, or two windows behind in a scroll
+  that goes on. A page with one card has no listener, timer or observer for it, and full size takes no part.
+
 ## 🌫️ The One Fade
 
 `edge-fade.ts` fades everything that scrolls inside the card at the edges where more waits. A region

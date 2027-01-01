@@ -38,6 +38,7 @@ import * as MonthDay from '../utils/month-day';
 import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
+import { watchSizes } from '../utils/rests';
 import * as Search from '../utils/search';
 import { weekdayForms } from '../utils/weekday-forms';
 import * as WideLine from '../utils/wide-line';
@@ -1073,9 +1074,7 @@ export class MonthController {
     this._monthProbes = probes;
     if (probes.length === 0 || typeof ResizeObserver === 'undefined') return;
     // Weeks on their way in reach past their area, which would read as weeks that have to scroll.
-    this._monthProbeWatch = new ResizeObserver(() =>
-      this._host.atRest(() => this.syncMonthCapacity()),
-    );
+    this._monthProbeWatch = watchSizes(() => this._host.atRest(() => this.syncMonthCapacity()));
     for (const probe of probes) this._monthProbeWatch.observe(probe);
   }
 
@@ -1574,7 +1573,7 @@ export class MonthController {
     this.stopMonthList();
     this._monthListWatched = targets;
     if (targets.length === 0 || typeof ResizeObserver === 'undefined') return;
-    this._monthListWatch = new ResizeObserver(() => this.syncMonthListFit());
+    this._monthListWatch = watchSizes(() => this.syncMonthListFit());
     for (const target of targets) this._monthListWatch.observe(target);
     if (grows) {
       window.addEventListener('resize', this._onMonthListViewport);
@@ -1630,7 +1629,7 @@ export class MonthController {
       this.stopWeekdays();
       this._weekdayRow = row;
       if (row && typeof ResizeObserver !== 'undefined') {
-        this._weekdayWatch = new ResizeObserver(() => this.fitWeekdays());
+        this._weekdayWatch = watchSizes(() => this.fitWeekdays());
         this._weekdayWatch.observe(row);
       }
       if (row) this._host.watchToolbarFonts();

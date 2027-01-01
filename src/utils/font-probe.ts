@@ -5,6 +5,7 @@
  */
 
 import { SCALE_PROBE_CLASS } from './grid-cascade-threshold';
+import { watchSizes } from './rests';
 
 /** One card's probe. */
 export class FontProbe {
@@ -34,7 +35,7 @@ export class FontProbe {
     });
     if (probe.parentElement !== card) card.appendChild(probe);
     if (this._observer || typeof ResizeObserver === 'undefined') return;
-    this._observer = new ResizeObserver(this._changed);
+    this._observer = watchSizes(this._changed);
     this._observer.observe(probe);
   }
 

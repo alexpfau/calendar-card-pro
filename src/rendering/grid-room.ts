@@ -19,6 +19,7 @@ import * as Grid from '../utils/grid';
 import { GRID_HOUR_PROPERTY, GRID_LEAD as LEAD_ROOM } from '../utils/grid-hours';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import { isPhone, onPhoneChange } from '../utils/media';
+import { watchSizes } from '../utils/rests';
 import * as Zone from '../utils/zone';
 
 /** The share of the events area the all-day band may take. */
@@ -568,7 +569,7 @@ export class GridRoom {
     this._watched?.observer.disconnect();
     this._watched = null;
     if (!band || !area || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
+    const observer = watchSizes(() => {
       if (this._host.isConnected()) this.fitBand();
     });
     observer.observe(area);

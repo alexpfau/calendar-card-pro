@@ -17,6 +17,7 @@ import { watchFingers } from '../utils/fingers';
 import * as FormatUtils from '../utils/format';
 import { prefersReducedMotion } from '../utils/media';
 import { FOLLOW, TRACK_WEEKS, WEEKS_DRAWN } from '../utils/month-follow';
+import { watchSizes } from '../utils/rests';
 import * as Zone from '../utils/zone';
 
 /** The height of a week in the track, which the card writes on the box. */
@@ -272,7 +273,7 @@ export class MonthTrack {
       this.leaveTrack();
       this._box = box;
       if (box && typeof ResizeObserver !== 'undefined') {
-        this._watch ??= new ResizeObserver(() => {
+        this._watch ??= watchSizes(() => {
           this._measure();
           this._sized();
         });
