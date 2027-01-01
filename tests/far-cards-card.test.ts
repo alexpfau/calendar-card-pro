@@ -176,6 +176,33 @@ describe('a card far out of the window', () => {
     expect([...seen(card).slice(1), list(card).scrollTop]).toEqual(at);
   });
 
+  it('has what a draw measures in the frames after before it rests, whatever was due before', async () => {
+    const card = await far();
+    await settle(card, 1000);
+    for (const wait of [300, 300]) {
+      card.requestUpdate();
+      await settle(card, wait);
+      expect(rests(card)).toBe(false);
+    }
+    await settle(card, 1000);
+    expect(rests(card)).toBe(true);
+  });
+
+  it('comes to rest while Home Assistant goes on telling of what it does not draw', async () => {
+    const card = await far();
+    const draws = vi.spyOn(card as unknown as { updated(): void }, 'updated');
+    for (let news = 0; news < 20; news++) {
+      const lamp = { entity_id: 'light.lamp', state: String(news), attributes: {} };
+      card.hass = {
+        ...card.hass,
+        states: { ...card.hass.states, 'light.lamp': lamp },
+      } as unknown as typeof card.hass;
+      await settle(card, 100);
+    }
+    expect(draws).not.toHaveBeenCalled();
+    expect(rests(card)).toBe(true);
+  });
+
   it('is measured anew as the theme changes, which its height may go by', async () => {
     const card = await far();
     await settle(card, 1000);

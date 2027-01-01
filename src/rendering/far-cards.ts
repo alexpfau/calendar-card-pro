@@ -180,9 +180,13 @@ export class FarCard {
     if (this._end && !this.rests) this._end.hidden = true;
   }
 
-  /** It was drawn, and may rest again. */
-  drawn(): void {
+  /** It draws, and what that has measured comes in the frames after. */
+  draws(): void {
     this._drawn = performance.now();
+  }
+
+  /** It is done with an update, which may have drawn nothing, and may rest again. */
+  drawn(): void {
     if (page.isSeveral) this.prepare();
     page.look();
   }

@@ -8831,6 +8831,7 @@ class CalendarCardPro extends LitElement {
   }
 
   updated(changedProps: PropertyValues) {
+    this._far.draws();
     TextDirection.markCardLanguage(this, this.effectiveLanguage);
     if (this._futureConfig) return;
     this._syncStartWatch();

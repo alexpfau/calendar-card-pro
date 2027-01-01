@@ -375,6 +375,7 @@ describe('a page with several', () => {
     const { far } = card(9000);
     settle(390);
     // The page is about to be looked over for what came before.
+    far.draws();
     far.drawn();
     settle(390);
     expect(far.rests).toBe(false);
@@ -412,13 +413,13 @@ describe('a card whose text is in another font once it wakes', () => {
     far.wake();
     expect(frame.hasAttribute(ANEW)).toBe(false);
     far.drawn();
-    settle(1000);
+    settle();
     area.style.letterSpacing = '2px';
     far.wake();
     expect(frame.hasAttribute(ANEW)).toBe(true);
     // And no more of it once it has rested in that.
     far.drawn();
-    settle(1000);
+    settle();
     expect([far.rests, frame.hasAttribute(ANEW)]).toEqual([true, false]);
     far.wake();
     expect(frame.hasAttribute(ANEW)).toBe(false);
