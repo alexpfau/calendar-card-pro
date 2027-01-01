@@ -7,6 +7,7 @@
 import { type MonthRange, Track } from './columns-track';
 import type { DayHolds } from './grid-parts';
 import { type YearHeading, monthsHeading } from './heading';
+import type { Look } from './measure';
 import { type YearMonth, firstOf, monthNumber } from './months';
 import * as Zone from '../utils/zone';
 
@@ -26,6 +27,8 @@ export const REST = 200;
 export interface TrackFormHost {
   language(): string;
   rightToLeft(): boolean;
+  /** How wide the calendar is, or null before the card was measured. */
+  widthPx(): number | null;
   /** Whether the view is still on its way in, which a draw of the months further out would hold up. */
   arrives(): boolean;
   requestUpdate(): void;
@@ -113,6 +116,23 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
     const was = this._shown;
     if (!this._rolls || !was || passing !== undefined || glides) return false;
     return first >= was.from && first + count - 1 <= was.to;
+  }
+
+  /** The width the calendar had as the year was left, until its months are drawn again. */
+  private _leftAt: number | null | undefined;
+  private _seenIn: Look | undefined;
+
+  /**
+   * What the months were last drawn in, kept while something else is shown: back at the same width they
+   * are right in the first draw, rather than guessed and drawn twice.
+   */
+  protected get _look(): Look | undefined {
+    const isOff = this._leftAt !== undefined && this._leftAt !== this._host.widthPx();
+    return isOff ? undefined : this._seenIn;
+  }
+
+  protected set _look(look: Look | undefined) {
+    this._seenIn = look;
   }
 
   /** Lays the track for the room there is. */
@@ -344,6 +364,10 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
    * @returns What was drawn last, or is drawn now
    */
   protected _monthsNow(of: string, by: NamedBy, draw: (range: MonthRange) => Drawn): Drawn {
+    // Drawn again, and a measure of another width says nothing any more.
+    const seen = this._look;
+    this._leftAt = undefined;
+    this._look = seen;
     const { first, passing, glides, count } = this._track;
     const last = first + count - 1;
     const was = this._shown;
@@ -375,6 +399,7 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
 
   /** Lets go, as the card shows something else; its place is kept for the way back. */
   leave(): void {
+    this._leftAt ??= this._host.widthPx();
     this._track.leave();
     clearTimeout(this._resting);
     this._resting = undefined;
