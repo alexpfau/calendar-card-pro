@@ -15,6 +15,11 @@ export class Still {
 
   private _timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Whether it still waits. */
+  get waits(): boolean {
+    return this._timer !== undefined;
+  }
+
   /** Waits from now on, as it is asked to scroll and each time it did. */
   wait(): void {
     clearTimeout(this._timer);
@@ -23,8 +28,10 @@ export class Still {
       // A page too busy to say so may still be scrolling: two frames tell.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
+          if (this._timer !== timer) return;
+          this._timer = undefined;
           const at = this._at();
-          if (this._timer !== timer || at === undefined) return;
+          if (at === undefined) return;
           if (Math.abs(at - (from ?? at)) >= 1) this.wait();
           else this._done();
         }),

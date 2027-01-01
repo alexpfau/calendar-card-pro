@@ -8,6 +8,7 @@
  */
 
 import type { Across } from './planner-fit';
+import { Still } from './still';
 import { FADE, fadeEdges } from '../rendering/edge-fade';
 import { getLocalDateKey } from '../utils/dates';
 import * as Zone from '../utils/zone';
@@ -20,9 +21,6 @@ const DATES = 31;
  * title there.
  */
 const LEAD = 16;
-
-/** How long a scroll begun here may stand still before it is taken to have ended somewhere else. */
-const STILL = 160;
 
 /** What it asks of the view. */
 export interface SidewaysHost {
@@ -56,7 +54,10 @@ export class Sideways {
   private _put = 0;
   private _room = '';
   /** Whether they are still on their way there, and what ends that where they don't arrive. */
-  private _still: ReturnType<typeof setTimeout> | undefined;
+  private readonly _still = new Still(
+    () => this._element?.scrollLeft,
+    () => this.scrolled(),
+  );
   /** What scrolls, and the dates that follow it. */
   private _element: HTMLElement | undefined;
   private _dates: HTMLElement | undefined;
@@ -131,7 +132,7 @@ export class Sideways {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const left = this._put * (this._host.rightToLeft() ? -1 : 1);
     if (glides && !calm && Math.abs(element.scrollLeft - left) >= 1) {
-      this._waitStill();
+      this._still.wait();
       element.scrollTo({ left, behavior: 'smooth' });
       return;
     }
@@ -148,11 +149,11 @@ export class Sideways {
     if (!element || !this._across || this._to || this._roomOf(element) !== this._room) return;
     const at = Math.abs(element.scrollLeft);
     if (Math.abs(at - this._put) < 1) {
-      this._end();
+      this._still.end();
       return;
     }
-    if (this._still !== undefined) {
-      this._waitStill();
+    if (this._still.waits) {
+      this._still.wait();
       return;
     }
     this._kept = undefined;
@@ -164,7 +165,7 @@ export class Sideways {
   get sight(): readonly [first: number, last: number] | undefined {
     const [element, across] = [this._element, this._across];
     if (!across) return [1, DATES];
-    if (!element || this._to || this._still !== undefined) return undefined;
+    if (!element || this._to || this._still.waits) return undefined;
     const at = Math.abs(element.scrollLeft);
     const view = this._view(element);
     const left = Math.max(0, DATES * across.day - view - at);
@@ -175,25 +176,12 @@ export class Sideways {
 
   /** Lets go, as the card shows something else; the place is kept for the way back. */
   leave(): void {
-    this._end();
+    this._still.end();
     this._element = this._dates = undefined;
   }
 
   private _follow(): void {
     if (this._element && this._dates) this._dates.scrollLeft = this._element.scrollLeft;
-  }
-
-  private _waitStill(): void {
-    this._end();
-    this._still = setTimeout(() => {
-      this._still = undefined;
-      this.scrolled();
-    }, STILL);
-  }
-
-  private _end(): void {
-    clearTimeout(this._still);
-    this._still = undefined;
   }
 
   /** How much of the days is in view. */
