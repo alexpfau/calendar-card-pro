@@ -1305,7 +1305,11 @@ class CalendarCardPro extends LitElement {
     const hass = this.safeHass;
     EventUtils.expireStoredCalendars((ids) => CalendarChanges.touchesCalendars(changed, ids, hass));
     const writeGeneration = EventUtils.advanceWriteGeneration();
-    if (shown) shown.writeGeneration = writeGeneration;
+    if (shown) {
+      shown.writeGeneration = writeGeneration;
+      // Its block stands for what was written from here on, which Grid's to-dos make room for.
+      this.requestUpdate();
+    }
     void this.refreshEvents(writeGeneration);
     this._search?.calendarsChanged();
     this._yearWritten(changed);
@@ -2547,7 +2551,10 @@ class CalendarCardPro extends LitElement {
       effectiveLanguage: () => this.effectiveLanguage,
       effectiveView: () => this.effectiveView,
       element: () => this,
+      capturePointer: (contact) =>
+        this._captureActivePointer(this.renderRoot.querySelector('ha-card'), contact),
       dropPress: () => this._dropPress(),
+      refuseClickOf: (contact) => this._refuseClickOf(contact),
       endGesture: () => this._endGesture(),
       events: () => this.events,
       eventPermissions: (event, entry) => this._eventPermissions(event, entry),
@@ -10243,18 +10250,17 @@ class CalendarCardPro extends LitElement {
    * and the matching `pointerup` never arrives on the card. Capture keeps the
    * sequence intact until up or cancel.
    */
-  private _captureActivePointer(ev: PointerEvent): void {
+  private _captureActivePointer(target: EventTarget | null, pointerId: number): void {
     this._releaseActivePointerCapture();
 
-    const target = ev.currentTarget;
     if (!(target instanceof Element) || typeof target.setPointerCapture !== 'function') {
       return;
     }
 
     try {
-      target.setPointerCapture(ev.pointerId);
+      target.setPointerCapture(pointerId);
       this._pointerCaptureTarget = target;
-      this._capturedPointerId = ev.pointerId;
+      this._capturedPointerId = pointerId;
     } catch {
       // Synthetic or inactive pointers throw — fall back to the uncaptured path.
     }
@@ -10342,19 +10348,20 @@ class CalendarCardPro extends LitElement {
     const draftFrom = this._edits.draftAnchorFor(dayHit);
     const moveFrom =
       press?.lifts && !stale
-        ? this._edits.moveFrom(ev, tapTarget, press.path, press.handedTo)
+        ? (this._edits.moveFrom(ev, tapTarget, press.path, press.handedTo) ??
+          (this._pages.drawsOtherPage ? undefined : this._edits.moveTodoFrom(ev)))
         : undefined;
     // A press where a new event may be drawn has a hold of its own, which draws one, and so does
-    // a press on an event a drag may move, which lifts it.
+    // a press on an event or a to-do a drag may move, which lifts it. A to-do is a target of its own,
+    // as a link is.
     const holds =
-      !onLink &&
-      !stale &&
-      (draftFrom !== undefined || moveFrom !== undefined || this._holdRunsFor(tapTarget));
+      moveFrom !== undefined ||
+      (!onLink && !stale && (draftFrom !== undefined || this._holdRunsFor(tapTarget)));
     // A press arms only when it could end in something: the card's own tap or hold, the
     // event's own, the day under it, or a swipe. Any other press is left wholly to the browser.
     if (
       onLink
-        ? !swipeable && !edgeSwipe
+        ? !swipeable && !edgeSwipe && !holds
         : !this._hasTapAction &&
           !holds &&
           !tapTarget &&
@@ -10396,7 +10403,7 @@ class CalendarCardPro extends LitElement {
     // Not for a link: capture would retarget the click a tap derives to `ha-card`, and the
     // link would never see it. A swipe needs no capture to be followed, and a finger that
     // moved far enough to page derives no click at all.
-    if (!onLink) this._captureActivePointer(ev);
+    if (!onLink) this._captureActivePointer(ev.currentTarget, ev.pointerId);
     // A press that opens a day drawn with a tile shows that tile alone, never a wash (backlog item
     // 1077); one with none to show, as Year's dates, keeps its wash.
     const tileShows =
@@ -10436,7 +10443,7 @@ class CalendarCardPro extends LitElement {
 
           // An event's that a drag may move: it lifts, under the finger. Lifted and let go where
           // it was, it runs what the press would on an event that cannot move: the hold where
-          // one runs, else the tap (`_handlePointerUp`).
+          // one runs, else the tap (`_handlePointerUp`). A to-do lifts as well.
           if (this._edits.heldMove) {
             this._edits.startMove();
             return;
@@ -10536,17 +10543,23 @@ class CalendarCardPro extends LitElement {
     if (!this.isConnected && this.overlayFrame?.tell) {
       return this.overlayFrame.tell(notice, left);
     }
-    const { text, action, event, moved, holds } = notice;
-    // An event is named, and its Undo offered, for as long as the card would.
-    const allows = () =>
-      (!holds || holds()) && (!moved || !(event || action) || this._edits.offersMove(moved.event));
+    const { text, action, event, moved, movedTodo, holds } = notice;
+    // An event or a to-do is named, and its Undo offered, for as long as the card would.
+    const names = () =>
+      (!moved || this._edits.offersMove(moved.event)) &&
+      (movedTodo === undefined || this._todos?.offersMove?.(this._todoHost, movedTodo) === true);
+    const allows = () => (!holds || holds()) && (!(event || action) || names());
     if (!allows()) return;
     const host: NoticeHost = {
       card: this,
       dark: this._panelsDark(),
       language: this.effectiveLanguage,
       allows,
-      box: moved && this._edits.whereabouts(moved.key),
+      box: moved
+        ? this._edits.whereabouts(moved.key)
+        : movedTodo === undefined
+          ? undefined
+          : this._edits.todoWhereabouts(movedTodo),
       tell: (again, rest) => this._notify(again, rest),
       takeFocus: () => this._takeFocusBack(),
     };
@@ -10917,7 +10930,11 @@ class CalendarCardPro extends LitElement {
     // was only there to lift it, so the press ends as a tap, as the same press does in every
     // other layout and on an event a drag may not move.
     const liftedForNothing = move !== null && !move.left && !this._holdRunsFor(tapTarget);
-    if (move && moved && move.left) {
+    if (move?.todo && !move.left) {
+      // A to-do held and let go where it was opens its details, as a tap on it does.
+      this._releasePressFocus();
+      move.todo.open();
+    } else if (move && moved && move.left) {
       // Let go where it was taken from, it stays; anywhere else it is moved there.
       if (move.blocked) {
         this._notify({ text: Writes.invalidDurationMessage(this.safeHass), failed: true });
@@ -11102,6 +11119,15 @@ class CalendarCardPro extends LitElement {
   private _dropPress(): void {
     const contact = this._activePointerId;
     this._endGesture();
+    this._refuseClickOf(contact);
+  }
+
+  /**
+   * Keeps the click a browser derives from a contact's press from the whole card.
+   *
+   * @param contact - The contact
+   */
+  private _refuseClickOf(contact: number | null): void {
     this._forgetDropped();
     this._dropped = contact;
     window.addEventListener('click', this._droppedClick, true);
@@ -11172,6 +11198,9 @@ class CalendarCardPro extends LitElement {
     if (ev.pointerId !== this._activePointerId && ev.pointerId !== this._capturedPointerId) {
       return;
     }
+
+    // What a touch went down on holds it until the card takes it, as for a to-do once it is lifted.
+    if (this._pointerCaptureTarget && ev.target !== this._pointerCaptureTarget) return;
 
     this._handlePointerCancel(ev);
   }
@@ -13553,11 +13582,15 @@ class CalendarCardPro extends LitElement {
       pointerLeave: (ev: PointerEvent) => this._handlePointerLeave(ev),
       lostPointerCapture: (ev: PointerEvent) => this._handleLostPointerCapture(ev),
       touchMove:
-        this._edits.drawsNewEvents || this._edits.movesEvents || this._swipe.edgeSwipeAvailable
+        this._edits.drawsNewEvents ||
+        this._edits.movesEvents ||
+        this._edits.movesTodos ||
+        this._swipe.edgeSwipeAvailable
           ? this._touchMove
           : undefined,
       touchEnd: this._handleTouchEnd,
-      nativeDrag: this._edits.movesEvents ? this._refuseNativeDrag : undefined,
+      nativeDrag:
+        this._edits.movesEvents || this._edits.movesTodos ? this._refuseNativeDrag : undefined,
     };
 
     let content: TemplateResult;

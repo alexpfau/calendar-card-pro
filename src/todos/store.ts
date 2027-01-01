@@ -439,6 +439,10 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           }
         );
       },
+      changed: (listId) => {
+        const entry = registry.lists.get(listId);
+        if (entry) notify(entry);
+      },
     };
     // One without a URL shares the one ledger of every such connection: never less safe.
     const url = server() ?? '';
@@ -469,10 +473,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           DROPS_COMPLETED.has(registry.hass?.entities?.[listId]?.platform ?? ''),
         repeats: (listId) =>
           REPEATING_PLATFORMS.includes(registry.hass?.entities?.[listId]?.platform ?? ''),
-        changed: (listId) => {
-          const entry = registry.lists.get(listId);
-          if (entry) notify(entry);
-        },
+        changed: host.changed!,
       }),
       listeners: null,
       replaced: false,

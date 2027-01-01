@@ -29,6 +29,7 @@
  * built on this by the surfaces that offer them.
  */
 
+import type { Due } from './due';
 import type { TodoItem } from './store';
 import { canWrite } from './version';
 import type { Hass } from '../config/types';
@@ -57,6 +58,8 @@ export interface OpsHost {
         behind?: boolean;
       }
     | undefined;
+  /** Has every card holding a list draw it again: what a write shows of it came or went. */
+  changed?(listId: string): void;
 }
 
 /** Where a write stands. The last seven are final. */
@@ -120,6 +123,11 @@ export interface WriteRequest {
    * allowed by its lock, not edited, not in preview. A reason blocks the write.
    */
   readonly gate?: () => Reason | null;
+  /**
+   * The due the item is drawn with everywhere while the write is under way (`TodoOps.dueShown`), for
+   * one dropped on a day, which would otherwise go back until Home Assistant answers.
+   */
+  readonly due?: Due;
   /** A wait between taking the reservation and sending, as a held check-off's window. */
   readonly wait?: () => Promise<void>;
   /**
@@ -584,8 +592,21 @@ export class TodoOps {
       write.move('blocked', blocked);
       return write;
     }
+    if (request.due) this.host.changed?.(request.listId);
     void this.run(write);
     return write;
+  }
+
+  /**
+   * The due an item is drawn with in place of its own while a write setting it is under way.
+   *
+   * @param listId - The list
+   * @param uid - The item
+   * @returns The due, or undefined where none is
+   */
+  dueShown(listId: string, uid: string): Due | undefined {
+    const held = this.reserved.get(keyOf(listId, uid));
+    return held instanceof Write ? held.request.due : undefined;
   }
 
   /**
@@ -1361,6 +1382,7 @@ export class TodoOps {
     if (write.reorders) this.reordered.delete(write.listId);
     const key = keyOf(write.listId, write.uid);
     if (this.reserved.get(key) === write) this.reserved.delete(key);
+    if (write.request.due) this.host.changed?.(write.listId);
   }
 
   /**

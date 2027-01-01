@@ -442,6 +442,33 @@ It works wherever the card can [change the event](/features/actions#editing-dele
 `allow_event_edit: false` turns it off. All-day events and ones that run into another day are changed in their details.
 To draw a new event, see [Drawing an Event](/features/actions#drawing-an-event-in-grid).
 
+## ✅ Moving To-dos by Drag
+
+What didn't get done today is tomorrow's with one drag. A card with [to-do lists](/features/todos) lets you take a to-do in
+Grid as you take an event:
+
+- **With a mouse,** press and drag. **With a finger,** hold the to-do for half a second until it lifts, then drag.
+- **A to-do with a time** stands among the hours. It moves in quarter hours and from day to day, and shows its new time
+  while you drag.
+- **A to-do with only a date** stands in the row above the hours. Let it go over another day, at whatever hour: it gets that
+  day and stays without a time.
+- **Its new due date is saved when you let go.** A message in the card says where it went and offers **Undo**.
+- **To leave it where it was,** let it go off the card or where it started, or press Escape, as with an event. Hours and days
+  out of view are reached [the same way](#moving-events-by-drag) too.
+
+A tap still opens the to-do, and a click on its circle still checks it off.
+
+::: details When a To-do Can't Be Dragged
+
+- Its list has to let due dates be changed, and times for a to-do with a time; see
+  [What Each List Can Do](/features/todos#what-each-list-can-do). With
+  [`allow_edit: false`](/features/todos#locking-a-wall-tablet) no to-do can be dragged.
+- Checked-off to-dos, today's count of overdue ones, and to-dos gathered as **+1 more** stay where they are. Open one of
+  those from there and change its date in its details.
+- If someone else changes its due date or checks it off while you drag, or Home Assistant refuses the new one, the to-do
+  goes back and the message says why.
+  :::
+
 ## 🔢 Week Numbers
 
 `show_week_numbers: iso` puts a number over the first day shown and over each day that starts a week. Day draws none,
