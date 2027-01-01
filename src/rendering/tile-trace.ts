@@ -335,7 +335,12 @@ export class TileTrace {
 
   /** On a hidden page an effect stands still and never ends: its tile is where the stylesheet has it at once. */
   private readonly _hides = (): void => {
-    if (document.hidden) for (const tile of [...this._live.keys()]) this._end(tile);
+    if (!document.hidden) return;
+    // The frame waited for won't come, which says nothing of how long the page takes for one.
+    this._times?.();
+    this._times = undefined;
+    this._late = FRAME;
+    for (const tile of [...this._live.keys()]) this._end(tile);
   };
 
   private _end(tile: Element): void {

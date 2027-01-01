@@ -332,13 +332,16 @@ describe('a scroll through days', () => {
       const card = await mount();
       const at = clock();
       const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
-      pass(card, '19');
+      pass(card, '05');
+      at.now += 1000;
+      pass(card, '06');
       at.now += took;
       // Twice, the second behind what the first has under way.
-      for (const day of [19 + count, 19 + 2 * count].filter((each) => each < 31)) {
+      for (const day of [6 + count, 6 + 2 * count]) {
         trace._late = Math.max(FRAME, latency);
-        pass(card, `${day}`);
-        const ink = (after: number) => shown(`2026-11-${day}`, at.now + after).ink;
+        const date = `${day}`.padStart(2, '0');
+        pass(card, date);
+        const ink = (after: number) => shown(`2026-11-${date}`, at.now + after).ink;
         expect(ink(200)).toBeGreaterThan(0.9);
         expect(ink(210)).toBeGreaterThan(0.99);
         // Nor before the screen has it, where it would be there at once.
@@ -397,9 +400,10 @@ describe('a scroll through days', () => {
     const at = clock();
     pass(card, '28');
     at.now += 20;
-    void press(card, '2026-11-05');
+    const pressed = press(card, '2026-11-05');
     marked.push([at.now, '2026-11-05']);
     expect(starts(['22', '23', '24', '25', '26', '27'], at.now)).toEqual(Array(6).fill(Infinity));
+    await pressed;
   });
 
   it('grows in four frames at the least, where a page needs all that time for one', async () => {
@@ -532,6 +536,20 @@ describe('a scroll through days', () => {
       document.dispatchEvent(new Event('visibilitychange'));
       pass(card, '22');
       expect(on()).toHaveLength(2);
+    });
+
+    it('takes no frame a hidden page never gets for a slow one', async () => {
+      const card = await mount();
+      vi.stubGlobal('requestAnimationFrame', () => 0);
+      pass(card, '19');
+      await settle(card, 20);
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle(card, 1000);
+      hidden.mockReturnValue(false);
+      const at = performance.now();
+      pass(card, '20');
+      expect(shown('2026-11-20', at + 210).ink).toBeGreaterThan(0.99);
     });
 
     it('hears of that only while it plays', async () => {
