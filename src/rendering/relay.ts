@@ -393,6 +393,8 @@ export class Relay {
     const root = this._host.root();
     if (this._phase !== 'leaving') return;
     this._clock = { ...this._clock, start: this._began };
+    // What comes home and is not begun yet would do so a frame late, beside what is drawn in its place.
+    for (const { layer } of this._left) layer.motions.begin(this._began);
     if (!plan || !root) return;
     this._plan = null;
     const move = this._move!;

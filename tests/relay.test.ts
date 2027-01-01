@@ -735,6 +735,22 @@ describe('a relay', () => {
     expect(layers()).toBe(1);
   });
 
+  it('has what comes home on the clock of the draw, where the browser had not begun it by then', async () => {
+    await enter();
+    const comesHome = overDay().map(({ on }) => on);
+    relay.begin(BACK);
+    // No frame in all that time, and so the draw waits no longer.
+    await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
+    const home = live().filter(({ on }) => comesHome.includes(on));
+    expect(home.map(({ startTime }) => startTime)).toEqual(home.map(() => null));
+    relay.lift();
+    const { start } = relay['_clock'];
+    expect(start).not.toBeNull();
+    for (const { startTime } of home) expect(startTime).toBe(start);
+    draw(MONTH);
+    expect(of('#week-2')[0].startTime).toBe(start);
+  });
+
   it('has a week that is at the top already stay there', () => {
     relay.begin({ ...INTO, date: new Date(2027, 1, 3) });
     const [week] = of('#week-0');
