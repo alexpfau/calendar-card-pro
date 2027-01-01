@@ -378,6 +378,17 @@ describe('a to-do without a time', () => {
     await play();
     expect(messages()).toEqual(['Moved to Saturday']);
   });
+
+  it('carried down its own day stays there and opens nothing, which a slip of the finger still does', async () => {
+    await mount();
+    await lift('plants', [X(0), 80], [X(0), Y(12)]);
+    expect(carried()).toBeDefined();
+    await letGo([X(0), Y(12)]);
+    expect([dialogs, sent(), toasts]).toEqual([0, [], []]);
+    await lift('plants', [X(0), 80], [X(0), 84]);
+    await letGo([X(0), 84]);
+    expect([dialogs, sent()]).toEqual([1, []]);
+  });
 });
 
 describe('hours that move under a to-do', () => {

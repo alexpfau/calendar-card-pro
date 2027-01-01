@@ -12353,7 +12353,12 @@ class CalendarCardPro extends LitElement {
     );
     if (!day?.band) return;
     if (move.times.allDay) {
-      // A to-do without a time takes the day under the pointer, wherever it is over it.
+      // A to-do without a time takes the day under the pointer, wherever it is over it. Carried down
+      // its own day it is where it was, and still no press that stayed put, which opens its details.
+      const from = this._pointerStart;
+      if (from && Math.hypot(x - from.x, y - from.y) > Constants.UI.POINTER_MOVE_TOLERANCE) {
+        move.left = true;
+      }
       this._moveTo(move, shown, GridDraft.allDayDraft(day.timestamp, day.timestamp));
       return;
     }
