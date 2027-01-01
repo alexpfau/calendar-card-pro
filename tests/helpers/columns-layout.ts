@@ -15,6 +15,8 @@ const SIZE = {
   button: 0,
   screen: 600,
   scrolled: 0,
+  /** How tall an item is whose title says nothing of it, as the text has it. */
+  row: 50,
   /** The room over a date (`date-level.ts`). */
   overDate: 0,
 };
@@ -28,7 +30,7 @@ const rect = (top: number, height: number, width = 0): DOMRect =>
 
 /** An item's height: the number its title ends with, or 50px, and 40px for a title below its label. */
 const heightOf = (row: Element): number =>
-  Number(row.querySelector('.event-title')?.textContent?.match(/@(\d+)/)?.[1] ?? 50) +
+  Number(row.querySelector('.event-title')?.textContent?.match(/@(\d+)/)?.[1] ?? size.row) +
   (row.querySelector('[data-scroll-below]') ? 40 : 0);
 
 const isRow = (row: Element) => !row.classList.contains('event-gap-row');

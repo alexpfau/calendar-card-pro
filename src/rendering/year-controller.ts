@@ -31,6 +31,7 @@ export interface YearControllerHost {
   /** Whether a change of view is still on its way in (`SwipeController.moves`). */
   viewArrives(): boolean;
   atRest(run: () => void): void;
+  onceIn(run: () => void): void;
   config(): Types.Config;
   effectiveLanguage(): string;
   eventsTappable(): boolean;
@@ -146,6 +147,7 @@ export class YearController {
       rightToLeft: () => this._host.cardRightToLeft(),
       arrives: () => this._host.viewArrives(),
       atRest: (run) => this._host.atRest(run),
+      onceIn: (run) => this._host.onceIn(run),
       enterDay: (day, cell) => this._host.pressMonthCell(day, cell, true),
       armDay: (cell) => this._host.setSpaceArmedOn(cell),
       listEvents: (events, title, from, anchor) =>

@@ -2694,6 +2694,7 @@ class CalendarCardPro extends LitElement {
       },
       takePut: () => this._daysRun?.takePut() ?? 0,
       columnsRun: () => this._endless?.runs === true,
+      onceIn: (run) => this._onceIn(run),
       daysRunOn: () => this._daysRun?.runs === true,
       daysStoodOver: (day) => this._daysRun?.stoodOver(day) === true,
       stayOnPage: () => this._pages.stayOnPage(),
@@ -7508,14 +7509,18 @@ class CalendarCardPro extends LitElement {
     if (!this._relay.runs) return false;
     if (!this._isRestDue) {
       this._isRestDue = true;
-      this._whenSettled(() =>
-        afterPaint(() => {
-          this._isRestDue = false;
-          this.requestUpdate();
-        }),
-      );
+      this._onceIn(() => {
+        this._isRestDue = false;
+        this.requestUpdate();
+      });
     }
     return true;
+  }
+
+  /** Runs what draws more than is in view: at once, or once a view on its way has come in and is painted. */
+  private _onceIn(run: () => void): void {
+    if (this._relay.settled) this._whenSettled(() => afterPaint(run));
+    else run();
   }
 
   /** Draws what Grid left out at first: its hours out of sight, and then the days beside those in view. */

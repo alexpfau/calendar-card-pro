@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordArrivals, swipeAcross } from './helpers/arrivals';
 import { watchDraws } from './helpers/draws';
 import { pickHeadingDay } from './helpers/heading-date-picker';
+import { holdView } from './helpers/relay-held';
 import { layOut, resetSize, resized, size, topOf } from './helpers/summary-run-layout';
 import { TIMING } from '../src/config/constants';
 import * as EventUtils from '../src/utils/events';
@@ -285,6 +286,24 @@ describe('a List in a height it is given', () => {
     card._day.leaveDay();
     await settle(card, 50);
     expect(inView(card)).toEqual(before);
+  });
+
+  it('closes a day with one draw, and the days beside those in view once they have come in', async () => {
+    many = () => 6;
+    const card = await mount();
+    await settle(card, 50);
+    const all = parts(card).length;
+    card._day.openDay(new Date(2026, 5, 18));
+    await settle(card, 50);
+    const { draws } = watchDraws(card);
+    card._day.leaveDay();
+    const comeIn = holdView(card);
+    await settle(card, 50);
+    expect(draws()).toBe(1);
+    expect(parts(card).length).toBeLessThan(all);
+    comeIn();
+    await settle(card, 50);
+    expect(parts(card)).toHaveLength(all);
   });
 
   it('keeps the row it was going to where a browser stops short of it', async () => {

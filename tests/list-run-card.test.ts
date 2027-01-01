@@ -8,9 +8,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { recordArrivals } from './helpers/arrivals';
 import { layOut, resetSize, rowsIn, size } from './helpers/columns-layout';
 import { watchDraws } from './helpers/draws';
+import { holdView } from './helpers/relay-held';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
@@ -157,21 +159,23 @@ async function until(card: Card, isSo: () => boolean): Promise<void> {
   while (!isSo() && performance.now() < end) await settle(card, 5);
 }
 
+const configOf = (list: object, more: object) => ({
+  type: 'custom:calendar-card-pro-dev',
+  config_version: 8,
+  profiles: [{ calendars: ['calendar.anna'] }],
+  view: 'agenda',
+  days_to_show: 4,
+  event_gap: 0,
+  toolbar: { show: true, view_switcher: false },
+  // As tall as its days: a height has a List and a Summary scroll on as well, not its columns alone.
+  card_height: 'auto',
+  agenda: { list: { columns: 2, ...list } },
+  ...more,
+});
+
 async function mount(list: object = {}, more: object = {}, given: object = hass()): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
-  card.setConfig({
-    type: 'custom:calendar-card-pro-dev',
-    config_version: 8,
-    profiles: [{ calendars: ['calendar.anna'] }],
-    view: 'agenda',
-    days_to_show: 4,
-    event_gap: 0,
-    toolbar: { show: true, view_switcher: false },
-    // As tall as its days: a height has a List and a Summary scroll on as well, not its columns alone.
-    card_height: 'auto',
-    agenda: { list: { columns: 2, ...list } },
-    ...more,
-  });
+  card.setConfig(configOf(list, more));
   card.hass = given;
   document.body.append(card);
   // The columns around those in view are drawn once the browser has painted.
@@ -817,10 +821,20 @@ describe('from right to left', () => {
   });
 });
 
+answerNullForFocusElsewhere();
+
 describe('a day opened from its date', () => {
+  let config: { profiles?: object[] } = {};
   const day = (card: Card) =>
-    (card as unknown as { _day: { dayDrawn: Date | null; leaveDay(keyboard?: boolean): void } })
-      ._day;
+    (
+      card as unknown as {
+        _day: {
+          dayDrawn: Date | null;
+          openDay(day: Date): void;
+          leaveDay(keyboard?: boolean): void;
+        };
+      }
+    )._day;
 
   it('leaves the part it goes on in first, where it began in a column out of view', async () => {
     // Wednesday's 24 items fill two columns and go on in a third.
@@ -848,6 +862,87 @@ describe('a day opened from its date', () => {
     expect(inView(card)).toEqual(seen);
     // Its date there is for the eye alone, so its first item takes the focus.
     expect(card.shadowRoot!.activeElement!.textContent).toContain(first);
+  });
+
+  it('closes with one draw, and those around the columns in view once they have come in', async () => {
+    onDay = each(4);
+    const card = await mount();
+    const [seen, all] = [inView(card), track(card)];
+    day(card).openDay(new Date(2026, 5, 18));
+    await settle(card, 40);
+    const { draws } = watchDraws(card);
+    day(card).leaveDay();
+    const comeIn = holdView(card);
+    await settle(card, 40);
+    expect([draws(), inView(card)]).toEqual([1, seen]);
+    expect(track(card).size).toBeLessThan(all.size);
+    comeIn();
+    await settle(card, 60);
+    expect(track(card)).toEqual(all);
+  });
+
+  it('has those around the columns in view at once where no move plays', async () => {
+    onDay = each(4);
+    const card = await mount();
+    const all = track(card);
+    day(card).openDay(new Date(2026, 5, 18));
+    await settle(card, 40);
+    day(card).leaveDay();
+    await settle(card, 5);
+    expect(track(card)).toEqual(all);
+  });
+
+  it.each([
+    ['turns on', (card: Card) => turn(card, 2)],
+    ['turns back', (card: Card) => turn(card, 0)],
+    ['scrolls on', (card: Card) => scroll(card, 2, false)],
+    ['scrolls back', (card: Card) => scroll(card, -2, false)],
+  ])('has a reader who %s before it has come in find the columns there', async (_how, go) => {
+    onDay = each(4);
+    const card = await mount();
+    const openAndLeave = async () => {
+      day(card).openDay(new Date(2026, 5, 18));
+      await settle(card, 40);
+      day(card).leaveDay();
+    };
+    await go(card);
+    await settle(card, 40);
+    const there = inView(card);
+    expect(there.every((column) => /Jun:4/.test(column))).toBe(true);
+    await turn(card, 1);
+    await settle(card, 40);
+    await openAndLeave();
+    holdView(card);
+    await settle(card, 20);
+    await go(card);
+    expect(inView(card)).toEqual(there);
+    expect(track(card).size).toBeGreaterThan(5);
+  });
+
+  it.each([
+    ['width', () => void (size.width = 1460)],
+    ['text size', () => void (size.row = 90)],
+    ['events', () => void (onDay = each(7))],
+    ['calendar', () => void (config = { profiles: [{ calendars: ['calendar.ben'] }] })],
+  ])('draws what there is by then where the %s is another', async (_what, change) => {
+    config = {};
+    onDay = (_date, whose) => each(whose === 'ben' ? 6 : 4)();
+    const card = await mount();
+    const before = [...track(card).values()].join();
+    day(card).openDay(new Date(2026, 5, 18));
+    await settle(card, 40);
+    change();
+    if (config.profiles) card.setConfig(configOf({}, config));
+    await card.refreshEvents();
+    await settle(card, 20);
+    if (day(card).dayDrawn) day(card).leaveDay();
+    await settle(card, 60);
+    const now = [inView(card), [...track(card).values()].join()];
+    card.remove();
+    const fresh = await mount({}, config);
+    await settle(fresh, 60);
+    expect(now[0]).toEqual(inView(fresh));
+    expect(now[1]).not.toBe(before);
   });
 });
 

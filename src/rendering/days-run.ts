@@ -518,6 +518,7 @@ export class DaysRun {
   /** A hand takes over from a scroll of the card's own, which is then nowhere to go any more. */
   private readonly _hand = (ev: Event): void => {
     if (ev.type === 'pointerdown' && ev.target !== this._area) return;
+    if (this._widens) this._widen();
     this._follows = true;
     if (this._going === null) return;
     this._goes(null);
@@ -852,7 +853,8 @@ export class DaysRun {
     if (this._ends) this._fillUp(area);
     else if (!this._isEnough(this._indexOf(this._read)) || this._isShort()) host.requestMove();
     this._keepFocus(area);
-    if (!this._wide) this._widens ??= afterPaint(() => this._widen());
+    if (!this._wide)
+      this._widens ??= afterPaint(() => host.onceIn(() => this._widens && this._widen()));
     this._headDates();
     // What is in view is painted before anything beside it is asked for, but for what is to be in view.
     const isFull =
@@ -1181,6 +1183,7 @@ export class DaysRun {
    */
   turnColumns(direction: -1 | 1, slides = true): boolean {
     if (!this._drawn || !this.runs || this._host.isBeingEdited()) return false;
+    if (this._widens) this._widen();
     this._onward = direction;
     this._moved = true;
     const wish = this._due;

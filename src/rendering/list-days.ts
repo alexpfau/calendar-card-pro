@@ -35,6 +35,8 @@ export interface ListDaysHost extends MonthsHeldHost {
   /** What List draws its days with where the card opens. */
   daysConfig(): Types.Config;
   isExpanded(): boolean;
+  /** Runs what draws more than is in view: at once, or once a view on its way has come in. */
+  onceIn(run: () => void): void;
   /** The first day the card opens on. */
   homeWindowStart(now: Date): Date;
   /** The days with the to-dos of theirs, days of to-dos alone among them, and none that draws nothing. */

@@ -79,6 +79,8 @@ export interface YearHost {
   arrives(): boolean;
   /** Runs what measures with everything in its place, however far it is on its way in. */
   atRest(run: () => void): void;
+  /** Runs something at once, or once a view on its way has come in. */
+  onceIn(run: () => void): void;
   /** Runs what Enter runs on a day of a grid. */
   enterDay(day: number, cell: HTMLElement): void;
   /** Has Space list a day once it is let go. */

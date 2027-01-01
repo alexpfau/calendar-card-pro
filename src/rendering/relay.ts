@@ -529,6 +529,7 @@ export class Relay {
     // Nothing of a view that is gone is kept.
     this._handed = [];
     this._sources = new Map();
+    this._headed = new Map();
     this._opens = undefined;
     this._letGo();
     this._settle?.();

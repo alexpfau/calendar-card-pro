@@ -920,16 +920,30 @@ export class ListRun {
     this._track.syncTrack(this._top);
     if (!this._wide && this._widens === undefined) {
       this._widens = setTimeout(() => {
-        this._widens = undefined;
-        this._wide = true;
-        this._from = null;
-        this._host.requestUpdate();
+        this._host.onceIn(() => {
+          if (this._widen()) this._host.requestUpdate();
+        });
       }, 0);
     }
     // What is in view is painted before anything beside it is asked for.
     if (!this._wide || this._host.isInitialLoad()) return;
     this._ask();
     this._follow();
+  }
+
+  /**
+   * Has the next draw take in the columns beside those in view, where that waits: at once where a reader
+   * moves on, who would find none there.
+   *
+   * @returns Whether it does now
+   */
+  private _widen(): boolean {
+    if (this._widens === undefined) return false;
+    clearTimeout(this._widens);
+    this._widens = undefined;
+    this._wide = true;
+    this._from = null;
+    return true;
   }
 
   /** Holds the days around those in view, and at rest makes their first the start of the card's page. */
@@ -1064,6 +1078,7 @@ export class ListRun {
   //---------------------------------------------------------------------------
 
   private _browsed(at: number, rests: boolean): void {
+    this._widen();
     const top = Math.round(at);
     if (top !== this._top) this._onward = top < this._top ? -1 : 1;
     this._top = top;
@@ -1111,6 +1126,7 @@ export class ListRun {
    */
   turn(direction: -1 | 1): void {
     if (!this._size) return;
+    this._widen();
     this._onward = direction;
     this._moved = true;
     const to = (this._owes ?? this._top) + direction * this._size.inView;
