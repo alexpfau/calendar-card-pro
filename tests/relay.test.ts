@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
-import { type Move, Relay } from '../src/rendering/relay';
+import { type Move, Relay, type RelayHost } from '../src/rendering/relay';
 import { LeavingLayer, planOf } from '../src/rendering/relay-layer';
 import { type View, monthNameIn, openingOf } from '../src/rendering/relay-parts';
 import { setYearImporter } from '../src/utils/year-loader';
@@ -26,7 +26,7 @@ vi.mock('../src/utils/logger', () => ({
 class Effect {
   playState: AnimationPlayState = 'running';
   currentTime: number | null = 0;
-  private _start: number | null = 0;
+  private _start: number | null = null;
   get startTime(): number | null {
     return this._start;
   }
@@ -140,6 +140,10 @@ describe('a relay', () => {
   let calm: boolean;
   let hidden: boolean;
   let editing: boolean;
+  const asked: RelayHost = {
+    root: () => root,
+    isBeingEdited: () => editing,
+  };
   const layers = () => card.querySelectorAll('.relay-layer').length;
 
   /** What the relay puts in the card: what it took out of it, and the ground that closes in. */
@@ -179,6 +183,9 @@ describe('a relay', () => {
   };
   /** The browser's next frame, and what is done between that and the one after. */
   const frame = async () => {
+    // What nobody said when it began does so with the frame that first shows it.
+    for (const each of live())
+      if (each.playState === 'running') each.startTime ??= performance.now();
     for (const run of frames.splice(0)) run(performance.now());
     await vi.advanceTimersByTimeAsync(0);
   };
@@ -229,10 +236,7 @@ describe('a relay', () => {
     root = host.attachShadow({ mode: 'open' });
     root.innerHTML = '<ha-card data-box="0 0 350 400"></ha-card>';
     card = root.querySelector('ha-card')!;
-    relay = new Relay({
-      root: () => root,
-      isBeingEdited: () => editing,
-    });
+    relay = new Relay(asked);
     draw(MONTH);
   });
 
@@ -329,6 +333,30 @@ describe('a relay', () => {
         all[0].effect.getTiming(),
       ]);
     }
+  });
+
+  it('has the browser begin what the card’s draw follows on, and plays the rest on that clock', async () => {
+    relay.begin(INTO);
+    // Told when they began they would not be pending, and WebKit might take them over only after the draw.
+    expect(live().length).toBeGreaterThan(3);
+    for (const { startTime } of live()) expect(startTime).toBeNull();
+    await vi.advanceTimersByTimeAsync(12);
+    const shown = performance.now();
+    await frame();
+    await heldFor();
+    draw(GRID);
+    for (const { startTime } of live()) expect(startTime).toBe(shown);
+    await vi.advanceTimersByTimeAsync(5);
+    relay.begin(BACK);
+    for (const { startTime } of overDay()) expect(startTime).toBeNull();
+  });
+
+  it('measures at rest before the browser has begun anything, too', () => {
+    relay.begin(INTO);
+    relay.begin(BACK);
+    const [week] = of('#week-2');
+    relay.atRest(() => expect(week.currentTime).toBe(week.effect.getTiming().duration));
+    expect([week.startTime, week.currentTime, week.playState]).toEqual([null, 0, 'running']);
   });
 
   it('is styled as where it goes, for a browser that lets go of an effect that is over', () => {
@@ -582,12 +610,17 @@ describe('a relay', () => {
       expect(goesOn.map(ends)).toEqual(went);
       expect(grounds()).toHaveLength(2);
       for (const each of goesOn) expect(each.startTime).toBe(of('#week-2')[0].startTime);
+      // And under each week that comes, which is never quite in step with that.
+      const color = (week: string) =>
+        card.querySelector<HTMLElement>(week)!.style.getPropertyValue('background-color');
+      expect(color('#week-2')).toBe('rgb(255, 255, 255)');
       // Over the day, and under the weeks.
       expect([...card.children].map(({ className }) => className).slice(0, 2)).toEqual([
         'relay-layer',
         '',
       ]);
       relay.stop();
+      expect(color('#week-2')).toBe('');
       expect([...card.children].filter(({ className }) => className === '')).toEqual([]);
     });
 
@@ -733,6 +766,23 @@ describe('a relay', () => {
       expect(grounds()).toEqual([]);
     });
 
+    it.each([true, false])(
+      'has the weeks carry the ground then too, if the card has one: %s',
+      async (isSolid) => {
+        if (isSolid) makeSolid();
+        await enter();
+        relay.begin(BACK);
+        await heldFor();
+        draw(MONTH);
+        for (const week of ['#week-0', '#week-2']) {
+          const { style } = card.querySelector<HTMLElement>(week)!;
+          expect(style.getPropertyValue('background-color')).toBe(
+            isSolid ? 'rgb(255, 255, 255)' : '',
+          );
+        }
+      },
+    );
+
     it('opens the edges the day is cut at again on a card one sees through', async () => {
       await goBack();
       draw(MONTH);
@@ -836,6 +886,118 @@ describe('a relay', () => {
       // Nor is there anything left of its ground.
       const bare = [...card.children].filter(({ className }) => className === '');
       expect([live(), layers(), bare]).toEqual([[], 0, []]);
+    });
+  });
+
+  describe('reads all it has to before it writes, so that the browser lays the card out once', () => {
+    /** What is read of the layout or the style once something on the card was written. */
+    const readsAfterWriting = (run: () => void): string[] => {
+      const reads: string[] = [];
+      let wrote = false;
+      // However it was written: by then there is a record of it.
+      const records = new MutationObserver(() => {});
+      const roots = [
+        root,
+        ...[...card.querySelectorAll('.relay-layer')].map((el) => el.shadowRoot!),
+      ];
+      for (const each of roots) {
+        records.observe(each, { subtree: true, childList: true, attributes: true });
+      }
+      const undo: Array<() => void> = [];
+      const wrap = (from: object, name: string, before: () => void) => {
+        let on = from;
+        while (!Object.getOwnPropertyDescriptor(on, name)) on = Object.getPrototypeOf(on) as object;
+        const was = Object.getOwnPropertyDescriptor(on, name)!;
+        const noted = (real: (...args: unknown[]) => unknown) =>
+          function (this: unknown, ...args: unknown[]) {
+            before();
+            return real.apply(this, args);
+          };
+        Object.defineProperty(on, name, {
+          ...was,
+          ...(was.value ? { value: noted(was.value) } : { get: noted(was.get!) }),
+        });
+        undo.push(() => Object.defineProperty(on, name, was));
+      };
+      const look = () => void (wrote ||= records.takeRecords().length > 0);
+      const reading = (name: string) => () => {
+        look();
+        if (wrote) reads.push(name);
+      };
+      wrap(window, 'getComputedStyle', reading('getComputedStyle'));
+      for (const name of ['getBoundingClientRect', 'getClientRects']) {
+        wrap(Element.prototype, name, reading(name));
+      }
+      for (const of of ['client', 'offset', 'scroll']) {
+        for (const side of ['Left', 'Top', 'Width', 'Height']) {
+          wrap(HTMLElement.prototype, `${of}${side}`, reading(`${of}${side}`));
+        }
+      }
+      wrap(HTMLElement.prototype, 'animate', () => void (wrote = true));
+      try {
+        run();
+        look();
+      } finally {
+        for (const each of undo) each();
+        records.disconnect();
+      }
+      expect(wrote).toBe(true);
+      return reads;
+    };
+    /** Draws a view, and looks at what follows on that. */
+    const readsOnceDrawn = (view: string): string[] => {
+      let reads: string[] | null = null;
+      const drawn = relay.drawn.bind(relay);
+      relay.drawn = (again) => void (reads = readsAfterWriting(() => drawn(again)));
+      draw(view);
+      Reflect.deleteProperty(relay, 'drawn');
+      return reads!;
+    };
+    const ways: ReadonlyArray<readonly [string, string, string, Move]> = [
+      ['a day', MONTH, GRID, INTO],
+      ['a month', columns(), MONTH, { over: 'year', under: 'month', into: true, date: DAY }],
+    ];
+
+    it.each(ways)('into %s and back', async (_name, from, to, move) => {
+      makeSolid();
+      draw(from);
+      for (const [each, view] of [
+        [move, to],
+        [{ ...move, into: false }, from],
+      ] as const) {
+        expect(readsAfterWriting(() => relay.begin(each))).toEqual([]);
+        await heldFor();
+        expect(readsAfterWriting(() => relay.lift())).toEqual([]);
+        expect(readsOnceDrawn(view)).toEqual([]);
+        relay.stop();
+      }
+    });
+
+    it.each(ways)('into %s, turned around before it is drawn', async (_name, from, _to, move) => {
+      makeSolid();
+      draw(from);
+      relay.begin(move);
+      await frame();
+      expect(readsAfterWriting(() => relay.begin({ ...move, into: false }))).toEqual([]);
+    });
+
+    it.each(ways)('into %s, turned around as it comes in, twice', async (_name, from, to, move) => {
+      makeSolid();
+      draw(from);
+      relay.begin(move);
+      await heldFor();
+      draw(to);
+      await frame();
+      for (const [each, view] of [
+        [{ ...move, into: false }, from],
+        [move, to],
+      ] as const) {
+        expect(readsAfterWriting(() => relay.begin(each))).toEqual([]);
+        await heldFor();
+        expect(readsAfterWriting(() => relay.lift())).toEqual([]);
+        expect(readsOnceDrawn(view)).toEqual([]);
+        await frame();
+      }
     });
   });
 

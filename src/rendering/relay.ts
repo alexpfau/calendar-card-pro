@@ -117,6 +117,8 @@ const ALL_DAY = 0.5;
  * as in WebKit. The clock is set ahead by that, going by the last time.
  */
 const STARTS_LATE = typeof window !== 'undefined' && 'GestureEvent' in window;
+/** No color of its own. */
+const BARE_COLOR = /^(transparent|rgba\(.*,\s*0\))?$/;
 
 /** How far to the side or down something goes, in pixels. */
 interface By {
@@ -153,6 +155,28 @@ interface Arrival {
   readonly day?: string;
   /** How it fades with that, if it does. */
   readonly fades?: Way;
+}
+
+/** Something as it is painted: how far from its place, and how strongly. */
+interface Painted {
+  readonly el: HTMLElement;
+  readonly at: { readonly x: number; readonly y: number };
+  readonly shows: number;
+}
+
+/** The card's ground closing in over a sheet: where that is seen, and a strip for each of its edges. */
+interface Closing {
+  readonly card: HTMLElement;
+  readonly ground: string;
+  /** Where the sheet is, in the card. */
+  readonly frame: Box;
+  readonly isSideways?: boolean;
+  readonly strips: ReadonlyArray<{
+    readonly from: number;
+    readonly size: number;
+    /** How far away it starts. */
+    readonly goes: number;
+  }>;
 }
 
 /** What stands in both views, as it stood before the move. */
@@ -262,6 +286,12 @@ export class Relay {
     return this._phase !== 'idle';
   }
 
+  /** When the move began, by the browser's own word once it has shown it. */
+  private get _began(): number {
+    const shown = this._motions.all.find(({ startTime }) => startTime !== null)?.startTime;
+    return this._clock.start ?? (shown as number | undefined) ?? this._setOut;
+  }
+
   private get _area(): HTMLElement | null {
     return this._host.root()?.querySelector<HTMLElement>(AREA) ?? null;
   }
@@ -306,10 +336,10 @@ export class Relay {
     this._move = move;
     this._phase = 'leaving';
     const took = this._took[target] ?? 1.5 * this._longest + 120;
-    const now = (this._setOut = performance.now());
+    this._setOut = performance.now();
     // A narrow strip of ground coming in from the side is less to see than one over the whole width.
     const isSideways = this._splits.get(keyOf(move))?.isSideways;
-    this._clock = clockFor(now, took, move.into || isSideways ? OPENS_BY : CLOSES_BY);
+    this._clock = clockFor(null, took, move.into || isSideways ? OPENS_BY : CLOSES_BY);
     // At rest: a view that is still coming in leaves from its place, though not from where it is seen.
     this.atRest(() => {
       this._going = this._away(area, view, move);
@@ -321,10 +351,14 @@ export class Relay {
     this._from = this._shareOf(this._going);
     const left = this._left.find((each) => each.view === target && each.to === view);
     this._back = left ? { left, share: 1 - this._from } : null;
+    this._headed = new Map(this._headingGoes.map((el) => [el, this._shown(el)]));
+    const painted = left && this._paintedOf(left);
+    const closes = !left && !move.into ? this._closingOf(move, this._port) : null;
+    // All of it is read by now: what is read after something is written has the browser lay the card out anew.
     this._leave();
     this._openGround();
-    if (left) this._comeHome(left);
-    else if (!move.into) this._closeGround(move, this._port);
+    if (left) this._comeHome(left, painted!);
+    if (closes) this._closeGround(closes);
     if (move.over === 'month' && move.into) this._markDay(area, move.date);
     this._hold();
     this._watch();
@@ -357,15 +391,18 @@ export class Relay {
   private _lift(): void {
     const plan = this._plan;
     const root = this._host.root();
-    if (this._phase !== 'leaving' || !plan || !root) return;
+    if (this._phase !== 'leaving') return;
+    this._clock = { ...this._clock, start: this._began };
+    if (!plan || !root) return;
     this._plan = null;
     const move = this._move!;
     if (move.over === 'days') this.lifted += 1;
-    const { start } = this._clock;
-    this._clock = { ...this._clock, start: start - (this._paints[targetOf(move)] ?? 0) };
+    const ahead = this._paints[targetOf(move)] ?? 0;
+    this._clock = { ...this._clock, start: this._began - ahead };
+    const ground = groundOf(plan.card);
     this._clear();
     const allDay = this._all(ALL_DAY_ROW);
-    const layer = new LeavingLayer(plan, root as ShadowRoot, groundOf(plan.card), !move.into);
+    const layer = new LeavingLayer(plan, root as ShadowRoot, ground, !move.into);
     // Before anything plays there: from here on what ends the move finds the card's elements in it.
     this._fresh = { view: sourceOf(move), to: targetOf(move), layer };
     this._left.push(this._fresh);
@@ -485,13 +522,18 @@ export class Relay {
    */
   atRest(run: () => void): void {
     const ways = this._phase === 'leaving' ? [] : this._motions.ways;
-    const starts = ways.map(({ startTime }) => startTime);
+    const stood = ways.map(({ startTime, currentTime }) => ({ startTime, currentTime }));
     for (const way of ways) way.currentTime = this._clock.lasts;
     try {
       run();
     } finally {
-      // Not one that was ended meanwhile, which would play again.
-      ways.forEach((way, at) => way.playState !== 'idle' && (way.startTime = starts[at]));
+      ways.forEach((way, at) => {
+        const { startTime, currentTime } = stood[at];
+        // Not one that was ended meanwhile, which would play again.
+        if (way.playState === 'idle') return;
+        if (startTime === null) way.currentTime = currentTime;
+        else way.startTime = startTime;
+      });
     }
   }
 
@@ -771,7 +813,6 @@ export class Relay {
         this._motions.play(el, 'transform', out(goes, this._from), this._clock);
       }
     }
-    this._headed = new Map(this._headingGoes.map((el) => [el, this._shown(el)]));
     for (const [el, from] of this._headed) {
       this._write(el, 'opacity', '0');
       this._motions.play(el, 'opacity', fades(from, 0, HEADING_GOES), this._clock);
@@ -803,34 +844,50 @@ export class Relay {
   }
 
   /**
-   * Has the card's ground close in over the sheet from both edges, before what comes to lie on it is drawn
-   * too: until then little else would move, and nothing at all where the sheet has no way to go. Once that
-   * is drawn it goes on with it, by the same edges, and nothing else that moves covers the sheet.
+   * Reads where the card's ground closes in, if it has one and it is known where.
+   *
+   * @param port - What the sheet is seen through, on the card
+   * @param isDrawn - Whether the view that closes over it is drawn
    */
-  private _closeGround(move: Move, port: Box | null, isDrawn = false): void {
+  private _closingOf(move: Move, port: Box | null, isDrawn = false): Closing | null {
     const card = this._all('ha-card')[0];
     const split = this._splits.get(keyOf(move));
     const ground = card && split ? groundOf(card) : '';
-    this._openGround();
-    if (!card || !port || !split || !ground) return;
+    if (!card || !port || !split || !ground) return null;
     const { isSideways } = split;
     // Until the draw the card stands where it was moved to for what had opened.
     const down = isDrawn ? 0 : this._topOf(split) - this._cardTop;
     const { left, top, right, bottom } = within(moved(split.clip, 0, down), port);
-    if (right <= left || bottom <= top) return;
-    const pane = document.createElement('div');
-    pane.style.cssText = `position:absolute;overflow:hidden;pointer-events:none;z-index:1;left:${
-      left - card.clientLeft
-    }px;top:${top - card.clientTop}px;width:${right - left}px;height:${bottom - top}px`;
+    if (right <= left || bottom <= top) return null;
     const most = isSideways ? right - left : bottom - top;
     const [first, last] = (
       isSideways ? [split.from - left, split.to - left] : [split.to + down - top]
     ).map((edge) => clamp(edge, { least: 0, most }));
-    const then = last ?? first;
-    for (const [from, size, goes] of [
-      [0, first, -first],
-      [then, most - then, most - then],
-    ]) {
+    const rest = most - (last ?? first);
+    return {
+      card,
+      ground,
+      isSideways,
+      frame: moved({ left, top, right, bottom }, -card.clientLeft, -card.clientTop),
+      strips: [
+        { from: 0, size: first, goes: -first },
+        { from: most - rest, size: rest, goes: rest },
+      ],
+    };
+  }
+
+  /**
+   * Has the card's ground close in over the sheet from both edges, before what comes to lie on it is drawn
+   * too: until then little else would move, and nothing at all where the sheet has no way to go. Once that
+   * is drawn it goes on with it, by the same edges, and nothing else that moves covers the sheet.
+   */
+  private _closeGround({ card, ground, frame, strips, isSideways }: Closing): void {
+    const pane = document.createElement('div');
+    const { left, top, right, bottom } = frame;
+    pane.style.cssText = `position:absolute;overflow:hidden;pointer-events:none;z-index:1;left:${left}px;top:${top}px;width:${
+      right - left
+    }px;height:${bottom - top}px`;
+    for (const { from, size, goes } of strips) {
       const strip = document.createElement('div');
       strip.style.cssText = `position:absolute;background:${ground};${
         isSideways
@@ -857,8 +914,10 @@ export class Relay {
    * to cut it there.
    */
   private _fadeSheet({ movers, motions }: LeavingLayer<Side>): void {
-    const { start, timeAt } = this._clock;
-    const starts = clamp(timeAt(performance.now() - start), { least: 0, most: 0.9 });
+    const starts = clamp(this._clock.timeAt(performance.now() - this._began), {
+      least: 0,
+      most: 0.9,
+    });
     const ends = Math.min(1, starts + AGAIN);
     for (const { el, group } of movers) {
       if (!group.fades) motions.play(el, 'opacity', fades(1, 0, { starts, ends }), this._clock);
@@ -871,18 +930,22 @@ export class Relay {
     this._ground = null;
   }
 
-  /** Has a view that is on its way out come home, where the card is about to draw it. */
-  private _comeHome({ layer }: Left): void {
-    const { movers, copies, cuts, motions } = layer;
-    // What was closing over it is what leaves now, with ground of its own.
-    layer.uncover();
-    for (const source of this._handed.splice(0)) source.style.visibility = '';
+  /** Reads where what is on its way out is painted, and how strongly. */
+  private _paintedOf({ layer: { movers, cuts } }: Left): Painted[] {
     const all = [...movers.map(({ el }) => el), ...cuts.flatMap(({ box, inner }) => [box, inner])];
-    const painted = all.map((el) => ({
+    return all.map((el) => ({
       el,
       at: this._painted(el),
       shows: Number(getComputedStyle(el).opacity),
     }));
+  }
+
+  /** Has a view that is on its way out come home, where the card is about to draw it. */
+  private _comeHome({ layer }: Left, painted: readonly Painted[]): void {
+    const { copies, motions } = layer;
+    // What was closing over it is what leaves now, with ground of its own.
+    layer.uncover();
+    for (const source of this._handed.splice(0)) source.style.visibility = '';
     for (const { el, at, shows } of painted) {
       if (motions.has(el, 'transform')) {
         motions.play(el, 'transform', homeFrom(at), this._clock);
@@ -898,8 +961,10 @@ export class Relay {
 
   /** Brings the pieces home from where they are painted: the draw to come shows the view they are of. */
   private _turnBack(): void {
-    const { start, lasts } = this._clock;
-    const passed = clamp((performance.now() - start) / lasts, { least: 0.3, most: 1 });
+    const passed = clamp((performance.now() - this._began) / this._clock.lasts, {
+      least: 0.3,
+      most: 1,
+    });
     this._cancelWaits();
     const moved = this._going.flatMap(({ els }) =>
       els
@@ -911,7 +976,7 @@ export class Relay {
     this._openGround();
     this._phase = 'turning';
     this._plan = null;
-    this._clock = paced(performance.now(), passed * LASTS);
+    this._clock = paced(null, passed * LASTS);
     for (const [el, from] of moved) {
       this._motions.play(el, 'transform', homeFrom(from), this._clock);
     }
@@ -935,11 +1000,7 @@ export class Relay {
     const share = back?.share ?? 1;
     const split = this._splits.get(keyOf(move));
     const by = this._cardTop - carried.top;
-    if (!near(by)) {
-      // The dashboard moved the card for what comes. What leaves stays where it is on the screen.
-      for (const { layer } of this._left) layer.shift(-by);
-      if (move.into && split) split.moved = by;
-    }
+    if (!near(by) && move.into && split) split.moved = by;
     if (split) this._alignHours(area, move, split, carried.hours);
     const sides = this._away(area, view, move);
     const goesOn = this._goOn(area, view, move, carried, sides);
@@ -963,13 +1024,36 @@ export class Relay {
     const ground = card ? groundOf(card) : '';
     const layer = this._left[this._left.length - 1]?.layer;
     const closes = !move.into && !back;
-    if (closes) this._closeGround(move, this._port && moved(this._port, 0, -by), true);
+    // What comes over the sheet takes the ground with it: two layers are never quite in step. Not Grid's
+    // days, which have their hours drawn under them.
+    const solid = new Set(
+      !move.into && ground && move.over !== 'days'
+        ? sides
+            .filter(({ goes, covers }) => goes && covers)
+            .flatMap(({ els }) => els)
+            .filter((el) => BARE_COLOR.test(getComputedStyle(el).backgroundColor))
+        : [],
+    );
+    const closing = closes
+      ? this._closingOf(move, this._port && moved(this._port, 0, -by), true)
+      : null;
+    const edges = (move.into ? [] : this._all(AT_EDGE)).map((el) => ({
+      el,
+      isStatic: getComputedStyle(el).position === 'static',
+    }));
     // All of it is read by now, so nothing written below is measured again.
+    this._openGround();
+    // The dashboard moved the card for what comes. What leaves stays where it is on the screen.
+    if (!near(by)) for (const each of this._left) each.layer.shift(-by);
+    if (closing) this._closeGround(closing);
     layer?.uncover();
     if (closes && layer && !ground && layer.cuts.length === 0) this._fadeSheet(layer);
     for (const side of sides) {
       const comes = side.goes && home(side.goes, share);
-      if (comes) for (const el of side.els) this._motions.play(el, 'transform', comes, this._clock);
+      for (const el of side.els) {
+        if (comes) this._motions.play(el, 'transform', comes, this._clock);
+        if (solid.has(el)) this._write(el, 'background-color', ground);
+      }
       // What moves has the ground that closes under it, and what was on its way out its own, as it went.
       if (move.into || !side.covers || !layer || (closes && side.closes)) continue;
       const cover = layer.cover(side);
@@ -1000,8 +1084,8 @@ export class Relay {
     if (this._ground) this._ground.style.zIndex = '0';
     this._write(area, 'isolation', 'isolate');
     // What stands at an edge stays over what comes in under it.
-    for (const el of area.querySelectorAll<HTMLElement>(AT_EDGE)) {
-      if (getComputedStyle(el).position === 'static') this._write(el, 'position', 'relative');
+    for (const { el, isStatic } of edges) {
+      if (isStatic) this._write(el, 'position', 'relative');
       if (!el.matches('.grid-axis')) this._write(el, 'z-index', '1');
       if (el.matches('.lane-header')) this._write(el, 'align-self', 'stretch');
       this._write(el, 'background', ground);

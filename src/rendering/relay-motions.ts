@@ -12,9 +12,15 @@ const SPEEDS_UP = 80;
 /** A step in the effects, in milliseconds: short enough that a straight line from one to the next looks round. */
 const STEP = 24;
 
-/** When a move began, on the page's own timeline, how long it takes, and how much of its time is over when. */
+/** When a move began, how long it takes, and how much of its time is over when. */
 export interface Clock {
-  readonly start: number;
+  /**
+   * On the page's own timeline, or null where the browser says so, with the frame that first shows it. What
+   * the page is busy right after has to begin so: WebKit takes over an effect as it ticks the page's
+   * animations, which it skips in a frame right after another, but never for one that is still pending, and
+   * one that is told when it began is not.
+   */
+  readonly start: number | null;
   readonly lasts: number;
   /** From how long it has gone on to its time, 0 to 1. */
   timeAt(passed: number): number;
@@ -24,11 +30,11 @@ export interface Clock {
  * The clock of a move: at its own pace, but where the view that comes is only there later, slow until then.
  * The whole of it is known as it begins, so nothing of it is changed while the page is busy.
  *
- * @param start - When it begins
+ * @param start - When it begins, if that is known
  * @param drawn - How long it takes until that view is there
  * @param by - How much of its time may be over by then
  */
-export function clockFor(start: number, drawn: number, by: number): Clock {
+export function clockFor(start: number | null, drawn: number, by: number): Clock {
   if (drawn <= by * LASTS) return paced(start, LASTS);
   const slow = (by - HEAD_START) / drawn;
   const fast = 1 / LASTS - slow;
@@ -44,7 +50,7 @@ export function clockFor(start: number, drawn: number, by: number): Clock {
 }
 
 /** A clock at one pace. */
-export const paced = (start: number, lasts: number): Clock => ({
+export const paced = (start: number | null, lasts: number): Clock => ({
   start,
   lasts,
   timeAt: (passed) => passed / lasts,
@@ -100,7 +106,7 @@ export class Motions {
     });
     const animation = el.animate(frames, { duration: lasts, fill: 'both' });
     animation.finished?.catch(() => undefined);
-    animation.startTime = start;
+    if (start !== null) animation.startTime = start;
     const own = this._effects.get(el) ?? {};
     own[property]?.cancel();
     this._effects.set(el, { ...own, [property]: animation });

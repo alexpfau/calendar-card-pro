@@ -1018,13 +1018,16 @@ state on the card and nowhere else.
     differs. What lies underneath is one sheet and is never faded: it rises by the whole opening as that grows, so it
     looks as if it had been there all along. Under columns that part to the sides it stands still. What parts above it has the
     card's own ground behind it and fades on the way in; on the way back it covers the sheet with a hard edge from the
-    first frame on. That is the card's ground, closing in from both edges (`_closeGround`) before what comes to lie on it
-    is drawn, as a sheet may have next to no way to go until then, and going on as it went once it is. Where one sees
-    through the card there is no ground to cover with, and the sheet is cut at those edges instead (`LeavingLayer.cuts`), or
-    fades where they were not known in time (`_fadeSheet`), out of a day reached another way.
+    first frame on. That is the card's ground, closing in from both edges (`_closeGround`) before what comes to lie on
+    it is drawn, as a sheet may have next to no way to go until then, and going on with it once it is. What comes
+    carries that ground too, as two layers are never quite in step. Where one sees through the card there is no ground
+    to cover with, and the sheet is cut at those edges instead (`LeavingLayer.cuts`), or fades where they were not
+    known in time (`_fadeSheet`), out of a day reached another way.
   - **Leave.** `opened-day.ts` and `opened-month.ts` ask for it (`Relay.begin`) before they change what the card draws.
     The pieces on the screen set out in the next frame, and the draw waits for that one frame and nothing else
-    (`Relay.held`, from `scheduleUpdate`).
+    (`Relay.held`, from `scheduleUpdate`). The browser says when they began, with that frame (`Clock.start`): WebKit may
+    take over one that is told only after the draw, and nothing would move until then. Each step reads all it has to
+    before it writes, or the browser lays the card out once more.
   - **Draw.** Right before the card's elements change (`Relay.lift`, from `render`) the pieces in sight are taken out of
     them, into a layer over the card or, on the way back, under it (`relay-layer.ts`): the elements themselves, which
     costs a browser less than copies, in one group for each way there is to go. The layer is a shadow root of its own
