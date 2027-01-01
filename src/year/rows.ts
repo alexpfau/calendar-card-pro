@@ -84,7 +84,6 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     super(host, true);
   }
 
-  private _look: Look | undefined;
   private _geometry: Geometry | undefined;
   private _made = 0;
   private readonly _fit = new Last<PlannerFit>();
@@ -300,7 +299,6 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     super.leave();
     window.removeEventListener('resize', this._resized);
     this._sideways.leave();
-    this._look = undefined;
   }
 
   /** The years leave memory, and what was worked out from them with them. */

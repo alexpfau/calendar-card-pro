@@ -411,6 +411,36 @@ describe('the way back from a month opened out of Year', () => {
     expect(first).toBeLessThan(needed + 40);
   });
 
+  it('takes one draw each way, as does a day in between, where the row has room for all', async () => {
+    const card = await cardWithDays({ ...YEAR, year: { mode: 'planner' } }, layout.card);
+    const { element } = card;
+    // The browser lays the whole card out for each draw, and nothing moves before the last of them.
+    let draws = 0;
+    const { updated } = element;
+    element.updated = function (...args: unknown[]) {
+      draws += 1;
+      updated.apply(this, args);
+    };
+    const march = () =>
+      [...card.root.querySelectorAll<HTMLElement>('.year-month-name')].find(
+        (name) => name.getAttribute('aria-label') === 'March 2026',
+      )!;
+    const counted = async (act: () => Promise<unknown>) => {
+      draws = 0;
+      await act();
+      return draws;
+    };
+    const trip = async () => [
+      await counted(() => card.clickOn(march())),
+      await counted(() => card.pressDate(19)),
+      await counted(() => card.clickOn(back(card))),
+      await counted(() => card.clickOn(back(card))),
+    ];
+    await trip();
+    // A year draws the months further out once it rests.
+    expect(await trip()).toEqual([1, 1, 1, 2]);
+  });
+
   it('follows the same rule in the same place', async () => {
     const card = await open(YEAR);
     const forms = new Set<string>();
