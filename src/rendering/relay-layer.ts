@@ -64,6 +64,8 @@ export interface Plan<G extends Group = Group> {
   readonly copies: readonly Part[];
   /** Where everything between them and the card stands, and the card itself. */
   readonly around: ReadonlyMap<HTMLElement, DOMRect>;
+  /** The card inside its border, which what is put in it is measured from. */
+  readonly origin: Box;
 }
 
 /** Whether an element shows in a box at all. */
@@ -133,7 +135,9 @@ export function planOf<G extends Group>(
       if (!around.has(each)) around.set(each, each.getBoundingClientRect());
     }
   }
-  return { card, groups: found, copies, around };
+  const { left, top, right, bottom } = around.get(card)!;
+  const origin = { left: left + card.clientLeft, top: top + card.clientTop, right, bottom };
+  return { card, groups: found, copies, around, origin };
 }
 
 /** A neighbor of something that moves, out of sight, for what a stylesheet says of the first or the last. */
@@ -192,7 +196,7 @@ export class LeavingLayer<G extends Group = Group> {
    * @param isUnder - Whether it lies under the view that comes, rather than over it
    */
   constructor(
-    { card, groups, copies, around }: Plan<G>,
+    { card, groups, copies, around, origin }: Plan<G>,
     root: ShadowRoot,
     private readonly _ground: string,
     isUnder: boolean,
@@ -200,9 +204,7 @@ export class LeavingLayer<G extends Group = Group> {
     const { layer, root: own } = newGapLayer(root);
     if (isUnder) layer.style.zIndex = '0';
     [this._layer, this._root] = [layer, own];
-    const frame = around.get(card)!;
-    const [left, top] = [frame.left + card.clientLeft, frame.top + card.clientTop];
-    this._origin = { left, top, right: frame.right, bottom: frame.bottom };
+    this._origin = origin;
 
     const holderIn = (into: HTMLElement, on: Box) => {
       const [shells, boxes] = [

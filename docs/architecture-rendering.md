@@ -1012,7 +1012,7 @@ state on the card and nowhere else.
   - **Leave.** `opened-day.ts` and `opened-month.ts` ask for it (`Relay.begin`) before they change what the card draws.
     The pieces on the screen set out in the next frame, and the draw waits for that one frame and nothing else
     (`Relay.held`, from `scheduleUpdate`), or for a second one in WebKit, which may not take over what moves in the first
-    (`TAKEN_OVER_BY`).
+    (`TAKEN_OVER_BY`). Each step reads all it has to before it writes, or the browser lays the card out once more.
   - **Draw.** Right before the card's elements change (`Relay.lift`, from `render`) the pieces in sight are taken out of
     them, into a layer over the card or, on the way back, under it (`relay-layer.ts`): the elements themselves, which
     costs a browser less than copies, in one group for each way there is to go. The layer is a shadow root of its own

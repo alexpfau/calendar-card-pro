@@ -799,6 +799,65 @@ describe('a relay', () => {
     });
   });
 
+  describe('reads all it has to before it writes, so that the browser lays the card out once', () => {
+    /** What is read of the layout once something on the card was written, while something runs. */
+    const readsAfterWriting = (run: () => void): string[] => {
+      const reads: string[] = [];
+      let wrote = false;
+      const undo: Array<() => void> = [];
+      const wrap = (from: object, name: string, before: (self: unknown) => void) => {
+        let on = from;
+        while (!Object.getOwnPropertyDescriptor(on, name)) on = Object.getPrototypeOf(on) as object;
+        const was = Object.getOwnPropertyDescriptor(on, name)!;
+        const noted = (real: (...args: unknown[]) => unknown) =>
+          function (this: unknown, ...args: unknown[]) {
+            before(this);
+            return real.apply(this, args);
+          };
+        Object.defineProperty(on, name, {
+          ...was,
+          ...(was.value ? { value: noted(was.value) } : { get: noted(was.get!) }),
+        });
+        undo.push(() => Object.defineProperty(on, name, was));
+      };
+      const reading = (name: string) => () => void (wrote && reads.push(name));
+      const writing = (self: unknown) => void (wrote ||= (self as Node).isConnected);
+      wrap(Element.prototype, 'getBoundingClientRect', reading('box'));
+      wrap(HTMLElement.prototype, 'clientLeft', reading('clientLeft'));
+      wrap(HTMLElement.prototype, 'clientTop', reading('clientTop'));
+      wrap(HTMLElement.prototype, 'offsetWidth', reading('offsetWidth'));
+      wrap(window, 'getComputedStyle', reading('style'));
+      wrap(HTMLElement.prototype, 'animate', writing);
+      for (const name of ['prepend', 'append', 'remove', 'replaceWith']) {
+        wrap(Element.prototype, name, writing);
+      }
+      try {
+        run();
+      } finally {
+        for (const each of undo) each();
+      }
+      expect(wrote).toBe(true);
+      return reads;
+    };
+
+    it.each([
+      ['a day', MONTH, GRID, INTO],
+      ['a month', columns(), MONTH, { leg: 'year', into: true, date: DAY } as Move],
+    ])('into %s and back', async (_name, from, to, move) => {
+      makeSolid();
+      draw(from);
+      expect(readsAfterWriting(() => relay.begin(move))).toEqual([]);
+      await heldFor();
+      expect(readsAfterWriting(() => relay.lift())).toEqual([]);
+      draw(to);
+      relay.stop();
+      expect(readsAfterWriting(() => relay.begin({ ...move, into: false }))).toEqual([]);
+      await heldFor();
+      expect(readsAfterWriting(() => relay.lift())).toEqual([]);
+      draw(from);
+    });
+  });
+
   describe('is over in the end', () => {
     const rests = () => [relay.runs, relay.settled, relay.held, live(), layers()];
     const over = [false, null, null, [], 0];
