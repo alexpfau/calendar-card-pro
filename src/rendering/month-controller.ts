@@ -2413,7 +2413,6 @@ export class MonthController {
    * @returns Whether it was another day
    */
   private _readDay(day: string): boolean {
-    this._trace.heard();
     // The list still stands where it did before a press: that day is no reading.
     if (this._trace.presses) return false;
     const before = this.monthSelectedDay();

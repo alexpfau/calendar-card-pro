@@ -98,14 +98,22 @@ the warning names a fault to fix.
   height nobody told of is put right as the day gets its boxes, out of sight, by the lead over the first day.
   A month's draw is the other thing a scroll has no time for, so another month's name and days, and events that
   come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`).
-- **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up to the full and
-  shrinks again, those between two scrolls the card heard of included, in the order they are passed. Each step is an
-  effect of its own, handed to the browser at once with what it waits for, so it runs while the page is busy. None is
-  taken back once it may be seen, since a busy page can't know how far a tile has got on the screen: a growth ends in
-  being full and goes on being that, and the shrink is another effect over it that shows nothing until then. Both are taken off by what has played rather than by the clock, which goes on while the page stands still. A hand's
-  scroll leaves no day it passed dark, however many at once; where the card or a key takes the list there
-  (`MonthDays.leaps`) only the last few play. A day pressed is marked at once, and the card draws four frames
-  later, for the last of two presses: Safari shows nothing of a motion a draw comes before it has taken over.
+- **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up and
+  shrinks again, those between two scrolls the card heard of included, in the order they are passed. A tile grows for
+  as long as the scroll is on its day and turns from there, as a phone's calendar has it: a day on for a tenth of a second
+  comes to about 90% of its size, one on for a fiftieth to about half. As it turns it shows in full at once, however
+  small. Of days that go by faster than the screen has frames, 60 a second, only some light up; a turn drops those still
+  to come. Where the card or a key takes the list there (`MonthDays.leaps`), no day between lights up. A day pressed is
+  marked at once, and the card draws four frames later, for the last of two presses: Safari shows nothing of a motion a
+  draw comes before it has taken over.
+
+  **A tile has one effect, which holds its whole course**, and what comes next is written into that (`setKeyframes`), by
+  the clock it has. Safari drops an effect under another one that sets the same properties at its first and last keyframe,
+  even while that one still waits for its `delay`, and shows the stylesheet's value until it begins. A shrink that waited
+  over a growth so had every day go dark and light up twice. Anywhere else too, an effect that waits over another needs
+  `fill: 'both'` or `'backwards'`. Safari on a phone does so and the iOS 27.2 simulator does not: there, the setting
+  `WebKitExperimentalThreadedTimeBasedAnimationsEnabled` has to be switched on first.
+
 - **`month-run.ts`** is what that list and its weeks have in common: which weeks are in view and
   drawn, and which three months the list holds. How the weeks follow the day read is decided from
   numbers alone in `utils/month-follow.ts`, where every number of the rule is (`FOLLOW`).
