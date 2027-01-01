@@ -142,7 +142,13 @@ describe.each(EVES)('before a change of the clocks: %s', (_name, year, month, da
 
   it('draws a new event down to midnight, and up to it', async () => {
     const card = await opened();
-    const plane = card.card.shadowRoot.querySelectorAll('.grid-day-plane')[1];
+    // The second day in view: others are drawn before it, out of view.
+    const plane = [...card.card.shadowRoot.querySelectorAll('.grid-day-body')]
+      .find((body: Element) => {
+        const { left, right } = body.getBoundingClientRect();
+        return left < column(1) && column(1) < right;
+      })!
+      .querySelector('.grid-day-plane')!;
     const down = await card.press(plane, [column(1), seenAt(card.top(), 10 * 60 + 5)]);
     await down.move(column(1), 400);
     await down.move(column(1), AREA - 2);

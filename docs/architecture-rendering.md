@@ -933,8 +933,9 @@ state on the card and nowhere else.
   second (`swipeMs`), and sets off as ‹ does, once the days on its way are drawn (`GridTrack._handOff`) and no finger is on
   them: one that comes down first decides anew. A card that gets another width meanwhile has it go on from where the days are at the new one, and
   what a finger did before then is read at the new width (`Landing.rescale`).
-- **The first picture is a page's.** The strip takes its place once that is painted, and grows by a day after each paint, never
-  while a hand, a move or a press is on it. ‹ and › set off once the days on their way are drawn, so nothing is while they move.
+- **The first picture is a page's.** The strip takes its place once that is painted, with the days on either side in one draw
+  (`GridRun.fill`), never while a hand, a move or a press is on it. Each draw is the whole card's, so a day at a time held a page
+  of cards up for seconds. After a turn or a swipe the next page is in the draw it lands with. ‹ and › set off once the days on their way are drawn, so nothing is while they move.
 - **At rest the first day in view becomes the card's page** (`adoptPage`), once its events are at hand. Until then the page is the
   one before, and what is drawn by the page goes by it. The all-day band has the rows the days in view need, and keeps
   them while the days move: one that comes in with more of them says "+N more" until they rest. In lanes each day drawn has a

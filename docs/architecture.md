@@ -669,6 +669,9 @@ months and is told how far one is from another, so the Planner's may each have a
 What both do with it is `track-form.ts`: `YearColumns` and `YearRows` are what each draws on it. While
 somebody scrolls, nothing in the track is drawn anew, since WebKit snaps at once where anything in a
 scroller is laid out, and a month's height stays what it was even as its events arrive (`YearRows._geo`).
+Nor is the card, whose every draw is the whole of it: while the months that come into view are drawn
+(`TrackForm.isHeld`), the heading's words alone follow them (`toolbar.ts` › `changingWords`), the years they
+come near are asked for without a draw, and what those answer waits with everything else for the scroll to rest.
 The track then stands where it was asked to: it keeps
 that as months (`Stop`), the first in view, the last, or one to be shown, so ‹ into a year whose events
 are still to come ends with the month before this page whatever they add. A page is what stands whole in

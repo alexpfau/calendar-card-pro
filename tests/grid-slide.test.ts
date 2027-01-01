@@ -64,6 +64,25 @@ describe('what is drawn', () => {
     expect(seen(card)).toEqual(days(0));
   });
 
+  it('comes in one draw, and after a turn in the one it lands with', async () => {
+    const card = await wholeDayCard(EACH_DAY, {}, false);
+    const counts: number[] = [];
+    const { card: element } = card;
+    const { updated } = element;
+    element.updated = function (...args: unknown[]) {
+      updated.apply(this, args);
+      if (counts[counts.length - 1] !== drawn(card)) counts.push(drawn(card));
+    };
+    await card.settle(DONE);
+    expect(counts).toEqual([9]);
+    // A page further the three after those come with the landing.
+    counts.length = 0;
+    element._pages.turnPage(1);
+    await card.settle(DONE);
+    expect(seen(card)).toEqual(days(3));
+    expect(counts).toEqual([11]);
+  });
+
   it('holds each day’s own events, however far the days have gone', async () => {
     const card = await slid();
     for (let at = 1; at <= 4; at += 1) {
@@ -645,7 +664,7 @@ describe('a press', () => {
   });
 
   it('has no day drawn beside it while it is held', async () => {
-    const card = await wholeDayCard(EACH_DAY);
+    const card = await wholeDayCard(EACH_DAY, {}, false);
     const y = 130 + 9 * 60 - card.top();
     const press = await card.press(card.block(name(0))!, [column(0), y]);
     const had = drawn(card);

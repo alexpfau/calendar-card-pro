@@ -29,6 +29,8 @@ export interface TrackFormHost {
   /** Whether the view is still on its way in, which a draw of the months further out would hold up. */
   arrives(): boolean;
   requestUpdate(): void;
+  /** Other months are in view, and nothing else of the card changes until they come to rest. */
+  renamed(): void;
   /** Nothing moves any more: what was scrolled or turned has come to rest. */
   rested(): void;
   /** Somebody scrolls the months, within one longer than the card too. */
@@ -71,7 +73,10 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
     this._track = new Track({
       down,
       rightToLeft: () => this._host.rightToLeft(),
-      moved: () => this._host.requestUpdate(),
+      moved: () => {
+        if (this.isHeld) this._host.renamed();
+        else this._host.requestUpdate();
+      },
       scrolled: () => this._host.scrolled(),
     });
   }
@@ -98,6 +103,17 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
   private _heldSays: { readonly day: Date; readonly says: string } | undefined;
   /** What was said over the months as they were last drawn. */
   private _said: string | undefined;
+
+  /**
+   * Whether a scroll is under way over months that are drawn: each draw is the whole card's, so until it
+   * rests its heading alone follows it, and what comes in of its years waits.
+   */
+  get isHeld(): boolean {
+    const { first, count, passing, glides } = this._track;
+    const was = this._shown;
+    if (!this._rolls || !was || passing !== undefined || glides) return false;
+    return first >= was.from && first + count - 1 <= was.to;
+  }
 
   /** Lays the track for the room there is. */
   protected abstract _lay(): unknown;

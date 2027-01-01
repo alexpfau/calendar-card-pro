@@ -3,7 +3,7 @@
  * view, where a hand, ‹ and › have them, and how the card's page follows once they rest.
  *
  * The days stand on a track (`grid-track.ts`), a day's place its number on it. As many as are in view are
- * drawn on either side, one at a time and only once what is in view is on the screen, so the first picture
+ * drawn on either side, all in one draw and only once what is in view is on the screen, so the first picture
  * is a page's and nothing has to be drawn while a finger moves. At rest the first day in view becomes the
  * card's page (`PagesController.adoptPage`), so everything that goes by the page goes by it.
  */
@@ -554,8 +554,9 @@ export class GridRun {
   }
 
   /**
-   * Draws a day more beside those in view, once what was drawn last is on the screen; and the first time
-   * has the days slide.
+   * Draws the days beside those in view, once those are on the screen; and the first time has the days
+   * slide. All at once: each draw is the whole card's, and one for each day held up a page of cards for
+   * seconds, with nothing to swipe to meanwhile.
    */
   fill(): void {
     if (this._due !== null) return;
@@ -563,8 +564,7 @@ export class GridRun {
     this._waits = null;
     if (!this._page || !this._room || !this._isResting) return;
     if (this._host.pageRequested() !== this._host.pageShown()) return;
-    const next = this._isOut ? this._next() : this._drawn;
-    if (!next) return;
+    if (this._isOut && this._hasDrawn(this._around)) return;
     this._waits = afterPaint(() => {
       this._waits = null;
       if (!this._host.isConnected() || !this._isResting) return;
@@ -574,22 +574,19 @@ export class GridRun {
         return;
       }
       this._isOut = true;
-      this._drawn = next;
+      this._drawn = joined(this._drawn!, this._around);
+      // What is at hand of them is drawn with them.
+      this._hold();
       this._host.requestUpdate();
     });
   }
 
-  /** The days drawn with one more, on the side they went to first, or null where all are. */
-  private _next(): Span | null {
-    const [from, until] = this._drawn!;
+  /** The days to have drawn at rest: those in view, and as many on either side. */
+  private get _around(): Span {
     const { _rests: rests, _count: count } = this;
-    // As many as are in view, and for a hand that sets off no fewer than it can without another draw.
+    // For a hand that sets off no fewer than it can go without another draw.
     const beside = Math.max(count, SPARE + 1);
-    const [before, after] = [from - (rests - beside), rests + count + beside - until];
-    if (before <= 0 && after <= 0) return null;
-    const isAfter =
-      after > 0 && (before <= 0 || (this._onward > 0 ? after >= before : after > before));
-    return isAfter ? [from, until + 1] : [from - 1, until];
+    return [rests - beside, rests + count + beside];
   }
 
   /** Hears where the days are. */
@@ -600,6 +597,8 @@ export class GridRun {
     if (rests) {
       this._rests = Math.round(at);
       if (this._due !== null) return;
+      // In the draw a turn ends with, so that the next one finds them there.
+      this._drawn = joined(this._drawn!, this._around);
       this._hold();
       this._host.requestUpdate();
       return;

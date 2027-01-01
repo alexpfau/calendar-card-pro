@@ -63,6 +63,7 @@ function rowsIn(
     rightToLeft: () => false,
     arrives: () => false,
     requestUpdate: () => {},
+    renamed: () => {},
     scrolled: () => {},
     rested: () => {},
     months,
