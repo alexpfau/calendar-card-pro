@@ -35,6 +35,7 @@ import type { YearOptions } from '../config/v8/runtime';
 import type { DayAddButtons } from '../rendering/activation';
 import { renderCalendarsHidden } from '../rendering/render';
 import { getTranslations } from '../translations/localize';
+import type { Wait } from '../utils/after-paint';
 import { addDays, getLocalDateKey } from '../utils/dates';
 import { deepActiveElement } from '../utils/focus';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
@@ -80,7 +81,7 @@ export interface YearHost {
   /** Runs what measures with everything in its place, however far it is on its way in. */
   atRest(run: () => void): void;
   /** Runs something at once, or once a view on its way has come in. */
-  onceIn(run: () => void): void;
+  readonly onceIn: Wait;
   /** Runs what Enter runs on a day of a grid. */
   enterDay(day: number, cell: HTMLElement): void;
   /** Has Space list a day once it is let go. */

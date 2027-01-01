@@ -1038,22 +1038,22 @@ state on the card and nowhere else.
     known in time (`_fadeSheet`), out of a day reached another way.
   - **Leave.** `opened-day.ts` and `opened-month.ts` ask for it (`Relay.begin`) before they change what the card draws.
     The pieces on the screen set out in the next frame, and the draw waits for that one frame and nothing else
-    (`Relay.held`, from `scheduleUpdate`). The browser says when they began, with that frame (`Clock.start`): WebKit may
-    take over one that is told only after the draw, and nothing would move until then. Each step reads all it has to
-    before it writes, or the browser lays the card out once more.
+    (`Relay.held`, from `scheduleUpdate`). Each step reads all it has to before it writes, or the browser lays the card
+    out once more.
   - **Draw.** Right before the card's elements change (`Relay.lift`, from `render`) the pieces in sight are taken out of
     them, into a layer over the card or, on the way back, under it (`relay-layer.ts`): the elements themselves, which
     costs a browser less than copies, in one group for each way there is to go. The layer is a shadow root of its own
     with the card's stylesheets, so nothing the card looks for in itself is found there, and it is inert. What shares the
     tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none. An effect stops
-    for good in WebKit once its element is in another place, so each is made anew there in the same task, from the moment the
-    clock began.
-  - **A slow draw.** Until about when the view that comes was painted last time the clock runs slowly, so the opening is
-    still narrow, and at its own pace after that (`clockFor`). That is all in the keyframes from the start: nothing that plays is
-    changed while the page is busy. A draw that takes longer than the last one shows the card's ground in the opening
-    until it is there, and one that takes under a tenth of a second changes nothing. No draw is ever too late and nothing is
-    refused. In WebKit an effect begins late by as long as the frame that hands it over takes to paint, which the clock
-    allows for (`STARTS_LATE`).
+    for good in WebKit once its element is in another place, so each is made anew there in the same task.
+  - **A slow draw.** Until the view that comes is drawn there is nothing under what leaves. So that slows down all
+    along, and never comes further than a fifth of the way, or about a quarter from the sides, however long
+    the draw takes (`waiting`): the first of a card takes longest. How long it took last time only says how fast it sets out. With the draw everything is played
+    anew, from where it is by then and at its own pace (`goingOn`, `Motions.goOn`), and once more where the card draws
+    again. What fades with the draw begins to only then. So nothing that plays is changed while the page is busy, and nothing is refused.
+  - **No effect is told when it began.** The browser says so itself, with the frame that first shows it. WebKit takes over
+    an effect as it ticks the page's animations, which it skips in a frame right after another, but never for one that is
+    still pending. It also begins late by as long as that frame takes to paint (`startsLate`), so the end waits as long.
   - **What both views draw** goes from where the one has it to where the other does (`_carry`, `_goOn`): each date of the
     week by its day, the weekdays, the title where it says the same, and ‹ ⌂ ›. A week of Month is the same week over the
     day and crosses over as one. Any other view's date is handed over at once and passes over what still leaves (`_hand`),

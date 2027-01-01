@@ -8,6 +8,7 @@ import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { TIMING } from '../src/config/constants';
 import { type Move, Relay, type RelayHost } from '../src/rendering/relay';
 import { LeavingLayer, planOf } from '../src/rendering/relay-layer';
+import { fades, paced } from '../src/rendering/relay-motions';
 import { type View, monthNameIn, openingOf } from '../src/rendering/relay-parts';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year';
@@ -62,6 +63,11 @@ class Effect {
   }
   get way(): unknown[] {
     return this.frames.map((frame) => frame[this.property]);
+  }
+  /** What it is so long after it began, by the last step before that. */
+  at(passed: number): unknown {
+    const share = passed / this.effect.getTiming().duration;
+    return this.way[this.frames.filter(({ offset }) => offset! <= share + 1e-9).length - 1];
   }
 }
 
@@ -162,9 +168,12 @@ describe('a relay', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(350);
   };
   /** Draws a view, as the card does, which takes what is not the card's own with it. */
-  const draw = (view: string, again = false) => {
+  /** By how long the page was busy, in which no timer runs. */
+  let busy = 0;
+  const draw = (view: string, again = false, lasts = 0) => {
     relay.drawing();
     relay.lift();
+    busy += lasts;
     if (view) {
       const own = [...card.children].filter((each) => !isRelays(each));
       for (const each of own) each.remove();
@@ -210,6 +219,9 @@ describe('a relay', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     [effects, frames, calm, hidden, editing] = [[], [], false, false, false];
+    const passed = performance.now.bind(performance);
+    busy = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => passed() + busy);
     vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
     vi.stubGlobal('matchMedia', () => ({ matches: calm, addEventListener: () => {} }));
     vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
@@ -249,8 +261,14 @@ describe('a relay', () => {
     vi.useRealTimers();
   });
 
-  /** The first and the last value of what plays. */
-  const ends = ({ way }: Effect) => [way[0], way[way.length - 1]];
+  /** The first value of what plays, and where it goes: what leaves before the draw stops well before that. */
+  const ends = (each: Effect) => {
+    const left = relay['_left'].map(({ layer }) => layer.motions);
+    const way = [relay['_motions'], relay['_closing'], ...left]
+      .map((motions) => motions['_ways'].get(each as unknown as Animation))
+      .find((found) => found);
+    return [each.way[0], way?.at(1) ?? each.way[each.way.length - 1]];
+  };
   const px = (value: unknown) => Number(/(-?[\d.e-]+)px\)?$/.exec(String(value))?.[1]);
 
   it('parts the month under the week pressed: that one up under the weekdays with those before it, the rest down', () => {
@@ -309,24 +327,100 @@ describe('a relay', () => {
     expect(ends(of('#week-2')[0])[1]).toBe('translateY(100px)');
   });
 
-  it('moves something in its first frame, and no more than a little until the day is there', async () => {
+  it.each([0, 40, 400])(
+    'moves something in its first frame, and no more than a little until the day is there, after %d ms last time',
+    (took) => {
+      relay['_took'].day = took;
+      relay.begin(INTO);
+      const [week] = of('#week-2');
+      const at = (passed: number) => px(week.at(passed));
+      expect(at(0)).toBeGreaterThan(0.5);
+      // It is seen to go on, all along.
+      expect(at(took / 2)).toBeGreaterThan(at(0) - 0.001);
+      expect(at(took)).toBeLessThan(20);
+      // However much longer it takes this time, as with the first of a card: no day is there to be uncovered.
+      for (const late of [200, 800, 3000]) expect(at(took + late)).toBeLessThan(21);
+      // A straight line between two steps has to look round.
+      const { duration } = week.effect.getTiming();
+      // Over by itself WebKit would show what it is styled as, which is where it goes.
+      expect(duration).toBeGreaterThan(took + 8000);
+      const [last, ...before] = week.frames.map(({ offset }) => offset! * duration).reverse();
+      expect(last).toBe(duration);
+      before
+        .slice(1)
+        .forEach((each, step) => expect(before[step] - each).toBeLessThanOrEqual(24.1));
+    },
+  );
+
+  it.each([0, 20, 100, 450, 3000])(
+    'goes on from where it is as the day is there, however busy the page was: %d ms',
+    async (lasts) => {
+      relay['_took'].day = 100;
+      relay.begin(INTO);
+      const [week] = of('#week-2');
+      await heldFor();
+      const began = week.startTime!;
+      draw(GRID, false, lasts);
+      const stands = px(week.at(performance.now() - began));
+      const layer = card.querySelector('.relay-layer')!.shadowRoot!;
+      const over = (property: string) =>
+        live().find(
+          (each) =>
+            layer.contains(each.on) &&
+            each.property === property &&
+            each.on.matches('#week-2, :has(#week-2)'),
+        )!;
+      const goes = over('transform');
+      expect(Math.abs(px(goes.way[0]) - stands)).toBeLessThan(2);
+      expect(px(goes.way[goes.way.length - 1])).toBe(100);
+      // Nothing of it had faded until then.
+      expect(ends(over('opacity'))).toEqual(['1', '0']);
+      // At its own pace from there, and no longer than a move that waits for nothing.
+      expect(goes.effect.getTiming().duration).toBeLessThanOrEqual(500);
+      // Drawn again once that was seen, it goes on fading from what it shows.
+      await frame();
+      relay['_phase'] = 'waiting';
+      await vi.advanceTimersByTimeAsync(150);
+      const shows = over('opacity');
+      const [least, most] = [shows.at(175), shows.at(150)].map(Number);
+      draw(GRID);
+      const now = Number(over('opacity').way[0]);
+      expect([now >= least, now <= most, most < 1]).toEqual([true, true, true]);
+    },
+  );
+
+  it('has what left go on with what comes where the card draws again before a frame, and that took long', async () => {
     relay['_took'].day = 400;
     relay.begin(INTO);
-    const [week] = of('#week-2');
-    const { duration } = week.effect.getTiming();
-    const at = (time: number) =>
-      px(week.way[Math.round((time / duration) * (week.way.length - 1))]);
-    expect(at(0)).toBeGreaterThan(0.5);
-    expect(at(400)).toBeLessThan(20);
-    expect(duration).toBeGreaterThan(400 + 350);
-    // A straight line between two steps has to look round.
-    expect(duration / (week.way.length - 1)).toBeLessThanOrEqual(24);
+    await heldFor();
+    draw(GRID);
+    const gone = () => {
+      const [, , after] = overDay();
+      // The weeks after the one pressed go down by 100, and the hours come up by 160.
+      return [px(after.way[0]) / 100, 1 - px(of('.grid-container')[0].way[0]) / 160];
+    };
+    const first = gone();
+    expect(first[0]).toBeCloseTo(first[1], 2);
+    await vi.advanceTimersByTimeAsync(300);
+    draw(GRID);
+    const again = gone();
+    expect(again[0]).toBeGreaterThan(first[0] + 0.02);
+    expect(again[0]).toBeCloseTo(again[1], 2);
   });
 
-  it('takes no longer than its own time where the day is there at once', () => {
-    relay['_took'].day = 40;
-    relay.begin(INTO);
-    expect(of('#week-2')[0].effect.getTiming().duration).toBe(500);
+  it('goes on from there once more where the card draws again after that was seen', async () => {
+    await enter();
+    const was = of('.grid-container')[0];
+    await vi.advanceTimersByTimeAsync(0);
+    relay['_phase'] = 'waiting';
+    await vi.advanceTimersByTimeAsync(150);
+    draw(GRID);
+    const now = of('.grid-container')[0];
+    expect(now).not.toBe(was);
+    // Between two steps of it, and not back where it began.
+    expect(px(now.way[0])).toBeLessThanOrEqual(px(was.at(150)));
+    expect(px(now.way[0])).toBeGreaterThanOrEqual(px(was.at(175)));
+    expect(px(was.at(150))).toBeLessThan(0.9 * px(was.way[0]));
   });
 
   it('writes every value out, one property an effect, all by one clock', async () => {
@@ -347,20 +441,54 @@ describe('a relay', () => {
     }
   });
 
-  it('has the browser begin what the card’s draw follows on, and plays the rest on that clock', async () => {
+  it('tells no effect when it began, before the draw or with it', async () => {
     relay.begin(INTO);
-    // Told when they began they would not be pending, and WebKit might take them over only after the draw.
+    // Told so they would not be pending, and WebKit might take them over only once the page is at rest.
     expect(live().length).toBeGreaterThan(3);
     for (const { startTime } of live()) expect(startTime).toBeNull();
-    await vi.advanceTimersByTimeAsync(12);
-    const shown = performance.now();
-    await frame();
     await heldFor();
     draw(GRID);
-    for (const { startTime } of live()) expect(startTime).toBe(shown);
-    await vi.advanceTimersByTimeAsync(5);
+    expect(live().length).toBeGreaterThan(3);
+    for (const { startTime } of live()) expect(startTime).toBeNull();
+    await frame();
     relay.begin(BACK);
     for (const { startTime } of overDay()) expect(startTime).toBeNull();
+    await heldFor();
+    draw(MONTH);
+    for (const { startTime } of live()) expect(startTime).toBeNull();
+  });
+
+  it.each([
+    ['as much later as the browser took to paint, in WebKit', true, 80],
+    ['with the last of its effects, in any other', false, 0],
+  ])('ends %s', async (_name, isWebKit, late) => {
+    if (isWebKit) vi.stubGlobal('GestureEvent', class {});
+    relay.begin(INTO);
+    await heldFor();
+    draw(GRID);
+    for (const each of live()) each.startTime ??= performance.now();
+    for (const run of frames.splice(0)) run(performance.now());
+    // The frame that first shows the day.
+    busy += 80;
+    await vi.advanceTimersByTimeAsync(0);
+    for (const each of live()) each.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    if (late > 0) {
+      await vi.advanceTimersByTimeAsync(late - 1);
+      expect(layers()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(layers()).toBe(0);
+  });
+
+  it('keeps no effect that another took the place of', async () => {
+    const motions = relay['_motions'];
+    const element = document.createElement('div');
+    for (let at = 0; at < 3; at += 1) {
+      motions.play(element, 'opacity', fades(0, 1), paced(100));
+    }
+    expect(motions.all).toHaveLength(1);
+    expect(motions['_ways']).toBeInstanceOf(WeakMap);
   });
 
   it('measures at rest before the browser has begun anything, too', () => {
@@ -389,7 +517,8 @@ describe('a relay', () => {
       ),
     );
     expect(px(hours.way[0])).toBeLessThanOrEqual(160);
-    expect(px(hours.way[0])).toBeGreaterThan(150);
+    // By less than a fifth, though the draw took long.
+    expect(px(hours.way[0])).toBeGreaterThan(0.8 * 160);
   });
 
   /** What moves over the day: each side of the month as one, with the card's ground behind it. */
@@ -421,9 +550,15 @@ describe('a relay', () => {
     await heldFor();
     draw(GRID);
     const layer = card.querySelector('.relay-layer')!.shadowRoot!;
-    const fading = live().filter((each) => layer.contains(each.on) && each.property === 'opacity');
+    const fading = live().filter(
+      ({ on, property }) =>
+        layer.contains(on) &&
+        property === 'opacity' &&
+        (on.matches('.month-week') || on.querySelector('.month-week')),
+    );
     expect(fading.length).toBeGreaterThanOrEqual(3);
-    for (const each of fading) expect(ends(each)[1]).toBe('0');
+    // From full strength, however far they have gone by then.
+    for (const each of fading) expect(ends(each)).toEqual(['1', '0']);
   });
 
   it('puts it all back where the card draws the same view after all', async () => {
@@ -510,10 +645,9 @@ describe('a relay', () => {
   it('shows the card’s ground where a draw takes longer than the last, and joins in when it is there', async () => {
     relay['_took'].day = 60;
     relay.begin(INTO);
-    const { duration } = of('#week-2')[0].effect.getTiming();
     await heldFor();
-    await vi.advanceTimersByTimeAsync(duration + 1000);
-    // Nothing refused, nothing ended: the weeks rest where they went.
+    await vi.advanceTimersByTimeAsync(1600);
+    // Nothing refused, nothing ended, and where the weeks go is how they are styled.
     expect([relay.runs, card.querySelector<HTMLElement>('#week-2')!.style.transform]).toEqual([
       true,
       'translateY(100px)',
@@ -529,11 +663,14 @@ describe('a relay', () => {
     expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
   });
 
-  it('keeps a first visit from being wide open before its day is there, by the card’s longest draw', () => {
+  it('sets out on a first visit as fast as the card’s longest draw has it, and comes no further', () => {
     relay['_longest'] = 200;
     relay.begin(INTO);
-    // No draw of a day to go by yet: half as long again as the longest, and a bit.
-    expect(of('#week-2')[0].effect.getTiming().duration).toBeGreaterThan(1.5 * 200 + 120 + 350);
+    // No draw of a day to go by yet.
+    const [week] = of('#week-2');
+    expect(px(week.at(200))).toBeGreaterThan(11);
+    expect(px(week.at(200))).toBeLessThan(13);
+    expect(px(week.at(2000))).toBeLessThan(21);
   });
 
   it('shows nothing between two passes of a draw', async () => {
@@ -635,8 +772,6 @@ describe('a relay', () => {
       draw(GRID);
       relay.stop();
       const before = effects.length;
-      // What is played with the month is set ahead by as long as that takes to paint.
-      relay['_paints'].month = 30;
       relay.begin({ ...BACK, date });
       const strips = effects.slice(before).filter(({ on }) => on.style.background !== '');
       expect(strips.map((each) => ends(each)[1])).toEqual(['translateY(0px)', 'translateY(0px)']);
@@ -646,14 +781,17 @@ describe('a relay', () => {
       });
       // The weeks come to lie on it: it goes on by the same edges, in step with them, and nothing else
       // covers the day, however often the card draws before a frame.
-      const went = strips.map(({ way }) => [way[0], way[way.length - 1]]);
       await heldFor();
       draw(MONTH);
       draw(MONTH);
       const goesOn = live().filter(({ on }) => grounds().includes(on));
-      expect(goesOn.map(ends)).toEqual(went);
+      goesOn.forEach((each, at) => {
+        expect(ends(each)[1]).toBe('translateY(0px)');
+        expect(px(each.way[0]) / goes[at]).toBeGreaterThan(0.9);
+        expect(px(each.way[0]) / goes[at]).toBeLessThanOrEqual(px(strips[at].way[0]) / goes[at]);
+      });
       expect(grounds()).toHaveLength(2);
-      for (const each of goesOn) expect(each.startTime).toBe(of('#week-2')[0].startTime);
+      expect(goesOn[1].effect.getTiming()).toEqual(of('#week-2')[0].effect.getTiming());
       // And under each week that comes, which is never quite in step with that.
       const color = (week: string) =>
         card.querySelector<HTMLElement>(week)!.style.getPropertyValue('background-color');
@@ -684,7 +822,6 @@ describe('a relay', () => {
         '',
       ]);
       // By the same clock as the weeks on it.
-      expect(strips[1].startTime).toBe(of('#week-2')[0].startTime);
       expect(strips[1].way.map(px)).toEqual(of('#week-2')[0].way.map(px));
     });
 
@@ -702,16 +839,13 @@ describe('a relay', () => {
       const layer = card.querySelector('.relay-layer')!.shadowRoot!;
       expect(layer.querySelector('.grid-container')).not.toBeNull();
       expect(day()).toEqual([]);
-      // As long as the last draw took, which the clock runs slowly through.
       await vi.advanceTimersByTimeAsync(250);
       draw(MONTH);
       const [fading] = day();
-      const { duration } = fading.effect.getTiming();
-      const at = (time: number) =>
-        Number(fading.way[Math.round((time / duration) * (fading.way.length - 1))]);
-      expect([at(0), at(230), at(duration)]).toEqual([1, 1, 0]);
-      expect(at(400)).toBeLessThan(0.9);
-      expect(at(560)).toBeLessThan(0.1);
+      const at = (passed: number) => Number(fading.at(passed));
+      expect([at(0), at(fading.effect.getTiming().duration)]).toEqual([1, 0]);
+      expect(at(150)).toBeLessThan(0.9);
+      expect(at(310)).toBeLessThan(0.1);
     });
 
     it('has none fade where it was', async () => {
@@ -779,20 +913,21 @@ describe('a relay', () => {
     expect(layers()).toBe(1);
   });
 
-  it('has what comes home on the clock of the draw, where the browser had not begun it by then', async () => {
+  it('has what comes home go on with what is drawn in its place, by one clock', async () => {
     await enter();
     const comesHome = overDay().map(({ on }) => on);
     relay.begin(BACK);
-    // No frame in all that time, and so the draw waits no longer.
-    await vi.advanceTimersByTimeAsync(TIMING.FRAME_WAIT);
-    const home = live().filter(({ on }) => comesHome.includes(on));
-    expect(home.map(({ startTime }) => startTime)).toEqual(home.map(() => null));
+    await heldFor();
+    await vi.advanceTimersByTimeAsync(300);
     relay.lift();
-    const { start } = relay['_clock'];
-    expect(start).not.toBeNull();
-    for (const { startTime } of home) expect(startTime).toBe(start);
+    const home = live().filter(({ on }) => comesHome.includes(on));
+    expect(home.length).toBeGreaterThan(0);
     draw(MONTH);
-    expect(of('#week-2')[0].startTime).toBe(start);
+    const { duration } = of('#week-2')[0].effect.getTiming();
+    for (const each of live().filter(({ on }) => comesHome.includes(on))) {
+      expect(each.effect.getTiming().duration).toBe(duration);
+    }
+    expect(duration).toBeLessThanOrEqual(500);
   });
 
   it('has a week that is at the top already stay there', () => {
@@ -928,20 +1063,17 @@ describe('a relay', () => {
         expect(ends(of(each)[0])[1]).toBe('translateX(0px)');
       }
       relay.stop();
-      // However long the draw takes, its ground is seen to come in until then.
+      // However long the draw takes, its ground is seen to come in until then: about a sixth of its way, and no more than a quarter.
       relay['_took'].year = 400;
       draw(MONTH);
       relay.begin(OUT);
       const [strip] = effects.filter(
         ({ on, playState }) => on.style.background && playState === 'running',
       );
-      const { duration } = strip.effect.getTiming();
-      const late = Number(
-        /\((-?[\d.e-]+)px/.exec(
-          String(strip.way[Math.round((400 / duration) * (strip.way.length - 1))]),
-        )![1],
-      );
-      expect(1 - late / goes.left).toBeGreaterThan(0.1);
+      const late = Number(/\((-?[\d.e-]+)px/.exec(String(strip.at(400)))![1]);
+      expect(1 - late / goes.left).toBeGreaterThan(0.15);
+      const most = Number(/\((-?[\d.e-]+)px/.exec(String(strip.at(5000)))![1]);
+      expect(1 - most / goes.left).toBeLessThan(0.27);
       relay.stop();
       // Nor is there anything left of its ground.
       const bare = [...card.children].filter(({ className }) => className === '');
