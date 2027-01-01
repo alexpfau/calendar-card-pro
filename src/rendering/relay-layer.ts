@@ -55,8 +55,6 @@ export type Box = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 /** What goes one way together. */
 export interface Group {
   readonly els: readonly HTMLElement[];
-  /** Where it is while its view is away, or nothing where it stays in its place. */
-  readonly way?: string;
   /** What it is seen through, which stands still. */
   readonly clip?: Box;
   /** What it covers with the card's own ground, so that no other view shows through. */

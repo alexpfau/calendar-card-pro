@@ -245,7 +245,7 @@ export class SwipeController {
     this.motionOwner.stop();
   }
 
-  private _legacy<T>(run: (ticket: MotionTicket) => T): T {
+  private _begins<T>(run: (ticket: MotionTicket) => T): T {
     return this.motionOwner.wrap(run, () => {
       const motion = this._swipeMotion;
       this._swipeMotion = null;
@@ -529,7 +529,7 @@ export class SwipeController {
       return;
     }
 
-    const motion = this._legacy(() => {
+    const motion = this._begins(() => {
       if (typeof element.animate !== 'function' || prefersReducedMotion()) return null;
       const motions = moved.map((part) =>
         part.animate(
@@ -686,7 +686,7 @@ export class SwipeController {
     const whole = moving();
     if (!whole) return null;
     let parts: HTMLElement[] = [];
-    const motion = this._legacy(() => {
+    const motion = this._begins(() => {
       parts = this._pieces(stood, whole);
       return this._playParts(parts, play);
     });
@@ -727,7 +727,7 @@ export class SwipeController {
     parts: ReadonlyArray<HTMLElement>,
     play: (part: HTMLElement) => Animation | undefined,
   ): Motion | null {
-    return this._legacy(() => this._playParts(parts, play));
+    return this._begins(() => this._playParts(parts, play));
   }
 
   private _playParts(

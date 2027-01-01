@@ -65,9 +65,6 @@ type End = 'before' | 'after';
 
 const ENDS: ReadonlyArray<End> = ['before', 'after'];
 
-/** Scrolls the hours by hand: to a place, in pixels down the events area. */
-export type GoTo = (top: number) => void;
-
 /**
  * The counts at both ends of a day, or of one of its lanes, empty until they are counted.
  *

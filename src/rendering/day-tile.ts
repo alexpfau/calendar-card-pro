@@ -5,8 +5,7 @@
  * calendar does. Every rendered date holds one, clear and small until its day is selected, so a change
  * of day is a class or attribute change the stylesheet animates.
  *
- * Each tile carries its day's key (`Paging.pageKey`) on itself, so whatever looks for a day's tile
- * (the relay, the card's hold) reads it rather than working it out.
+ * Each tile carries its day's key (`Paging.pageKey`), by which the tests tell one from another.
  */
 
 import { type TemplateResult, html } from 'lit';

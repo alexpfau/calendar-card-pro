@@ -215,3 +215,39 @@ it('keeps the dates it reports after a step where the browser kept the place as 
   expect(list.left).not.toHaveBeenCalled();
   expect(list.stands()).toEqual([day, into]);
 });
+
+it('waits no longer for what a browser dropped of a wheel once it lets go of the list', async () => {
+  vi.useFakeTimers({
+    toFake: [
+      'setTimeout',
+      'clearTimeout',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'performance',
+    ],
+  });
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const area = document.createElement('div');
+  Object.defineProperties(area, { clientHeight: { value: 200 }, scrollHeight: { value: 2000 } });
+  const days = each(10, 200).map((to, day) => ({
+    key: `${day}`,
+    from: day * to,
+    to: (day + 1) * to,
+  }));
+  const scroll = new StepScroll(
+    () => ({ days, top: 0 }),
+    () => undefined,
+    () => undefined,
+  );
+  const wheels = async (leaves: boolean) => {
+    scroll.step(area, 1, true);
+    await vi.advanceTimersByTimeAsync(100);
+    area.dispatchEvent(new WheelEvent('wheel', { deltaY: 50 }));
+    const at = area.scrollTop;
+    if (leaves) scroll.leave();
+    await vi.advanceTimersByTimeAsync(300);
+    return area.scrollTop - at;
+  };
+  expect(await wheels(false)).toBe(50);
+  expect(await wheels(true)).toBe(0);
+});
