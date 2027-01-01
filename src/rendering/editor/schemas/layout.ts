@@ -3,7 +3,7 @@
  */
 
 import { blockScope, bool, color, multiSelect, select, text } from './common';
-import { freshCalendarWidth } from '../../../config/beside-lists';
+import { besideListsConfig, freshCalendarWidth } from '../../../config/beside-lists';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
 import { OLD_BLOCKS, type Place, modesOf, viewOf } from '../../../config/v8/layouts';
@@ -746,7 +746,10 @@ export function fitSummary(
       const read = configFor(view, width);
       const calendar = freshCalendarWidth(sidebar, view, read, width);
       isBeside ||= calendar < width;
-      if (view !== 'year') return fitCell(ctx, ViewConfig.fitAtWidth(read, view, calendar));
+      if (view !== 'year') {
+        const fitted = calendar < width ? besideListsConfig(view, read, width, null) : read;
+        return fitCell(ctx, ViewConfig.fitAtWidth(fitted, view, calendar));
+      }
       const isNarrow = place?.layout === 'year' && width < below;
       const mode = isNarrow ? place.mode : opensIn('year', raw);
       return yearCell(ctx, mode, isNarrow || mode !== 'planner' || isWideAt(width, false));

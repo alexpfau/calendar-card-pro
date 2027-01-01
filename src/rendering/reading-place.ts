@@ -52,6 +52,8 @@ const HAND_MS = 2000;
 const SETTLES_MS = 500;
 /** How long a place given back is kept from the browser's own idea of it: the sidebar slides meanwhile. */
 const RESTS_MS = 1000;
+/** Where a layout stood without the to-do lists beside it, and with them (`standAsLists`). */
+const LISTS = ['alone', 'beside'] as const;
 /** The menu the form is picked in, and a row of it. */
 const MENU = 'dialog.mode-menu';
 const MENU_ROW = '[role^="menuitem"]';
@@ -397,6 +399,29 @@ export class ReadingPlace {
     if (this._host.openStand(back.on, this._row?.day)) return true;
     this._place.back = undefined;
     return false;
+  }
+
+  /**
+   * The same as the to-do lists open or close beside the days, which may turn the page to keep what is read
+   * in view: the days stand again where they stood without the lists, or beside them.
+   *
+   * @param opened - Whether the lists opened
+   * @returns Whether the days are on that page again
+   */
+  standAsLists(opened: boolean): boolean {
+    const layout = this._shown ?? this._host.layoutShown();
+    const left = this._stands.get(layout);
+    const back = this._stands.get(`${layout} ${LISTS[opened ? 1 : 0]}`);
+    if (!this._place || !left) return false;
+    this._stands.set(`${layout} ${LISTS[opened ? 0 : 1]}`, left);
+    if (!back || !this._host.openStand(back.on, this._row?.day)) return false;
+    this._place.back = back;
+    return true;
+  }
+
+  /** Nothing is gone back to any more, as the card has another configuration. */
+  forgetStands(): void {
+    this._stands.clear();
   }
 
   /** What was asked for with the place is all there is: a page or a day asked for from here on wins. */

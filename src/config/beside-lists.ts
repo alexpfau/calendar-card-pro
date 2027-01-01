@@ -1,6 +1,6 @@
 /**
- * How much of a card a docked to-do sidebar leaves its calendar, and whether a layout keeps its form in
- * that: the rules of `todo-config.ts` asked of a layout's own fit.
+ * How much of a card a docked to-do sidebar leaves its calendar, and what a layout makes of that: the
+ * rules of `todo-config.ts` asked of a layout's own fit.
  *
  * They read a configuration and a width alone, so the card, whose sidebar follows them as it is resized
  * and dragged, and the editor's table of common card widths give one answer.
@@ -9,17 +9,61 @@
 import * as TodoConfig from './todo-config';
 import type * as Types from './types';
 import * as ViewConfig from './view';
+import { SIDEBAR_MIN_WIDTH } from '../todos/sidebar-width';
 import { COLUMNS_LINE } from '../utils/list-columns';
 import { isWideAt } from '../utils/wide-line';
 
 /** What a card says of its sidebar. */
 type Sidebar = Pick<TodoConfig.TodoSetup, 'kind' | 'sidebar' | 'sidebarWidth'>;
 
-/** The narrowest calendar a List has beside the sidebar. */
-const LIST_LEAST = 400;
+/** What a layout makes of the card's whole width, and of the calendar's beside open lists; null where not asked. */
+export interface WidthFits {
+  readonly card: ViewConfig.ColumnFit | null;
+  readonly beside: ViewConfig.ColumnFit | null;
+}
+
+/** Neither width asked. */
+export const NO_FITS: WidthFits = { card: null, beside: null };
+
+/** Marks a configuration as fitted beside an open sidebar, once for each. */
+const marked = new WeakMap<Types.Config, Types.Config>();
 
 /**
- * The widest sidebar beside a layout: Day Cards and Grid keep their form next to it.
+ * The configuration a layout is fitted against beside an open sidebar. It holds its fewest days there
+ * and scrolls to those out of view (`ViewConfig.holdsDays`), where the card has room for the layout
+ * without the sidebar: opening the lists never makes a List of Day Cards or Grid. A card with no room
+ * for it falls back as ever, the sidebar open or not.
+ *
+ * @param view - The layout asked for
+ * @param config - The configuration its widths are fitted against
+ * @param cardPx - The card's width
+ * @param drawn - The layout on screen, whose margin the answer keeps, or null for a card first opened
+ * @returns The configuration, marked where it holds; the same object for the same one
+ */
+export function besideListsConfig(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  cardPx: number,
+  drawn: ViewConfig.ColumnFit | null,
+): Types.Config {
+  if (view !== 'column' && view !== 'grid') return config;
+  // One just picked from another layout has the room a pick gives it.
+  const isPicked = drawn !== null && drawn.view !== view && drawn.view !== 'list';
+  const alone = isPicked
+    ? ViewConfig.resolveColumnFitIfPicked(view, config, cardPx)
+    : ViewConfig.resolveColumnFit(view, config, cardPx, drawn);
+  if (alone.view !== view) return config;
+  let next = marked.get(config);
+  if (!next) {
+    next = { ...config, _shown: { ...config._shown, besideLists: true } };
+    marked.set(config, next);
+  }
+  return next;
+}
+
+/**
+ * The widest sidebar beside a layout: Day Cards and Grid keep their form next to it, and where even the
+ * narrowest one leaves them less, it is no wider than it is by itself.
  *
  * @param view - The layout, or the To-dos view beside its rail
  * @param config - The configuration its widths are fitted against
@@ -32,20 +76,17 @@ export const widestSidebar = (
   config: Types.Config,
   cardPx: number,
   margin = 0,
-): number =>
-  TodoConfig.sidebarWidthLimit(
-    cardPx,
-    view,
-    view === 'column' || view === 'grid'
-      ? (calendarPx) => {
-          const px = calendarPx - margin;
-          const { view: drawn } = ViewConfig.resolveColumnFit(view, config, px, null);
-          return (
-            drawn === view && !ViewConfig.cramsBesideLists(view, config, px, { view, columns: 0 })
-          );
-        }
-      : undefined,
-  );
+): number => {
+  if (view !== 'column' && view !== 'grid') return TodoConfig.sidebarWidthLimit(cardPx, view);
+  const keeps = (calendarPx: number): boolean => {
+    const px = calendarPx - margin;
+    const { view: drawn } = ViewConfig.resolveColumnFit(view, config, px, null);
+    return drawn === view && !ViewConfig.cramsBesideLists(view, config, px, { view, columns: 0 });
+  };
+  return keeps(TodoConfig.calendarWidth(cardPx, SIDEBAR_MIN_WIDTH))
+    ? TodoConfig.sidebarWidthLimit(cardPx, view, keeps)
+    : Math.min(TodoConfig.sidebarWidthLimit(cardPx, view), TodoConfig.sidebarWidth(cardPx));
+};
 
 /**
  * The sidebar's width as its author set it, no wider than the layout allows. No choice a viewer made
@@ -67,37 +108,6 @@ export const authoredWidth = (
   sidebarWidth === undefined
     ? undefined
     : Math.min(sidebarWidth, widestSidebar(view, config, cardPx, TodoConfig.DOCK_HYSTERESIS));
-
-/**
- * Whether a layout keeps its form at a calendar column this wide (spec §6.2): a list's room, and for Day
- * Cards and Grid their own form, fitted at that width as the card fits its own. They may draw fewer days
- * there, as a narrower card does, but docking never sends either into its fallback: not to List, and
- * not into days that scroll sideways under `min_days_fallback: cramp`; one day of Grid keeps two of its
- * lanes in view and scrolls to the rest. A month keeps it at any width from the dock's, in the form the
- * column gives it: narrow beside the sidebar where a wide one would not fit there, wide again once `◧`
- * closes it (backlog item 607).
- *
- * @param view - The layout asked for, never a fallback the card is drawing: a Day Cards drawn as a list
- *   beside the sidebar would otherwise read as a list that fits there, and keep the sidebar that made it
- *   one
- * @param config - The configuration its widths are fitted against
- * @param calendarPx - The calendar column's width
- * @param fit - How the layout fits a width, by default as one first drawn there
- * @returns Whether it keeps its form
- */
-export function keepsForm(
-  view: Types.EffectiveView,
-  config: Types.Config,
-  calendarPx: number,
-  fit = (px: number): ViewConfig.ColumnFit => ViewConfig.resolveColumnFit(view, config, px, null),
-): boolean {
-  if (view === 'list') return calendarPx >= LIST_LEAST;
-  if (view === 'month') return true;
-  // Keeping its form, a layout keeps a day at least (`resolveMinDaysToShow`). Crammed is asked
-  // as `_swipe.swipeAvailable` asks it of the layout once drawn there.
-  const docked = fit(calendarPx);
-  return docked.view === view && !ViewConfig.cramsBesideLists(view, config, calendarPx, docked);
-}
 
 /**
  * Whether Day Cards or Grid keeps {@link TodoConfig.AUTO_DOCK_MIN_DAYS} days at a calendar column this
@@ -185,7 +195,7 @@ export function freshCalendarWidth(
       ? keepsDays(view, config, calendarPx)
       : view !== 'list' || keepsListColumns(config, cardPx, calendarPx);
   const isOpen =
-    TodoConfig.dockFits(cardPx, (px) => keepsForm(view, config, px), false, width) &&
+    TodoConfig.dockFits(cardPx) &&
     TodoConfig.sidebarOpens(
       sidebar,
       view,

@@ -2535,6 +2535,8 @@ class CalendarCardPro extends LitElement {
       eventPermissions: (event, entry) => this._eventPermissions(event, entry),
       cardFirstWeekday: () => this._firstDayOfWeek,
       fitConfig: () => this._fitConfig,
+      besideLists: (view, config) => this._besideLists(view, config),
+      cardFit: () => this._fits.card,
       gridPinned: () => {
         if (this.effectiveView !== 'grid') return;
         this._gridRoom.fitHours();
@@ -4000,12 +4002,22 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * What the layout makes of the card's whole width, and of what an open to-do sidebar leaves it. The
+   * margin that keeps a number of days on screen goes by the days before, so each width goes by its own:
+   * opening or closing the lists brings back what stood there. Null where a layout was picked or
+   * configured since, of which that width was never asked.
+   */
+  private _fits: BesideLists.WidthFits = BesideLists.NO_FITS;
+
+  /**
    * Draws another layout from here on.
    *
    * @param fit - The layout
+   * @param fits - What each of the two widths makes of it, where they were asked
    * @returns Whether it is another than was drawn
    */
-  private _takeFit(fit: ViewConfig.ColumnFit): boolean {
+  private _takeFit(fit: ViewConfig.ColumnFit, fits = BesideLists.NO_FITS): boolean {
+    this._fits = fits;
     if (ViewConfig.sameFit(fit, this._fitDrawn)) return false;
     this._effectiveView = fit.view;
     this._columnCount = fit.columns;
@@ -4021,9 +4033,15 @@ class CalendarCardPro extends LitElement {
    * fewer.
    *
    * @param fit - The layout
+   * @param fits - What each of the two widths makes of it, where they were asked (`_takeFit`)
+   * @param lists - Whether the lists just opened or closed, which goes back to where the days stood then
    * @returns Whether it is another than was drawn
    */
-  private _redrawFit(fit: ViewConfig.ColumnFit): boolean {
+  private _redrawFit(
+    fit: ViewConfig.ColumnFit,
+    fits = BesideLists.NO_FITS,
+    lists?: 'opened' | 'closed',
+  ): boolean {
     const listsDays = (view: Types.EffectiveView) => view !== 'month' && view !== 'year';
     const drawn = this._fitDrawn;
     const reads =
@@ -4032,9 +4050,11 @@ class CalendarCardPro extends LitElement {
       listsDays(fit.view) &&
       listsDays(drawn.view);
     const read = reads ? this._reading.hold() : null;
-    if (!this._takeFit(fit)) return false;
-    this._refitPage();
-    this._keepDayRead(read?.day ?? null);
+    if (!this._takeFit(fit, fits)) return false;
+    if (!reads || !lists || !this._reading.standAsLists(lists === 'opened')) {
+      this._refitPage();
+      this._keepDayRead(read?.day ?? null);
+    }
     this._reading.aim();
     return true;
   }
@@ -4612,11 +4632,23 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The configuration a layout is fitted against: `_widthConfig`, marked where the height is too low
-   * for Day Cards (`DayCardsFit`), so all that asks what is drawn, or would be, gets one answer.
+   * for Day Cards (`DayCardsFit`), and where an open to-do sidebar has the layout hold its days
+   * (`BesideLists.besideListsConfig`), so all that asks what is drawn, or would be, gets one answer.
    */
   private get _fitConfig(): Types.Config {
-    const config = this._widthConfig;
-    return this._dayCards.low ? lowConfig(config) : config;
+    return this._besideLists(this._sidebarLayout, this._cardFitConfig);
+  }
+
+  /** `_fitConfig` for the card's whole width, the lists open or not. */
+  private get _cardFitConfig(): Types.Config {
+    return this._dayCards.low ? lowConfig(this._widthConfig) : this._widthConfig;
+  }
+
+  /** A configuration as a layout is fitted against it, beside the sidebar where that is open. */
+  private _besideLists(view: Types.EffectiveView, config: Types.Config): Types.Config {
+    const cardPx = this._cardWidthPx;
+    if (cardPx === null || !this._docked || !this._sidebarShown) return config;
+    return BesideLists.besideListsConfig(view, config, cardPx, this._fits.card ?? this._fitDrawn);
   }
 
   /** The line an option has for Grid's Day, which a day opened in place goes by. */
@@ -4748,7 +4780,7 @@ class CalendarCardPro extends LitElement {
     if (first || this._effectiveView !== 'grid' || this._measuredWidthPx === null) return;
     const fit = ViewConfig.resolveColumnFitIfPicked('grid', this._fitConfig, this._measuredWidthPx);
     if (fit.columns === this._columnCount || fit.view !== 'grid') return;
-    this._columnCount = fit.columns;
+    this._takeFit(fit);
     this._refitPage();
   }
 
@@ -5440,7 +5472,7 @@ class CalendarCardPro extends LitElement {
     return this._docked && this._sidebarShown && !this._showsTodos;
   }
 
-  /** The layout the dock must keep, not the fallback it might be drawing. */
+  /** The layout the sidebar stands beside, not the fallback it might be drawing. */
   private get _sidebarLayout(): Types.EffectiveView {
     return this._isBeingEdited ? this._previewLayout : this.requestedView;
   }
@@ -5525,9 +5557,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Decides whether the sidebar docks at a card width, and whether it shows there (spec §6.2,
-   * §6.3), from the fit of the layout the card asks for, never of a fallback it draws; on a mixed
-   * card whose sidebar is on. The first decision for a configuration takes the policy's line
-   * itself; later ones its hysteresis.
+   * §6.3), by the layout the card asks for, never a fallback it draws; on a mixed card whose sidebar
+   * is on. The first decision for a configuration takes the policy's line itself; later ones its
+   * hysteresis.
    *
    * @param widthPx - The card's width
    * @returns Whether either changed
@@ -5572,12 +5604,7 @@ class CalendarCardPro extends LitElement {
   ): { readonly docked: boolean; readonly shown: boolean } {
     const setup = this._todoSetup;
     const baseline = this._configuredSidebarWidth(widthPx, view);
-    const docked = TodoConfig.dockFits(
-      widthPx,
-      (calendarPx) => this._layoutKeeps(view, calendarPx),
-      this._docked,
-      baseline,
-    );
+    const docked = TodoConfig.dockFits(widthPx);
     const toolbar = Config.resolveToolbar(this.config);
     // The overlay's card takes its opener's state whatever its own toolbar draws (spec §8.6).
     const choice =
@@ -5602,29 +5629,6 @@ class CalendarCardPro extends LitElement {
     return BesideLists.monthOpensFrom(
       ViewConfig.monthMode(this.config) === 'day_list' || this._month.monthTooLow,
     );
-  }
-
-  /**
-   * Whether a layout keeps its form at a calendar column this wide (`config/beside-lists.ts` ›
-   * `keepsForm`), from how the card draws it now.
-   *
-   * @param view - The layout asked for (`requestedView`), or the configured one while the card is
-   *   being edited
-   * @param calendarPx - The calendar column's width
-   * @returns Whether it keeps its form
-   */
-  private _layoutKeeps(view: Types.EffectiveView, calendarPx: number): boolean {
-    // What `_handleWidthMeasured` fits (`_fitAt`); while the card is being edited and draws its
-    // configured layout in place of a pick, that layout fitted afresh (`_shownColumnCount`).
-    // Day Cards the height is too low for are fitted as though drawn: a sidebar that went by the
-    // height could move it.
-    const low = view === 'column' && this._dayCards.low;
-    const fit = low
-      ? (px: number) => ViewConfig.resolveColumnFitIfPicked(view, this._widthConfig, px)
-      : view === this.requestedView
-        ? (px: number) => this._fitAt(px)
-        : undefined;
-    return BesideLists.keepsForm(view, this._widthConfig, calendarPx, fit);
   }
 
   /**
@@ -5653,17 +5657,25 @@ class CalendarCardPro extends LitElement {
    * fits, and the dock's fit check asks of the calendar column's width.
    *
    * @param widthPx - The width the layout would have
+   * @param measured - The width it had, null before the first
+   * @param before - What it drew at that width, whose margin the answer keeps
+   * @param config - What it is fitted against, `_cardFitConfig` for the whole card beside open lists
    * @returns The layout and its day columns
    */
-  private _fitAt(widthPx: number, measured = this._measuredWidthPx): ViewConfig.ColumnFit {
+  private _fitAt(
+    widthPx: number,
+    measured = this._measuredWidthPx,
+    before = this._fitDrawn,
+    config = this._fitConfig,
+  ): ViewConfig.ColumnFit {
     return measured === null && this._viewChoice !== null
-      ? ViewConfig.resolveColumnFitIfPicked(this.requestedView, this._fitConfig, widthPx)
+      ? ViewConfig.resolveColumnFitIfPicked(this.requestedView, config, widthPx)
       : ViewConfig.resolveColumnFitOnMeasurement(
           this.requestedView,
-          this._fitConfig,
+          config,
           measured,
           widthPx,
-          this._fitDrawn,
+          before,
         );
   }
 
@@ -8257,6 +8269,7 @@ class CalendarCardPro extends LitElement {
     // decided from first, by the fit this draws with (spec §6.2); the card's own width everywhere
     // else, a card without lists always.
     const before = this._cardWidthPx;
+    const wasBeside = before !== null && (this._measuredWidthPx ?? before) < before;
     this._cardWidthPx = cardPx;
     if (settled && this._modes.decideStart(cardPx)) this.requestUpdate();
     // The to-do surfaces read the width themselves (the rail, `◧`'s room, the floor), so a card
@@ -8280,7 +8293,18 @@ class CalendarCardPro extends LitElement {
     // measurement has confirmed it, as `SwitcherController.chooseLayout` fitted it; the cold entry rule is the
     // configured view's alone. Otherwise the first measurement undoes a pick the switcher
     // granted: a reload at the width it was made at, or a press before the width settled.
-    const next = this._fitAt(widthPx, measured);
+    const drawn = this._fitDrawn;
+    const isBeside = widthPx < cardPx;
+    const { card, beside } = this._fits;
+    const cardBefore = card ?? drawn;
+    const next = this._fitAt(
+      widthPx,
+      measured,
+      !isBeside ? cardBefore : wasBeside ? drawn : (beside ?? drawn),
+    );
+    const fits = isBeside
+      ? { card: this._fitAt(cardPx, measured, cardBefore, this._cardFitConfig), beside: next }
+      : { card: next, beside: wasBeside ? drawn : beside };
     // Two things on screen depend on the width without being the dashboard's layout: the day
     // columns the configured view is fitted to while it is being edited, and whether a grid
     // holding its days is crammed, which decides whether its days scroll sideways at
@@ -8313,7 +8337,8 @@ class CalendarCardPro extends LitElement {
       }
     }
 
-    if (ViewConfig.sameFit(next, this._fitDrawn)) {
+    if (ViewConfig.sameFit(next, drawn)) {
+      this._fits = fits;
       // The width picks Day Cards' line, and a list drawn as before would not ask again.
       this._dayCards.judge();
       const lanesNow = this._lanes.listLaneMode;
@@ -8339,8 +8364,13 @@ class CalendarCardPro extends LitElement {
     );
 
     if (!switchingView) this._pages.clearExpiredHeadingAnchor();
-    if (switchingView) this._takeFit(next);
-    else this._redrawFit(next);
+    if (switchingView) this._takeFit(next, fits);
+    else
+      this._redrawFit(
+        next,
+        fits,
+        isBeside === wasBeside ? undefined : isBeside ? 'opened' : 'closed',
+      );
     this.requestUpdate();
   }
 
@@ -11495,6 +11525,7 @@ class CalendarCardPro extends LitElement {
     // four views' blocks and its profiles' calendars and lists flattened into the `entities` and
     // `todo_lists` every reader takes.
     const written = Config.withoutReading(config as Readonly<Record<string, unknown>>);
+    const previouslyWritten = JSON.stringify(this._writtenConfig);
     this._writtenConfig = written;
     this._sourcelessRead = false;
     this._upgrade = UpgradeV8.upgrade(written);
@@ -11683,7 +11714,17 @@ class CalendarCardPro extends LitElement {
       this._measuredWidthPx === null ? null : this._fitDrawn,
     );
 
-    this._takeFit(seededFit);
+    // The same card told again keeps what its whole width held, the lists open or not. Another one was
+    // never fitted to it, nor stood anywhere.
+    const { card } = this._fits;
+    const cardPx = this._cardWidthPx;
+    const isSame = JSON.stringify(written) === previouslyWritten;
+    if (!isSame) this._reading.forgetStands();
+    const cardFit =
+      isSame && card && cardPx !== null
+        ? this._fitAt(cardPx, this._measuredWidthPx, card, this._cardFitConfig)
+        : null;
+    this._takeFit(seededFit, { card: cardFit, beside: null });
 
     if (this._instanceId !== previousInstanceId) {
       // Failures belong to the query that produced them. Carrying the notice over would name a

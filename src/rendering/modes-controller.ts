@@ -85,6 +85,10 @@ export interface ModesHost {
   /** The layout asked for, whatever the width makes of it. */
   requestedView(): Types.EffectiveView;
   fitConfig(): Types.Config;
+  /** A configuration as a layout is fitted against it, beside the to-do sidebar where that is open. */
+  besideLists(view: Types.EffectiveView, config: Types.Config): Types.Config;
+  /** What days side by side make of the card's whole width, which closing open to-do lists draws. */
+  cardFit(): ViewConfig.ColumnFit | null;
   /** Whether Column List has the room for its columns, or would have once it is picked. */
   listColumnsFit(): boolean;
   /** The same with the to-do lists closed. */
@@ -1031,14 +1035,13 @@ export class ModesController {
    */
   comesBack({ mode, name }: LeftToLists): boolean {
     const now = this._drawnMode;
-    return (
-      now !== undefined &&
-      now !== mode &&
-      !this._host.dayIsOpen() &&
-      this.modeOf(this._host.requestedView()) === mode &&
-      this._drawsAlone(mode) &&
-      this._nameOf(mode, true) === name
-    );
+    const view = this._host.requestedView();
+    if (now === undefined || now === mode || this._host.dayIsOpen()) return false;
+    if (this.modeOf(view) !== mode || !this._host.listsYield()) return false;
+    // Days the card keeps past the width it would first draw them at come back as well.
+    const held = view === 'grid' || view === 'column' ? this._host.cardFit() : null;
+    if (held) return held.view === view && this._nameOf(mode, held.columns) === name;
+    return this._drawsAlone(mode) && this._nameOf(mode) === name;
   }
 
   /** What is said of it. */
@@ -1097,8 +1100,8 @@ export class ModesController {
    */
   private _fitOf(mode: PickableMode, days?: number, alone = false): ViewConfig.ColumnFit {
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
-    // Another layout's columns are fitted to the whole card: a sidebar that leaves them no room
-    // gives way to them (`_layoutKeeps`).
+    // Another layout's columns are fitted to the whole card: what an open sidebar leaves them they hold
+    // (`BesideLists.besideListsConfig`), so it takes none of them away.
     const width =
       view === this._host.effectiveView() && !alone
         ? this._host.measuredWidthPx()
@@ -1109,13 +1112,18 @@ export class ModesController {
         : this._host.fitConfig();
     const key = view === 'grid' ? 'time_grid' : 'column';
     const asked = days ?? (mode === 'day' ? 1 : this._activePicks.counts?.[mode]);
-    const config = {
+    const alike = {
       ...fit,
       ...(asked !== undefined && {
         [key]: { ...fit[key], days_to_show: Math.max(asked, ViewConfig.configuredDays(fit, view)) },
       }),
-      _shown: { ...fit._shown, atMost: asked === undefined ? {} : { [view]: asked } },
+      _shown: {
+        ...fit._shown,
+        besideLists: false,
+        atMost: asked === undefined ? {} : { [view]: asked },
+      },
     } as Types.Config;
+    const config = alone ? alike : this._host.besideLists(view, alike);
     if (days === undefined) return ViewConfig.resolveColumnFitIfPicked(view, config, width);
     const drawn = this._host.shownFit();
     const next = ViewConfig.resolveColumnFit(view, config, width, drawn);
@@ -1235,11 +1243,11 @@ export class ModesController {
     return this._host.yearMonths(asked ?? yearOptions(this._authored, 'month_columns').months);
   }
 
-  /** How many days, weeks or months a mode is drawn with, or would be, or with the lists closed. */
-  private _numberOf(mode: PickableMode, alone = false): number {
+  /** How many days, weeks or months a mode is drawn with, or would be. */
+  private _numberOf(mode: PickableMode): number {
     if (mode === 'month_columns') return this._months?.count ?? 1;
     if (mode === this._drawnMode && mode !== 'weeks') return this._host.shownColumnCount();
-    if (mode !== 'weeks') return Math.max(1, this._fitOf(mode, undefined, alone).columns);
+    if (mode !== 'weeks') return Math.max(1, this._fitOf(mode).columns);
     const asked = this._activePicks.counts?.weeks;
     if (asked !== undefined) return asked;
     return ViewConfig.monthWeekRows(this._askedFor(this._startCard!, AUTHORS_WEEKS));
@@ -1298,9 +1306,9 @@ export class ModesController {
    * A mode's name on the button and in the menu: with its number, where it goes by one.
    *
    * @param mode - The mode
-   * @param alone - Whether with the to-do lists beside the calendar closed
+   * @param count - How many days it is named for, or undefined for as many as it is drawn with
    */
-  private _nameOf(mode: PickableMode, alone = false): string {
+  private _nameOf(mode: PickableMode, count?: number): string {
     const words = this._words;
     const { name, counted } = modeRow(mode);
     if (counted === undefined || !this._hasNumber(mode)) {
@@ -1309,7 +1317,7 @@ export class ModesController {
 
     return countedText(
       words[counted] as string,
-      this._numberOf(mode, alone),
+      count ?? this._numberOf(mode),
       this._host.effectiveLanguage(),
     );
   }

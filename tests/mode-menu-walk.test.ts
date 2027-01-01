@@ -221,6 +221,35 @@ async function walk(seed: number): Promise<boolean> {
   return stood;
 }
 
+it('leaves the lists open for a mode that holds its days beside them, there and back (1088)', async () => {
+  const { mount, press, find, button, modes, beside, card } = stage({
+    type: 'custom:calendar-card-pro',
+    config_version: 8,
+    view: 'time_grid',
+    time_grid: {
+      mode: 'days',
+      days: { days_to_show: 5, min_day_width: 330, min_days_to_show: 2 },
+    },
+    agenda: { mode: 'day_cards', day_cards: { days_to_show: 5, min_days_to_show: 4 } },
+    profiles: NAMES.map((name) => ({ name, calendars: [`calendar.${name}`] })),
+    todo_lists: ['todo.chores'],
+    todos: { sidebar: 'closed' },
+    toolbar: { show: true },
+  });
+  await mount(900);
+  const at = () => [beside(), find('.todos-button') !== null, card().effectiveView, button()];
+  expect(at()).toEqual([false, true, 'grid', '2 Days']);
+  await press(find('.todos-button')!);
+  expect(at()).toEqual([true, true, 'grid', '2 Days']);
+  const pick = (mode: string) => press(modes().find((row) => row.dataset.mode === mode)!);
+  await pick('day');
+  expect(at()).toEqual([true, true, 'grid', 'Day']);
+  await pick('days');
+  expect(at()).toEqual([true, true, 'grid', '2 Days']);
+  await press(find('[data-view="agenda"]')!);
+  expect(at()).toEqual([true, true, 'column', 'Day Cards']);
+});
+
 it('has several days with lanes give them up beside a sidebar, and take them up once it closes', async () => {
   const names = NAMES;
   const raw: Raw = {

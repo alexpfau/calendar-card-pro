@@ -390,14 +390,14 @@ describe('the dock', () => {
     expect(TodoConfig.calendarWidth(1200)).toBe(864);
   });
 
-  it('docks from 720 px where the layout keeps its form, with 4 px of hysteresis', () => {
-    const keepsFrom = (px: number) => (calendar: number) => calendar >= px;
-    expect(TodoConfig.dockFits(719, () => true, false)).toBe(false);
+  it('docks from 720 px, and opens by itself where the layout has its room, with 4 px of hysteresis', () => {
+    expect([719, 720].map(TodoConfig.dockFits)).toEqual([false, true]);
+    const auto = { ...TodoConfig.NO_TODOS, sidebar: 'auto' as const };
+    const opens = (from: number, open: boolean) =>
+      TodoConfig.sidebarOpens(auto, 'grid', 1000, undefined, open, (px) => px >= from);
     const line = TodoConfig.calendarWidth(1000);
-    expect(TodoConfig.dockFits(1000, keepsFrom(line), false)).toBe(false);
-    expect(TodoConfig.dockFits(1000, keepsFrom(line - 4), false)).toBe(true);
-    expect(TodoConfig.dockFits(1000, keepsFrom(line), true)).toBe(true);
-    expect(TodoConfig.dockFits(1000, keepsFrom(line + 1), true)).toBe(false);
+    expect([opens(line, false), opens(line - 4, false)]).toEqual([false, true]);
+    expect([opens(line, true), opens(line + 1, true)]).toEqual([true, false]);
   });
 
   it('starts as §6.3 says: the device, then the policy, Month closed under 1,000 px', () => {
@@ -898,13 +898,14 @@ describe('◧ and the sidebar', () => {
       days_to_show: 7,
       toolbar: { show: true, view_switcher_layouts: ['column'] },
     };
-    // A week's columns that keep every day would fall back to List beside the sidebar, so it leaves
-    // the card to them.
+    // A week's columns that keep every day would have to scroll beside the sidebar, so it closes for
+    // them by itself, and `◧` stays to open it.
     const card = await mount({ ...week, column: { min_days_to_show: 7 } }, 1100);
     expect($(card, '.todo-dock')).not.toBeNull();
     await pickView(card, 'column');
     await settle([card]);
-    expect($$(card, '.todos-button, .todo-dock')).toEqual([]);
+    expect($(card, '.todo-dock')).toBeNull();
+    expect($(card, '.todos-button')?.getAttribute('aria-expanded')).toBe('false');
     expect(measured(card)).toBe(1100);
     await pickView(card, 'list');
     await settle([card]);
@@ -977,7 +978,7 @@ describe('◧ and the sidebar', () => {
     expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(true);
   });
 
-  it('leaves its room at the group’s end where the days leave none for the sidebar (1085)', async () => {
+  it('leads the row wherever the card is wide enough, whatever its days take (1085, 1088)', async () => {
     const start = (card: Card) =>
       $$(card, '.toolbar-start > *').map((each) => each.className.split(' ').pop());
     const days = { min_day_width: 400, min_days_to_show: 2, min_days_fallback: 'cramp' };
@@ -985,16 +986,20 @@ describe('◧ and the sidebar', () => {
       { ...LIST_CARD, view: 'time_grid', time_grid: { days_to_show: 5, ...days } },
       800,
     );
-    // Before the filter it would be a hole at the card's edge.
-    expect(start(card)).toEqual(['legend-button', 'checks', 'add-event-button', 'todos-slot']);
+    const drawn = ['todos-button', 'legend-button', 'checks', 'add-event-button'];
+    expect(start(card)).toEqual(drawn);
     const filter = $(card, '.toolbar-start > .legend-button')!;
     filter.focus();
-    // Wider, both have room: ◧ is drawn, first, and the filter keeps focus.
-    deliverWidth(card, 1300);
-    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
-    await settle([card]);
-    expect(start(card)[0]).toContain('todos-button');
-    expect($(card, '.toolbar-start > .todos-slot')).toBeNull();
+    // A narrow card has none, nor a hole in its place; the filter keeps its element and focus.
+    for (const [width, controls] of [
+      [700, drawn.slice(1)],
+      [1300, drawn],
+    ] as const) {
+      deliverWidth(card, width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle([card]);
+      expect(start(card), `${width} px`).toEqual(controls);
+    }
     expect($(card, '.toolbar-start > .legend-button')).toBe(filter);
     expect(card.shadowRoot!.activeElement).toBe(filter);
   });

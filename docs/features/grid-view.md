@@ -37,6 +37,9 @@ In the visual editor these are under **Modes**, on Grid's **How It Opens**. A
 Day opens from that date's visible column. Back closes it into the column for the day you last viewed, when that
 column is fully in view.
 
+Day opens on today, or, where the card's own days leave today out, on the nearest of them: the first while they are all
+ahead, the last once they are all over.
+
 A single day is named in the heading, "Tuesday, December 29", with its year where that is another one and there is room. Over it
 stand the seven dates of its week, each with a mark for every event and to-do on it. A press shows that day, and a swipe across
 the dates turns a week. In [lanes](/features/lanes) the dates stand on a gray strip of their own, over the names.
@@ -409,8 +412,9 @@ In the visual editor they are **When Too Narrow**, under **Narrow Cards** on Gri
 
 - At the default spacing, three grid days need 383px before hysteresis, or 399px where the card just opened on Grid or was
   switched to it. A grid already showing three keeps them down to 367px.
-- Beside the [to-do sidebar](/features/todos#the-sidebar), the days fit what is left. The sidebar stays closed where Grid
-  would turn into a List.
+- Beside the [to-do sidebar](/features/todos#the-sidebar), the days fit what is left. Where the card alone has room for
+  `min_days_to_show`, Grid keeps that many and scrolls sideways rather than turn into a List. Where it has none,
+  `min_days_fallback` decides, with the sidebar open or closed.
 
 :::
 
