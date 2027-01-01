@@ -23,6 +23,8 @@ type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
 /** The card's width, how wide each letter of the way back's name is, a week number, a forecast, an arrow and a chip. */
 const layout = { card: 900, letter: 8, week: 30, weather: 60, arrow: 0, chip: 60 };
+/** How much wider than an opened day's own mode the widest there is stands in each form, which the title keeps free. */
+const wider = { full: 0, brief: 0, icon: 0 };
 
 /** Everything in the heading's row besides its dates, in pixels: the arrows, and the button's forms. */
 const NAVIGATION = 80;
@@ -43,7 +45,10 @@ function widthOf(part: HTMLElement): number | undefined {
   }
   if (parent?.classList.contains('toolbar-month-probe')) return letters(part) * 10;
   if (classList.contains('title-arrow-probe')) return layout.arrow;
-  if (parent?.classList.contains('mode-measure')) return MODE[part.dataset.form as 'full'];
+  if (parent?.classList.contains('mode-measure')) {
+    const form = part.dataset.form as 'full';
+    return MODE[form] + (parent.classList.contains('title-mode-measure') ? wider[form] : 0);
+  }
   if (classList.contains('mode-button')) return MODE[part.dataset.form as 'full'];
   if (classList.contains('date-navigation')) return NAVIGATION;
   if (classList.contains('day-way-back')) {
@@ -63,6 +68,7 @@ function widthOf(part: HTMLElement): number | undefined {
 answerNullForFocusElsewhere();
 beforeEach(() => {
   Object.assign(layout, { card: 900, letter: 8, week: 30, weather: 60, arrow: 0, chip: 60 });
+  Object.assign(wider, { full: 0, brief: 0, icon: 0 });
   startDays();
   const proto = HTMLElement.prototype;
   const rect = proto.getBoundingClientRect;
@@ -149,23 +155,61 @@ describe('the way back from an opened day', () => {
     // The row holds the arrows, the mode button, the title's widest month, then the way back: its
     // words, the short month's, its arrow alone, and last a line of its own under the title.
     expect(await at(900)).toBe('March - mode - - | March 2026');
-    expect(await at(402)).toBe('March - mode - - | March 2026');
-    expect(await at(401)).toBe('Mar - mode - - | March 2026');
-    expect(await at(354)).toBe('Mar - mode - - | March 2026');
-    expect(await at(353)).toBe('‹ - mode - - | March 2026');
-    expect(await at(304)).toBe('‹ - mode - - | March 2026');
-    expect(await at(303)).toBe('‹ - mode - under | March 2026');
+    expect(await at(491)).toBe('March - mode - - | March 2026');
+    expect(await at(490)).toBe('Mar - mode - - | March 2026');
+    expect(await at(443)).toBe('Mar - mode - - | March 2026');
+    expect(await at(442)).toBe('‹ - mode - - | March 2026');
+    expect(await at(414)).toBe('‹ - mode - - | March 2026');
+    expect(await at(413)).toBe('‹ - mode - under | March 2026');
     expect(await at(260)).toBe('‹ - mode - under | March 2026');
-    // The title takes its short form where Month's does, which frees the row for the way back again.
-    expect(await at(259)).toBe('‹ - mode - - | Mar 2026');
-    expect(await at(244)).toBe('‹ - mode - - | Mar 2026');
-    expect(await at(243)).toBe('‹ - mode - under | Mar 2026');
+    // The title takes its short form where Month's does.
+    expect(await at(259)).toBe('‹ - mode - under | Mar 2026');
     expect(await at(200)).toBe('‹ - mode - under | Mar 2026');
     expect(await at(199)).toBe('‹ - mode tight under | Mar 2026');
     // The other way, the same.
-    expect(await at(353)).toBe('‹ - mode - - | March 2026');
+    expect(await at(442)).toBe('‹ - mode - - | March 2026');
     expect(await at(900)).toBe('March - mode - - | March 2026');
   });
+
+  it.each([
+    ['as wide as the widest', { full: 0, brief: 0, icon: 0 }],
+    ['narrower than others, which the title shortens', { full: 104.1, brief: 40.4, icon: 4 }],
+  ])(
+    'never stands beside a title it cuts, nor again on a narrower card, by a mode %s',
+    async (_mode, than) => {
+      Object.assign(wider, than);
+      layout.arrow = 28.8;
+      const card = await open({ ...TWO, show_week_numbers: 'iso' });
+      const beside = new Map<string, number[]>();
+      const under = new Map<string, number[]>();
+      for (let width = 520; width >= 300; width--) {
+        await resize(card, width);
+        const [form] = title(card).split(' ');
+        const stands = row(card).includes('under') ? under : beside;
+        stands.set(form, [...(stands.get(form) ?? []), width]);
+        if (stands === under) continue;
+        // As the stylesheet lays it out: the widest month, its picker's arrow, the way back with the line
+        // after it, the mode button, the arrows with the gap before them, and what the week number may take.
+        const isBrief = back(card).classList.contains('brief');
+        const taken =
+          (form === 'March' ? 'September 2026' : 'Sep 2026').length * 10 +
+          36 +
+          24 +
+          (isBrief ? 36 : back(card).textContent!.trim().length * layout.letter + 41) +
+          29 +
+          MODE.full +
+          8 +
+          NAVIGATION +
+          parseFloat(card.root.querySelector<HTMLElement>('.day-facts')!.style.maxWidth);
+        expect(taken, `${width} ${row(card)} ${title(card)}`).toBeLessThanOrEqual(width);
+      }
+      // On a narrower card only a shorter title makes room for it.
+      for (const [form, widths] of beside) {
+        expect(Math.min(...widths), form).toBeGreaterThan(Math.max(0, ...(under.get(form) ?? [])));
+      }
+      expect([beside.size > 0, under.has('Mar')]).toEqual([true, true]);
+    },
+  );
 
   it.each([900, 401, 330, 280, 250, 210])(
     'draws the title Month draws at the same width: %ipx',
@@ -256,7 +300,7 @@ describe('the way back from an opened day', () => {
       return [back(card).textContent!.trim(), card.heading()];
     };
     expect(await said(900)).toEqual(['September', 'September 2026']);
-    expect(await said(380)).toEqual(['Sep', 'September 2026']);
+    expect(await said(470)).toEqual(['Sep', 'September 2026']);
     expect(back(card).getAttribute('aria-label')).toBe('Back, September');
   });
   it('keeps the widest month’s room before a narrower one, measured at the size the button is drawn in', async () => {
@@ -350,7 +394,7 @@ describe('beside the filter’s chips', () => {
     expect(await at(800)).toEqual(['scroll', true, 'March - mode - -']);
     expect(await at(600)).toEqual(['folded', true, 'March - mode - -']);
     // Folded, the facts give way before the way back's words, and both before the title's form.
-    expect(await at(420)).toEqual(['folded', false, 'March - mode - -']);
+    expect(await at(508)).toEqual(['folded', false, 'March - mode - -']);
     expect(title(card)).toBe('March 2026');
   });
 

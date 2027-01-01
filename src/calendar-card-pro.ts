@@ -15365,15 +15365,22 @@ class CalendarCardPro extends LitElement {
       // It never takes a mode button's place (spec B §8.2); where there is none, on a phone it
       // stands beside the arrows with no line to set it off, as before.
       const alone = this._modeWord === '' && headingPx < WAY_BACK_LINED;
-      const unlined = (back: HeadingFit.WayBackWidths) => ({ ...back, lined: back.words });
-      const extra = alone
-        ? HeadingFit.besideTitle(
-            budget - row.months[month],
-            unlined(room),
-            room.short && unlined(room.short),
-          )
-        : HeadingFit.besideTitle(budget - row.months[month], room, room.short);
-      return { ...extra, month, mode, tight, alone };
+      const as = (back: HeadingFit.WayBackWidths): HeadingFit.WayBackWidths =>
+        alone ? { ...back, lined: back.words } : back;
+      // Beside a mode in full whatever is drawn: one the title shortens gives a day's own no room.
+      const { modes } = this._sharedTitleRoom!;
+      const planned = budget + modes[mode] - modes.full;
+      // And no more than is there as drawn, or the month is cut. What the browser lays out on whole
+      // pixels of the device may take one more.
+      const drawn = headingPx - row.rest - (alone ? 0 : row.mode) - TITLE_ARROW - 1;
+      const spare = Math.min(planned, drawn) - row.months[month];
+      const extra = HeadingFit.besideTitle(spare, as(room), room.short && as(room.short));
+      // Its arrow has the line after it too.
+      const least = row.months[month] + room.arrow + (alone ? 0 : WAY_BACK_LINE);
+      const wraps = extra.wraps || drawn < least;
+      // What stands beside the month has no more than that leaves either.
+      const over = Math.min(extra.over, Math.max(0, drawn - least));
+      return { ...extra, wraps, over, month, mode, tight, alone };
     }
     // On a phone no line, whether or not a mode button was there before it.
     const lined = this._modeWord !== '' || headingPx >= WAY_BACK_LINED;
