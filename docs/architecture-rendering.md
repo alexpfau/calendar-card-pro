@@ -1044,7 +1044,12 @@ state on the card and nowhere else.
     them, into a layer over the card or, on the way back, under it (`relay-layer.ts`): the elements themselves, which
     costs a browser less than copies, in one group for each way there is to go. The layer is a shadow root of its own
     with the card's stylesheets, so nothing the card looks for in itself is found there, and it is inert. What shares the
-    tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none. An effect stops
+    tracks of a grid around it, as lanes do, gets them written out (`tracksOf`), since out of that grid it has none.
+    Nothing that was out of view shows on the way. A piece that stands across an edge of what scrolls is cut there as far as
+    it moves, by a `clip-path` read with its place (`Relay._cutsOf`), before the draw and again as it comes back. In the
+    layer a copy of every frame that cuts goes with what was in it, and cuts and fades it where it did (`Plan.cutting`).
+    Anything scrolled is taken apart (`isScrolled`), since an element out of the page forgets where it was scrolled to.
+    The cut is a style of the piece, which no clock plays. An effect stops
     for good in WebKit once its element is in another place, so each is made anew there in the same task.
   - **A slow draw.** Until the view that comes is drawn there is nothing under what leaves. So that slows down all
     along, and never comes further than a fifth of the way, or about a quarter from the sides, however long

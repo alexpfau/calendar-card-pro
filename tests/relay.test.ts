@@ -187,6 +187,10 @@ describe('a relay', () => {
       for (const name of card.querySelectorAll<HTMLElement>('[data-month]')) {
         Object.assign(name, { calendarCardYearMonth: Number(name.dataset.month) });
       }
+      for (const day of card.querySelectorAll<HTMLElement>('[data-of]')) {
+        const timestamp = new Date(2027, 1, Number(day.dataset.of)).getTime();
+        Object.assign(day, { calendarCardDaySlot: { kind: 'day', timestamp } });
+      }
     }
     relay.drawn(again);
   };
@@ -289,6 +293,160 @@ describe('a relay', () => {
     await heldFor();
     draw(GRID);
     expect(away()).toEqual([]);
+  });
+
+  /** Two weeks over a list of 100 px that is scrolled past its first day, all but a pixel of it. */
+  const overList = (rows: number, scroller = 'month-days') =>
+    MONTH.split(box('0 50 350 320'))
+      .join(box('0 50 350 220'))
+      .replace(
+        /class="content-container" data-box="[^"]*">/,
+        `class="content-container" ${box('0 50 350 320')} style="overflow-x: hidden; overflow-y: auto">
+          <div class="month-under" ${box('0 50 350 320')}>`,
+      )
+      .replace(
+        /<\/div>\s*<\/div>$/,
+        `</div><div class="month-foot" ${box('0 270 350 30')}></div>
+          <div class="month-side" ${box('0 270 350 100')}>
+            <div class="${scroller}" ${box('0 270 350 100')}
+              style="overflow-x: hidden; overflow-y: auto; mask-image: linear-gradient(#000, #0000)">
+              <div class="past" id="past" ${box('0 130 350 141')}>${'<i></i>'.repeat(rows)}</div>
+              <div class="read" id="read" ${box('0 271 350 300')}>
+                <div class="month-day-list-heading" ${box('0 271 350 30')}></div>${'<i></i>'.repeat(rows)}</div>
+            </div></div></div></div>`,
+      );
+
+  it.each([
+    ['a list that runs on', 'month-days', 150],
+    [
+      'one day’s few rows, which go to their start once they are out of the page',
+      'month-day-list-rows',
+      2,
+    ],
+  ])('cuts %s where it did as it leaves, with its fade', async (_what, scroller, rows) => {
+    draw(overList(rows, scroller));
+    card.querySelector(`.${scroller}`)!.scrollTop = 140;
+    await enter();
+    const layer = card.querySelector('.relay-layer')!.shadowRoot!;
+    const shell = layer.querySelector<HTMLElement>(`.${scroller}`)!;
+    const { overflow, top, height } = shell.style;
+    expect([shell.dataset.bare, overflow, top, height]).toEqual(['', 'hidden', '0px', '100px']);
+    const fade = ['mask', 'mask-image'].map((name) => shell.style.getPropertyValue(name));
+    expect(fade).toEqual(['', 'linear-gradient(#000, #0000)']);
+    // Each day where it was painted, by the list's own edge.
+    const days = [...shell.querySelectorAll<HTMLElement>('.past, .read')];
+    const drawn = days.filter(({ style }) => style.display !== 'none');
+    expect(drawn.map(({ style }) => style.top)).toEqual(['-140px', '1px']);
+  });
+
+  describe('shows nothing on the way that was out of view', () => {
+    const SCROLLS = 'style="overflow-x: hidden; overflow-y: auto"';
+    /** Days of a list, the first and the one pressed across an edge of what scrolls them. */
+    const LIST = `${HEADING}<div class="content-container" ${box('0 50 350 320')} ${SCROLLS}>
+      ${[-30, 90, 290, 490]
+        .map(
+          (top, at) => `<table class="day-table" id="day-${8 + at}" data-of="${8 + at}"
+            ${box(`0 ${top} 350 ${at === 0 ? 120 : 200}`)}></table>`,
+        )
+        .join('')}</div>`;
+    /** Weeks that scroll in a part of the month, which is no piece itself: the last is cut in half. */
+    const WEEKS = MONTH.replace('50 350 320">', `50 350 320" ${SCROLLS}>`).replace(
+      /(<div class="month-week" id="week-0"[^]*)<\/div><\/div>$/,
+      `<div class="month-weeks" ${box('0 70 350 250')} ${SCROLLS}>$1</div></div></div>`,
+    );
+
+    const boxed = (el: Element | null) => el?.closest<HTMLElement>('[data-box]');
+    /** What shows of an element, from its own top, with all that plays a share of its way out. */
+    const shown = (el: HTMLElement, share: number): [number, number] | null => {
+      const isOut = el.getRootNode() !== root;
+      // Out of the card it is where its style says, and in it where it is drawn.
+      const heightOf = (each: HTMLElement) =>
+        isOut ? parseFloat(each.style.height) : each.getBoundingClientRect().height;
+      let [from, to, top] = [0, heightOf(el), 0];
+      for (let each: HTMLElement | null = el; each && each !== card; each = each.parentElement) {
+        const { style } = each;
+        if (style.display === 'none') return null;
+        const own = each.getBoundingClientRect();
+        const cuts = /hidden|auto/.test(style.overflow || style.overflowY);
+        const inset = /inset\((.*)\)/.exec(style.clipPath)?.[1].split(' ').map(parseFloat);
+        const [over, , under = over] = inset ?? [cuts && each !== el ? 0 : -Infinity];
+        from = Math.max(from, over - top);
+        if (under > -Infinity) to = Math.min(to, heightOf(each) - under - top);
+        const stands = isOut
+          ? parseFloat(style.top) || 0
+          : each.dataset.box
+            ? own.top - boxed(each.parentElement)!.getBoundingClientRect().top
+            : 0;
+        const goes = live()
+          .filter(({ on, property }) => on === each && property === 'transform')
+          .flatMap(({ way }) => way.map(px))
+          .sort((a, b) => Math.abs(b) - Math.abs(a))[0];
+        top += stands + share * (goes ?? 0);
+      }
+      return to - from > 1 ? [from, to] : null;
+    };
+    const pieces = () =>
+      [card, ...[...card.querySelectorAll('.relay-layer')].map(({ shadowRoot }) => shadowRoot!)]
+        .flatMap((each) => [...each.querySelectorAll<HTMLElement>('[id][data-box]')])
+        .filter(({ dataset }) => dataset.bare === undefined);
+
+    it.each<[string, () => string, Move, string[]]>([
+      ['a day across the foot of a list', () => LIST, { ...INTO, over: 'agenda' }, ['day-10 0-80']],
+      [
+        'a week cut by what scrolls the weeks',
+        () => WEEKS,
+        { ...INTO, date: new Date(2027, 1, 17) },
+        ['week-2 0-50'],
+      ],
+      ['the day before the one a list is scrolled to', () => overList(150), INTO, ['read 0-99']],
+    ])('%s', async (_what, view, move, cut) => {
+      const show = () => {
+        draw(view());
+        const list = card.querySelector('.month-days');
+        if (list) list.scrollTop = 140;
+      };
+      relay.stop();
+      show();
+      const rest = new Map(pieces().map((el) => [el.id, shown(el, 0)]));
+      const parts = [...rest].map(([id, part]) => `${id} ${part?.map(Math.round).join('-')}`);
+      expect(parts).toEqual(expect.arrayContaining(cut));
+      const revealed = () =>
+        pieces().flatMap((el) => {
+          const [was, now] = [rest.get(el.id) ?? [0, 0], shown(el, 0.5)];
+          const isMore = now && (now[0] < was[0] - 1 || now[1] > was[1] + 1);
+          return isMore ? [`${el.id} ${now.join('-')}`] : [];
+        });
+      const moving = () => live().filter(({ property }) => property === 'transform').length;
+
+      relay.begin(move);
+      expect([moving() > 0, revealed()]).toEqual([true, []]);
+      // Turned around before the draw, from where they are painted by then.
+      const styles = window.getComputedStyle.bind(window);
+      const halfway = vi.spyOn(window, 'getComputedStyle').mockImplementation((each) => {
+        const goes = px((each as HTMLElement).style.transform) / 2;
+        return goes
+          ? ({ transform: `matrix(1, 0, 0, 1, 0, ${goes})`, opacity: '1' } as CSSStyleDeclaration)
+          : styles(each);
+      });
+      relay.begin({ ...move, into: false });
+      halfway.mockRestore();
+      expect([moving() > 0, revealed()]).toEqual([true, []]);
+      relay.stop();
+
+      relay.begin(move);
+      await heldFor();
+      draw(GRID);
+      await frame();
+      expect([layers(), moving() > 0, revealed()]).toEqual([1, true, []]);
+      relay.stop();
+
+      relay.begin({ ...move, into: false });
+      await heldFor();
+      show();
+      expect([moving() > 0, revealed()]).toEqual([true, []]);
+      relay.stop();
+      expect(pieces().filter(({ style }) => style.clipPath !== '')).toEqual([]);
+    });
   });
 
   it('leaves weeks where they are that are scrolled out of sight, over a list under the month', () => {
@@ -570,6 +728,28 @@ describe('a relay', () => {
     expect([relay.runs, live(), layers()]).toEqual([false, [], 0]);
   });
 
+  it('has the tray behind a day’s weekdays go as it is asked to, before the month’s cover it', async () => {
+    const tray = GRID.replace(
+      '</div>\n  <div class="content-container"',
+      `<div class="week-tray" ${box('0 44 350 66')}></div></div>\n  <div class="content-container"`,
+    );
+    relay.begin(INTO);
+    await heldFor();
+    draw(tray);
+    // It comes with the row that holds it.
+    expect(card.querySelector('.week-row > .week-tray')).not.toBeNull();
+    expect(of('.week-row', 'opacity')).toHaveLength(1);
+    expect(of('.week-tray', 'opacity')).toEqual([]);
+    relay.stop();
+    relay.begin(BACK);
+    const way = of('.week-tray', 'opacity')[0].way;
+    expect(Number(way[way.length - 1])).toBeLessThan(Number(way[0]) - 0.1);
+    await heldFor();
+    draw(MONTH);
+    expect(ends(of('.week-tray', 'opacity', true)[0])[1]).toBe('0');
+    relay.stop();
+  });
+
   it('has what stood in the heading gone before anything else shows there', async () => {
     relay.begin(INTO);
     const goes = of('.day-way-back', 'opacity')[0];
@@ -804,6 +984,26 @@ describe('a relay', () => {
       relay.stop();
       expect(color('#week-2')).toBe('');
       expect([...card.children].filter(({ className }) => className === '')).toEqual([]);
+    });
+
+    it('has the list’s heading come with it, under the button that stands over it', async () => {
+      makeSolid();
+      draw(overList(150));
+      await enter();
+      relay.stop();
+      relay.begin(BACK);
+      await heldFor();
+      draw(overList(150));
+      // What lies over that heading has no ground there, which the list under it has.
+      const heading = card.querySelector('.month-day-list-heading')!;
+      const { top, bottom } = heading.getBoundingClientRect();
+      const color = (each: HTMLElement) => each.style.getPropertyValue('background-color');
+      const over = [...card.querySelectorAll<HTMLElement>('.month-under > *')].filter((each) => {
+        const own = each.getBoundingClientRect();
+        return !each.contains(heading) && own.top < bottom && own.bottom > top;
+      });
+      expect(over.map((each) => [each.className, color(each)])).toEqual([['month-foot', '']]);
+      expect(color(heading.closest<HTMLElement>('.month-side')!)).toBe('rgb(255, 255, 255)');
     });
 
     it('has it close in from where it is by then, over a day reached another way', async () => {
