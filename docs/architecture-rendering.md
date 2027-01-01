@@ -102,7 +102,9 @@ the warning names a fault to fix.
   day the scroll passed, those between two scrolls the card heard of included, plays its tile's whole course as one
   animation, handed to the browser at once with what it waits for, so it runs while the page is busy. A hand's
   scroll leaves no day it passed dark, however many at once; where the card or a key takes the list there
-  (`MonthDays.leaps`) only the last few play. A day pressed is marked at once, and the card draws four frames
+  (`MonthDays.leaps`) only the last few play. They light up in the order they are passed, and none goes dark again
+  before it has turned: a day left sooner goes on along its own curve, worked out by the clock. What the page reads
+  of it is as of its last frame, and Safari has gone on since. A day pressed is marked at once, and the card draws four frames
   later, for the last of two presses: Safari shows nothing of a motion a draw comes before it has taken over.
 - **`month-run.ts`** is what that list and its weeks have in common: which weeks are in view and
   drawn, and which three months the list holds. How the weeks follow the day read is decided from

@@ -25,9 +25,10 @@ interface Played {
   readonly frames: Keyframe[];
   readonly delay: number;
   readonly duration: number;
+  readonly easing?: string;
   canceled: boolean;
-  /** How long it has gone on. */
-  at: number;
+  /** When it was handed over, which a browser takes for its start. */
+  readonly start: number;
   end(): void;
 }
 
@@ -40,7 +41,11 @@ beforeEach(() => {
   played = [];
   painted = {};
   Element.prototype.animate = function (this: Element, frames: unknown, timing: unknown) {
-    const { delay = 0, duration } = timing as { delay?: number; duration: number };
+    const {
+      delay = 0,
+      duration,
+      easing,
+    } = timing as { delay?: number; duration: number; easing?: string };
     let end = () => {};
     const finished = new Promise<void>((resolve) => (end = resolve));
     const { day = '' } = (this as HTMLElement).dataset;
@@ -49,8 +54,9 @@ beforeEach(() => {
       frames: frames as Keyframe[],
       delay,
       duration,
+      easing,
       canceled: false,
-      at: 0,
+      start: performance.now(),
       end,
     };
     if (this.matches('.day-tile')) played.push(one);
@@ -58,9 +64,7 @@ beforeEach(() => {
       finished,
       cancel: () => (one.canceled = true),
       play() {},
-      get currentTime() {
-        return one.at;
-      },
+      startTime: one.start,
     } as unknown as Animation;
   };
 });
@@ -83,6 +87,23 @@ function curve(easing: string, time: number): number {
     else high = at;
   }
   return 3 * (1 - at) ** 2 * at * y1 + 3 * (1 - at) * at ** 2 * y2 + at ** 3;
+}
+
+/** How far a day's tile is grown on the screen at a moment: by the last motion handed over by then. */
+function shown(day: string, when: number): number {
+  const one = [...played].reverse().find((each) => each.day === day && each.start <= when);
+  if (!one) return 0;
+  const { frames, delay, duration } = one;
+  const time = Math.min(1, Math.max(0, when - one.start - delay) / duration);
+  const at = (index: number) => frames[index].offset ?? index / (frames.length - 1);
+  const next = Math.max(
+    1,
+    frames.findIndex((_frame, index) => index > 0 && at(index) >= time),
+  );
+  const share = (time - at(next - 1)) / (at(next) - at(next - 1));
+  const easing = (frames[next - 1].easing ?? one.easing) as string | undefined;
+  const [from, to] = [frames[next - 1], frames[next]].map(({ opacity }) => Number(opacity));
+  return from + (to - from) * (easing && easing !== 'linear' ? curve(easing, share) : share);
 }
 
 describe('a tile', () => {
@@ -174,39 +195,111 @@ describe('a scroll through days', () => {
     expect(courses().map(({ day }) => day.slice(8))).toEqual(['22', '21', '20']);
   });
 
-  it('has one left before it had grown go on from where it is, by what is painted', async () => {
+  /** Goes by a clock of its own: scrolls come as a busy page hears of them, whatever it reads meanwhile. */
+  const clock = () => {
+    const at = { now: 1_000 };
+    vi.spyOn(performance, 'now').mockImplementation(() => at.now);
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    return at;
+  };
+
+  it('has one left before it had grown go on to where it turns, by the clock', async () => {
     const card = await mount();
     painted = { '2026-11-18': 1 };
-    await to(card, '19', 400);
+    const at = clock();
+    scroll(card, '2026-11-19');
     // The one left shrinks from its size, the one come to grows.
     expect(played.map(({ frames }) => frames.map(({ opacity }) => opacity))).toEqual([
-      ['1', 0],
-      ['0', 1],
+      [1, 0],
+      [0, 1],
     ]);
-    played = [];
-    // Long ago by the clock, but the page was busy and it has hardly set out.
-    painted = { '2026-11-19': 0.1 };
-    await to(card, '20');
-    expect(days()).toEqual(['19', '20']);
-    expect(played[0].frames.map(({ opacity }) => opacity)).toEqual(['0.1', TURN.grown, 0]);
-    expect(played[0].duration).toBeLessThan(TURN.at + TILE_SHRINK.duration);
+    const lit = at.now + played[1].delay;
+    // Half grown on the screen, though the page still reads it as it was before its last frame.
+    at.now = lit + 30;
+    const before = shown('2026-11-19', at.now);
+    expect(before).toBeGreaterThan(0.3);
+    scroll(card, '2026-11-20');
+    expect(days()).toEqual(['18', '19', '19', '20']);
+    expect(shown('2026-11-19', at.now)).toBeCloseTo(before, 1);
+    expect(shown('2026-11-19', lit + TURN.at)).toBeCloseTo(TURN.grown, 1);
+    expect(shown('2026-11-19', lit + TURN.at + TILE_SHRINK.duration)).toBeCloseTo(0, 1);
     // One that has grown only shrinks.
+    at.now += 600;
+    played.forEach(({ end }) => end());
+    await settle(card, 1);
     painted = { '2026-11-20': 1 };
-    await to(card, '21');
-    expect(played[2].frames.map(({ opacity }) => opacity)).toEqual(['1', 0]);
+    played = [];
+    scroll(card, '2026-11-21');
+    expect(played[0].frames.map(({ opacity }) => opacity)).toEqual([1, 0]);
+  });
+
+  it.each([
+    ['a page that hears of it every 100 ms', 100],
+    ['one that hears of every frame', 16],
+  ])('lights each day up once, in order, on %s', async (_page, every) => {
+    const card = await mount();
+    painted = { '2026-11-18': 1 };
+    const at = clock();
+    const from = at.now;
+    const last = 28;
+    // Some days left at once, some stayed on a while, some passed two at a time.
+    for (const [day, waits] of [
+      [19, 1],
+      [20, 2],
+      [22, 1],
+      [23, 1],
+      [24, 4],
+      [25, 1],
+      [last, 1],
+    ]) {
+      scroll(card, `2026-11-${day}`);
+      at.now += waits * every;
+    }
+    const lit: number[] = [];
+    for (let day = 19; day <= last; day += 1) {
+      let [peak, turned] = [0, false];
+      for (let when = from; when < at.now + 500; when += 4) {
+        const grown = shown(`2026-11-${day}`, when);
+        if (grown > 0.15) lit[day - 19] ??= when;
+        turned ||= grown > 0.85;
+        // Never darker again before it has turned, and dark for good after.
+        if (!turned) expect(grown, `${day} at ${when - from}`).toBeGreaterThan(peak - 0.02);
+        else if (grown > 0.9) expect(peak).toBeGreaterThan(0.8);
+        peak = Math.max(grown, turned && grown < 0.85 ? grown : peak);
+      }
+      expect(turned, `${day}`).toBe(true);
+    }
+    expect(lit).toEqual([...lit].sort((one, other) => one - other));
+  });
+
+  it('keeps the order as its frames take less time', async () => {
+    const card = await mount();
+    painted = { '2026-11-18': 1 };
+    const at = clock();
+    const trace = (card._month as unknown as { _trace: { _setsOut: number } })._trace;
+    trace._setsOut = 150;
+    scroll(card, '2026-11-19');
+    const first = at.now + played[1].delay;
+    trace._setsOut = 20;
+    at.now += 40;
+    scroll(card, '2026-11-20');
+    expect(at.now + played[played.length - 1].delay).toBeGreaterThan(first);
   });
 
   it('grows a day come to again from where its tile is', async () => {
     const card = await mount();
     painted = { '2026-11-18': 1 };
-    await to(card, '20');
+    const at = clock();
+    scroll(card, '2026-11-20');
     const [course] = courses();
-    painted = { '2026-11-19': 0.6, '2026-11-20': 1 };
-    played = [];
-    await to(card, '19');
-    expect(days()).toEqual(['20', '19']);
+    // Past where it turns, and half gone.
+    at.now += course.delay + TURN.at + 50;
+    const was = shown('2026-11-19', at.now);
+    expect(was).toBeGreaterThan(0.3);
+    scroll(card, '2026-11-19');
     expect(course.canceled).toBe(true);
-    expect(played[1].frames.map(({ opacity }) => opacity)).toEqual(['0.6', 1]);
+    expect(shown('2026-11-19', at.now)).toBeCloseTo(was, 1);
+    expect(shown('2026-11-19', at.now + 600)).toBe(1);
   });
 
   it('leaves no day dark however fast it goes, and keeps the last ones close behind it', async () => {
@@ -233,13 +326,19 @@ describe('a scroll through days', () => {
     await to(card, '21');
     const [first] = courses();
     expect(first.day).toBe('2026-11-19');
-    first.at = first.delay + TURN.at + 60;
-    painted = { '2026-11-19': 0.4, '2026-11-21': 1 };
-    played = [];
+    vi.spyOn(performance, 'now').mockImplementation(() => first.start + first.delay + TURN.at + 15);
+    const now = performance.now();
+    const was = shown('2026-11-19', now);
+    painted = { '2026-11-21': 1 };
     await to(card, '18');
-    const again = played.find(({ day }) => day === '2026-11-19')!;
-    expect(again.frames.map(({ opacity }) => opacity)).toEqual(['0.4', TURN.grown, 0]);
-    expect(played.some(({ day }) => day === '2026-11-20')).toBe(false);
+    const again = played.filter(({ day }) => day === '2026-11-19');
+    expect(again).toHaveLength(2);
+    expect(shown('2026-11-19', now)).toBeCloseTo(was, 1);
+    const grown = Array.from({ length: 100 }, (_, at) => shown('2026-11-19', now + at * 5));
+    expect(Math.max(...grown)).toBeGreaterThan(0.85);
+    expect(grown[99]).toBeCloseTo(0, 1);
+    // The one after it has yet to turn.
+    expect(played.filter(({ day }) => day === '2026-11-20')).toHaveLength(1);
   });
 
   it('plays the last few alone where a key takes the list to the end of a month', async () => {
@@ -324,7 +423,12 @@ describe('a scroll through days', () => {
       frames.splice(0).forEach((then) => then(began));
       await settle(card, 1);
     };
-    const delays = () => [...new Set(played.splice(0).map(({ delay }) => delay))];
+    // Of the days come to, which set out by it: one left goes on as it is.
+    const delays = () =>
+      played
+        .splice(0)
+        .slice(-1)
+        .map(({ delay }) => delay);
     // Until one has set out, by a scroll that stays on its day: such a frame takes more than twice as long.
     scroll(card, '2026-11-18', 10);
     await frame(40);
@@ -336,7 +440,8 @@ describe('a scroll through days', () => {
     expect(delays()).toEqual([120 + 16]);
     await frame(20);
     scroll(card, '2026-11-21');
-    expect(delays()).toEqual([0.8 * 120 + 16]);
+    // And by 12 ms after the day before at the least.
+    expect(delays()).toEqual([136 - 20 + 12]);
     // A tile is never kept waiting for long.
     await frame(900);
     scroll(card, '2026-11-22');
