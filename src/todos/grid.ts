@@ -24,6 +24,7 @@ import {
   layoutScale,
   placeDateMark,
 } from './date-line';
+import { canDrag, dueAt, dueStart, sendDue } from './grid-move';
 import {
   type AcrossPlan,
   type Box,
@@ -37,7 +38,6 @@ import {
   planGridBand,
   samePlan,
 } from './grid-plan';
-import { canDrag, dueAt, dueStart, sendDue } from './grid-move';
 import type { LaneLabel, TodoGridMove, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { listAvatar } from './list-avatar';
