@@ -342,7 +342,7 @@ describe('where one day’s hours open', () => {
   it('moves nothing under a hand that may move an event, and goes on once it lets go', async () => {
     const { card, top } = await opened();
     const was = top();
-    card.element._edits.heldMove = { started: false };
+    card.element._edits.heldMove = { started: false, times: { allDay: false } };
     vi.setSystemTime(new Date(2026, 2, 16, 11));
     await redraw(card);
     expect(top()).toBe(was);
@@ -942,7 +942,7 @@ describe('a card too low for two hours under its dates and its band', () => {
     const growing = await lowCard({ height: undefined });
     expect(growing.reads().low).toBe(false);
     const { card, resize, reads } = await lowCard({}, FAIRS, 400);
-    card.element._edits.heldMove = { started: false };
+    card.element._edits.heldMove = { started: false, times: { allDay: false } };
     await resize(120);
     expect(reads().low).toBe(false);
     card.element._endGesture();
