@@ -28,7 +28,7 @@ const wider = { full: 0, brief: 0, icon: 0 };
 
 /** Everything in the heading's row besides its dates, in pixels: the arrows, and the button's forms. */
 const NAVIGATION = 80;
-const MODE = { full: 60, brief: 60, icon: 50 } as const;
+const MODE = { full: 60, brief: 60, icon: 50 };
 /** What stands at the row's sides. */
 const CHIP = 60;
 const CHIP_GAP = 5;
@@ -69,6 +69,7 @@ answerNullForFocusElsewhere();
 beforeEach(() => {
   Object.assign(layout, { card: 900, letter: 8, week: 30, weather: 60, arrow: 0, chip: 60 });
   Object.assign(wider, { full: 0, brief: 0, icon: 0 });
+  Object.assign(MODE, { full: 60, brief: 60, icon: 50 });
   startDays();
   const proto = HTMLElement.prototype;
   const rect = proto.getBoundingClientRect;
@@ -152,19 +153,29 @@ describe('the way back from an opened day', () => {
       await resize(card, width);
       return `${row(card)} | ${title(card)}`;
     };
+    const unlined = () => back(card).classList.contains('unlined');
     // The row holds the arrows, the mode button, the title's widest month, then the way back: its
-    // words, the short month's, its arrow alone, and last a line of its own under the title.
+    // words, the short month's, its arrow alone, that without the line after it, and last a row of its
+    // own under the title.
     expect(await at(900)).toBe('March - mode - - | March 2026');
     expect(await at(491)).toBe('March - mode - - | March 2026');
     expect(await at(490)).toBe('Mar - mode - - | March 2026');
     expect(await at(443)).toBe('Mar - mode - - | March 2026');
     expect(await at(442)).toBe('‹ - mode - - | March 2026');
     expect(await at(414)).toBe('‹ - mode - - | March 2026');
-    expect(await at(413)).toBe('‹ - mode - under | March 2026');
-    expect(await at(260)).toBe('‹ - mode - under | March 2026');
+    expect(unlined()).toBe(false);
+    expect(await at(413)).toBe('‹ - mode - - | March 2026');
+    expect(unlined()).toBe(true);
+    expect(await at(393)).toBe('‹ - mode - - | March 2026');
+    expect(await at(392)).toBe('‹ - mode - under | March 2026');
+    expect(unlined()).toBe(false);
+    expect(await at(349)).toBe('‹ - mode - under | March 2026');
+    // Less than the month takes beside the button in words.
+    expect(await at(348)).toBe('‹ - mode tight under | March 2026');
+    expect(await at(260)).toBe('‹ - mode tight under | March 2026');
     // The title takes its short form where Month's does.
-    expect(await at(259)).toBe('‹ - mode - under | Mar 2026');
-    expect(await at(200)).toBe('‹ - mode - under | Mar 2026');
+    expect(await at(259)).toBe('‹ - mode tight under | Mar 2026');
+    expect(await at(200)).toBe('‹ - mode tight under | Mar 2026');
     expect(await at(199)).toBe('‹ - mode tight under | Mar 2026');
     // The other way, the same.
     expect(await at(442)).toBe('‹ - mode - - | March 2026');
@@ -189,14 +200,14 @@ describe('the way back from an opened day', () => {
         stands.set(form, [...(stands.get(form) ?? []), width]);
         if (stands === under) continue;
         // As the stylesheet lays it out: the widest month, its picker's arrow, the way back with the line
-        // after it, the mode button, the arrows with the gap before them, and what the week number may take.
+        // after it or the gap alone, the mode button, the arrows with the gap before them, and what the week number may take.
         const isBrief = back(card).classList.contains('brief');
         const taken =
           (form === 'March' ? 'September 2026' : 'Sep 2026').length * 10 +
           36 +
           24 +
           (isBrief ? 36 : back(card).textContent!.trim().length * layout.letter + 41) +
-          29 +
+          (back(card).classList.contains('unlined') ? 8 : 29) +
           MODE.full +
           8 +
           NAVIGATION +
@@ -210,6 +221,37 @@ describe('the way back from an opened day', () => {
       expect([beside.size > 0, under.has('Mar')]).toEqual([true, true]);
     },
   );
+
+  it('has the mode button give up words for the way back, and its name before the month is cut', async () => {
+    Object.assign(MODE, { full: 130, brief: 90, icon: 40 });
+    layout.arrow = 28.8;
+    const card = await open(TWO);
+    const seen = new Map<string, number[]>();
+    for (let width = 440; width >= 280; width--) {
+      await resize(card, width);
+      if (!title(card).startsWith('Mar ')) continue;
+      const button = card.root.querySelector<HTMLElement>('.mode-button:not(.mode-measure *)')!;
+      const form = button.dataset.form as keyof typeof MODE;
+      const isUnder = row(card).includes('under');
+      const at = `${form} ${isUnder ? 'under' : 'beside'}`;
+      seen.set(at, [...(seen.get(at) ?? []), width]);
+      // The widest month, its picker's arrow, the button, and the arrows with the gap before them. The
+      // row closes up by 20px beside the button's pictogram.
+      const shared = 'Sep 2026'.length * 10 + 36 + 24 + MODE[form] + 8 + NAVIGATION;
+      const back = isUnder ? 0 : 36 + 8;
+      expect(shared + back - (form === 'icon' ? 20 : 0), `${width} ${at}`).toBeLessThanOrEqual(
+        width,
+      );
+    }
+    expect([...seen].map(([at, widths]) => `${at} from ${Math.min(...widths)}`)).toEqual([
+      'brief beside from 363',
+      'full under from 359',
+      'brief under from 319',
+      // So little is left of it there that the way back has room again.
+      'icon beside from 313',
+      'icon under from 280',
+    ]);
+  });
 
   it.each([900, 401, 330, 280, 250, 210])(
     'draws the title Month draws at the same width: %ipx',
