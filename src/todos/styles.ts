@@ -7050,8 +7050,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline: 2px;
     }
 
-    .todo-grid-marker.grid-carried[data-untimed]
-      > :is(.todo-grid-title, .todo-grid-label, .todo-priority),
+    /* In its line all the same, for the ring to stand on. */
+    .todo-grid-marker.grid-carried[data-untimed] > .todo-grid-title {
+      flex: none;
+      inline-size: 0;
+      margin-inline-end: -2px;
+    }
+
+    .todo-grid-marker.grid-carried[data-untimed] > :is(.todo-grid-label, .todo-priority),
     .todo-grid-marker.grid-carried[data-untimed~='bare'] > .todo-line-ring {
       display: none;
     }
