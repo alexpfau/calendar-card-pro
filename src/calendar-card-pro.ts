@@ -69,6 +69,7 @@ import type * as PopoverModel from './interaction/popover-model';
 import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
+import * as StrokeRelease from './interaction/stroke-release';
 import * as Activation from './rendering/activation';
 import { profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
@@ -10366,6 +10367,7 @@ class CalendarCardPro extends LitElement {
   private _handlePointerDown(ev: PointerEvent) {
     // The ripple follows every press that reaches `ha-card`, whatever the card makes of it.
     this._rippleRelease.pressed(ev);
+    StrokeRelease.releasesStroke(ev);
     // A second contact while a new event is drawn has thrown it away already
     // (`_edits._draftSecondContact`), and is no new gesture of its own.
     if (this._edits.heldDraft && ev.pointerId !== this._activePointerId) return;
@@ -10388,7 +10390,8 @@ class CalendarCardPro extends LitElement {
     const path = press?.path;
     // The dates over a single day are buttons, which a finger may swipe over too.
     const onWeek = Activation.startsOnWeek(this._pathOf(ev) ?? [], ev.currentTarget);
-    const onLink = onWeek || this._startsOnRowLink(ev, path);
+    const onMore = Activation.startsOnMore(this._pathOf(ev) ?? [], ev.currentTarget);
+    const onLink = onWeek || onMore || this._startsOnRowLink(ev, path);
     let tapTarget = onLink ? undefined : this._eventTapAt(ev, path);
     // A narrow month's day selects, and so covers whatever its day would otherwise do.
     let monthPick = onLink || tapTarget ? undefined : this._monthPickAt(ev, path);

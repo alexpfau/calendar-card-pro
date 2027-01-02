@@ -251,3 +251,49 @@ it('waits no longer for what a browser dropped of a wheel once it lets go of the
   expect(await wheels(false)).toBe(50);
   expect(await wheels(true)).toBe(0);
 });
+
+it.each([
+  ['drops parts of a pixel, as Safari does', Math.trunc],
+  [
+    'keeps to the screen’s own pixels at a zoom of 125%',
+    (to: number) => Math.round(to * 1.25) / 1.25,
+  ],
+  ['does so on a screen of twice as many', (to: number) => Math.round(to * 2.5) / 2.5],
+])(
+  'leads to the same place from a step under way as from its end, where a browser %s',
+  async (_name, kept) => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    // Lines as tall as a font makes them, so that now and then one ends within a pixel of where it counts as read.
+    let y = 34.59375;
+    const days = Array.from({ length: 40 }, (_day, at) => {
+      const from = y;
+      y += at % 7 === 6 ? 36 : 42.203125;
+      return { key: `day ${at}`, from, to: y };
+    });
+    /** Where three steps end that are so long apart. */
+    const ends = async (apart: number, height: number) => {
+      let top = 0;
+      const area = document.createElement('div');
+      Object.defineProperties(area, {
+        clientHeight: { value: height },
+        scrollHeight: { value: Math.round(y) },
+        scrollTop: { get: () => top, set: (to: number) => (top = kept(to)) },
+      });
+      const scroll = new StepScroll(
+        () => ({ days, top: 34.59375, areLines: true }),
+        () => undefined,
+        () => undefined,
+      );
+      for (let steps = 0; steps < 3; steps += 1) {
+        scroll.step(area, 1);
+        await vi.advanceTimersByTimeAsync(apart);
+      }
+      await vi.advanceTimersByTimeAsync(1000);
+      return top;
+    };
+    for (let height = 300; height < 480; height += 1) {
+      expect(await ends(90, height), `${height}px`).toBe(await ends(1000, height));
+    }
+  },
+);

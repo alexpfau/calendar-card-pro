@@ -279,6 +279,15 @@ describe('Full Month on a card that scrolls on its own', () => {
     expect(await slides(card)).toBe('up');
   });
 
+  it('turns for a finger that begins on “+N more” as well, and opens nothing by it', async () => {
+    const card = await mount();
+    const more = document.createElement('button');
+    more.className = 'month-more';
+    find(card, '.month-day').append(more);
+    await swipe(card, more, LEFT);
+    expect(card._pages.pageRequested).toBe('2026-12-01');
+  });
+
   it('turns nothing for a slanted finger, or for one up or down over the heading', async () => {
     const card = await mount();
     await swipe(card, weeks(card), [80, -80]);

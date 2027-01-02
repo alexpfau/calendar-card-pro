@@ -124,9 +124,15 @@ export class StepScroll {
     private readonly _again: (stepped: Stepped) => void,
   ) {}
 
-  /** Where the list stands, or will once a step under way has ended. */
+  /**
+   * Where the list stands, or will once a step under way has ended. One at rest counts from where it was
+   * put, less than a pixel from where a browser that rounds has it, so that the next step leads to the same
+   * place whether it comes during the last one or after it.
+   */
   private _at(area: HTMLElement): number {
-    return this._area === area && this._aim !== null ? this._aim : area.scrollTop;
+    const { scrollTop } = area;
+    if (this._area !== area) return scrollTop;
+    return this._aim ?? (Math.abs(scrollTop - this._aimed) < 1 ? this._aimed : scrollTop);
   }
 
   /**
@@ -189,7 +195,7 @@ export class StepScroll {
     if (area === this._area) return;
     this.leave();
     this._area = area;
-    this._put = this._stood = area.scrollTop;
+    this._put = this._aimed = this._stood = area.scrollTop;
     const { signal } = this._listens;
     area.addEventListener('scroll', this._scrolled, { passive: true, signal });
     for (const type of HANDS) area.addEventListener(type, this._hand, { passive: true, signal });

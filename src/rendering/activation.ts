@@ -204,6 +204,24 @@ export function startsOnWeek(
 }
 
 /**
+ * Whether an input event started on a button as wide as the days it stands among, which a finger may swipe
+ * over as over those: a month's "+N more", and what happens often in Year's Dates.
+ *
+ * @param path - The input event's composed path, innermost first
+ * @param boundary - Where the walk ends, exclusive
+ * @returns True when the press began there
+ */
+export function startsOnMore(
+  path: ReadonlyArray<EventTarget>,
+  boundary: EventTarget | null,
+): boolean {
+  const end = path.indexOf(boundary as EventTarget);
+  return path
+    .slice(0, end < 0 ? path.length : end)
+    .some((node) => (node as Element).matches?.('.month-more, .month-day-list-more, .year-often'));
+}
+
+/**
  * The class every to-do target carries (a check cell, a details button, a dense line, a marker,
  * "+N more"), so a press on one is its own as a row link's is: it never falls through to a
  * day-add, Grid's drag or the card's action (spec §4.1).

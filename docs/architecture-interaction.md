@@ -79,6 +79,10 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   the finger's to take along. A clear flick, `UI.SWIPE_MIN_DISTANCE` within `TIMING.FLICK`, turns it at once, a slower one as
   it lifts, until which it may be taken back, and a touch turns once (`SwipeController._flicks`). One that goes up or
   down first is the scroll's for the rest of the touch.
+- **What a finger came down on goes dark once it is a stroke.** A browser keeps `:active` for as long as the finger is
+  down, and no script ends it, so an event would stay lit through the page it turns. Once the finger has moved
+  `UI.POINTER_MOVE_TOLERANCE`, or the browser scrolls, the item draws its press in no color until the next press or key
+  (`interaction/stroke-release.ts`).
 - **Full Month turns for a finger up or down as well.** Where the card
   scrolls on its own (`MonthController.swipesDown`: a height of its own, full size or a panel view;
   on a phone only a height its author gave it, a `card_height` or a Sections slot's `rows`), and its
