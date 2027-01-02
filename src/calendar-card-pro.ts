@@ -10431,6 +10431,7 @@ class CalendarCardPro extends LitElement {
     }
 
     this._activePointerId = ev.pointerId;
+    this._hearsEndElsewhere(ev);
     this._pointerStart = { x: ev.clientX, y: ev.clientY };
     this._pointerMoved = false;
     this._holdTriggered = false;
@@ -11104,6 +11105,32 @@ class CalendarCardPro extends LitElement {
     if (at && event instanceof Element && this._yearDays) this._year.yearFocusUnder(event, at);
   }
 
+  /** Hears a finger's end that never comes to the card, until the gesture is over. */
+  private _endHeard?: AbortController;
+
+  /**
+   * Ends a finger's gesture where its end passes the card by, as what it went down on may leave the card
+   * with a month that turns under it. Without that, the next finger would be taken for a second one.
+   *
+   * @param down - Its pointer-down
+   */
+  private _hearsEndElsewhere(down: PointerEvent): void {
+    this._endHeard?.abort();
+    const pressed = down.composedPath?.()[0];
+    if (down.pointerType !== 'touch' || !pressed) return;
+    this._endHeard = new AbortController();
+    const options = { capture: true, signal: this._endHeard.signal };
+    const ends = (ev: Event): void => {
+      const { pointerId } = ev as PointerEvent;
+      if (pointerId !== this._activePointerId || ev.composedPath().includes(this)) return;
+      this._endGesture();
+    };
+    for (const target of new Set([window, pressed])) {
+      target.addEventListener('pointerup', ends, options);
+      target.addEventListener('pointercancel', ends, options);
+    }
+  }
+
   /**
    * Handle pointer cancel events to clean up an aborted gesture
    */
@@ -11125,6 +11152,7 @@ class CalendarCardPro extends LitElement {
    * lifted an event to move it, which guards that event's click however it ends (`_edits.endMove`).
    */
   private _endGesture(): void {
+    this._endHeard?.abort();
     if (this._holdTimer) {
       clearTimeout(this._holdTimer);
       this._holdTimer = null;
