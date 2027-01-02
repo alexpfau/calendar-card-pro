@@ -125,6 +125,11 @@ const all = (selector: string) => [...card.shadowRoot!.querySelectorAll<HTMLElem
 const text = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 /** The to-do a drag draws, if any. */
 const carried = () => all('.grid-new-event .todo-cal')[0];
+/** What the stylesheet draws after the title of what a drag carries: when it would be due. */
+const says = () =>
+  all('.grid-new-event[data-lifted]')[0]?.style.getPropertyValue(
+    '--calendar-card-grid-carried-time',
+  );
 /** A to-do's own pill or marker, never the one a drag draws. */
 const own = (title: string) =>
   all('.todo-grid-pill, .todo-grid-marker').find(
@@ -202,7 +207,8 @@ describe('a to-do with a time', () => {
   it('is carried by quarter hours and days, saved where it is let go, and put back by Undo', async () => {
     await mount();
     await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(15, 2)]);
-    expect(text(carried())).toBe('Pick up the parcel · 14:55');
+    expect(text(carried())).toBe('Pick up the parcel');
+    expect(says()).toBe('"14:55"');
     expect(all('.grid-day-plane').findIndex((plane) => plane.contains(carried()))).toBe(2);
     expect(own('parcel').getAttribute('data-move-origin')).toBe('lifted');
     expect(sent()).toEqual([]);
@@ -244,11 +250,11 @@ describe('a to-do with a time', () => {
   it('stays in the hours drawn, wherever in it the finger took it', async () => {
     await mount();
     await lift('parcel', [X(1), Y(14, 30)], [X(1), Y(7)]);
-    expect(text(carried())).toContain('· 7:10');
+    expect(says()).toBe('"7:10"');
     point(haCard(), 'pointermove', [X(1), Y(14, 30)]);
     await letGo([X(1), Y(14, 30)]);
     await lift('parcel', [X(1), Y(14)], [X(1), Y(21, 59)]);
-    expect(text(carried())).toContain('· 21:55');
+    expect(says()).toBe('\"21:55\"');
     await letGo([X(1), Y(21, 59)]);
     expect(sent()).toEqual([{ item: 'parcel', due_datetime: '2026-06-18T21:55:00+00:00' }]);
   });
@@ -268,7 +274,7 @@ describe('a to-do with a time', () => {
     point(own('parcel'), 'pointerdown', [X(1), Y(14, 15)], 'mouse');
     point(haCard(), 'pointermove', [X(1), Y(16, 15)], 'mouse');
     await settle([card]);
-    expect(text(carried())).toContain('16:10');
+    expect(says()).toBe('"16:10"');
     await letGo([X(1), Y(16, 15)]);
     expect(sent()).toEqual([{ item: 'parcel', due_datetime: '2026-06-18T16:10:00+00:00' }]);
   });

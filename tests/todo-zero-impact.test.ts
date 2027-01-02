@@ -274,6 +274,11 @@
  * An open editor's labels, its switch's row and its Start and End's shared columns, the location's
  * place in its tile and the closed row's chevron right to left (backlog item 934) change only the
  * event popover's stylesheet fingerprint.
+ *
+ * What a press in Grid holds being ringed in its own color and saying when it starts (backlog item
+ * 1161) changes only the card's stylesheet fingerprint, including in `reconfigured-from-a-list`: no
+ * record here holds a press. So does an event's text that keeps clear of a to-do's circle in a narrow
+ * lane (backlog item 1160), which takes a to-do.
  */
 
 import { readFileSync } from 'node:fs';

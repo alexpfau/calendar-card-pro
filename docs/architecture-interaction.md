@@ -92,7 +92,10 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   the events and the to-dos keep their places while it is drawn (backlog item 1128).
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
   and `groupEventsByDay` (`_newEventByDay`), so it looks like the real event, inside an element the
-  structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own
+  structure observer skips (`NEW_EVENT_HOST_CLASS`). While a press holds it, and a to-do's marker
+  or pill alike, that element carries `data-lifted`, by which the stylesheet rings it in its own
+  color and floats it over the now line, and the start time as a CSS string (`_sayStart`), drawn
+  after the title of a to-do and of a block its fit left no time row (`_markUntimed`). After a save it stays until the save's own
   refresh brings the real event (`_newArrived`).
 
 ### Clicks & Focus

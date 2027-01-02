@@ -484,6 +484,50 @@ export function fittedGridDetailLines(
   return currentLines - Math.max(0, Math.ceil(mustRecoverPx / lineHeightPx));
 }
 
+/** When what a press in Grid holds starts, as a CSS string on what it is drawn into. */
+const CARRIED_TIME = '--calendar-card-grid-carried-time';
+
+/** How large that is drawn, as a share of its own size. */
+const CARRIED_SCALE = '--calendar-card-grid-carried-scale';
+
+/**
+ * Whether a title beside the time a press says has no room for a letter and its ellipsis. By boxes, as
+ * one beside a label stands in its line as text does, which has no width of its own to read.
+ *
+ * @param title - The title
+ * @returns Whether it is cut down to less
+ */
+function isCrowdedOut(title: HTMLElement): boolean {
+  const line = title.parentElement!;
+  const own = title.getBoundingClientRect();
+  const around = line.getBoundingClientRect();
+  const room = Math.min(own.right, around.right) - Math.max(own.left, around.left);
+  const isCut = title.scrollWidth > title.clientWidth || own.width > room + 1;
+  const letters = 1.5 * parseFloat(getComputedStyle(title).fontSize);
+  const scale = line.offsetWidth > 0 ? around.width / line.offsetWidth : 1;
+  return isCut && room < letters * scale;
+}
+
+/**
+ * Draws the time a press says smaller where even alone it is wider than its line.
+ *
+ * @param line - What it stands on, alone
+ * @param sized - What its size is written on
+ * @param scale - The size it has, as a share of its own
+ */
+function fitCarriedTime(line: HTMLElement, sized: HTMLElement, scale: number): void {
+  const room = line.clientWidth;
+  const taken = line.scrollWidth;
+  if (taken <= room) return;
+  const { paddingInlineStart, paddingInlineEnd, fontSize } = getComputedStyle(line);
+  const start = parseFloat(paddingInlineStart) || 0;
+  const free = room - start - (parseFloat(paddingInlineEnd) || 0);
+  // Half its size at the least, and large text down to one still read.
+  const least = Math.min(0.5, 10 / parseFloat(fontSize)) || 0.5;
+  const share = Math.max(least, Math.floor((100 * free) / (taken - start)) / 100);
+  sized.style.setProperty(CARRIED_SCALE, String(scale * share));
+}
+
 /**
  * The disclosed grid detail rows, most expendable first, and how each one may be shortened.
  *
@@ -8949,6 +8993,7 @@ class CalendarCardPro extends LitElement {
     // Every pass starts with the gap in, so the title is measured the same way whatever the
     // last pass decided. The hand-back below would correct the outcome anyway, not the reads.
     for (const block of pending) {
+      block.removeAttribute('data-untimed');
       delete block.dataset.gridTitleGap;
       delete block.dataset.gridTitleAlone;
     }
@@ -9107,6 +9152,7 @@ class CalendarCardPro extends LitElement {
       const resumed = GridTitleFit.gridTitlesToRemeasure(titles);
       if (resumed.length) this._measureTitleScroll(resumed);
       this._titleMotion?.refresh();
+      this._markUntimed(pending);
     } finally {
       // Two frames: layout from the class toggle, then the RO notifications that follow it.
       if (this._gridDisclosureReleaseRaf !== null) {
@@ -11656,13 +11702,10 @@ class CalendarCardPro extends LitElement {
             GridUtils.computeNowLinePct(now, band) !== null
               ? GridUtils.minutesFromMidnight(now)
               : null;
-          const raised = this._coversAnEvent(
-            plane,
-            extent.startMin,
-            extent.endMin,
-            band,
-            lane?.key,
-          );
+          // What a press holds stands on a ground of its own wherever it is.
+          const raised =
+            (!shown.saved && !shown.inPopover) ||
+            this._coversAnEvent(plane, extent.startMin, extent.endMin, band, lane?.key);
           wanted.set(
             plane,
             GridRender.renderNewTimedEvent(
@@ -11696,13 +11739,96 @@ class CalendarCardPro extends LitElement {
       } else {
         litRender(template, host, { host: this });
       }
-      // While a drag carries an event it floats over the now line (.grid-new-event).
-      host.toggleAttribute('data-lifted', !!(shown.moving ?? shown.todo) && !shown.saved);
+      // While a press holds it, drawing or moving it, it floats over the now line, ringed in its own
+      // color, and says when it starts where it has no time row (.grid-new-event).
+      host.toggleAttribute('data-lifted', !shown.saved && !shown.inPopover);
+      this._sayStart(host, holder, shown.times);
       // Home Assistant has taken what it stands for.
       host.toggleAttribute('data-written', shown.writeGeneration !== undefined);
+      this._fitCarriedTodo(host);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
+  }
+
+  /**
+   * Hands the stylesheet when what a press holds starts, which a block too short for a time row
+   * draws after its title (`_markUntimed`), and a to-do's marker, which has none, always: on the
+   * day it starts on alone, and never for one without a time, which the all-day band holds.
+   *
+   * @param host - What it is drawn into
+   * @param holder - The day's plane, or the all-day band
+   * @param times - Its times
+   */
+  private _sayStart(host: HTMLElement, holder: Element, times: Times.EventTimes): void {
+    const slot = Activation.daySlotOn(holder.parentElement);
+    const here =
+      slot?.kind === 'time' &&
+      GridDraft.dayOf(slot.timestamp) === GridDraft.dayOf(times.start.getTime());
+    const config = this.effectiveConfig;
+    const words = FormatUtils.formatTime(
+      times.start,
+      FormatUtils.resolveTimeFormat24h(config, this.safeHass),
+      config.time_two_digit_hours,
+      this.effectiveLanguage,
+    );
+    if (here && !times.allDay) host.style.setProperty(CARRIED_TIME, JSON.stringify(words));
+    else host.style.removeProperty(CARRIED_TIME);
+  }
+
+  /**
+   * Marks the blocks a press holds whose fit left them no time row, for the stylesheet to draw when
+   * they start after their titles. Once they are fitted, so the title was given the whole line; it
+   * gives way to the time then, cut with its ellipsis.
+   *
+   * @param blocks - The blocks just fitted
+   */
+  private _markUntimed(blocks: Iterable<HTMLElement>): void {
+    const held = [...blocks].filter((block) => block.parentElement?.matches('[data-lifted]'));
+    const untimed = held.map(
+      (block) => !block.querySelector('.time-actual')?.getClientRects().length,
+    );
+    const late = held.filter((_, index) => untimed[index]);
+    for (const block of late) {
+      // The time takes the size the title was fitted at.
+      const title = block.querySelector<HTMLElement>('.summary');
+      block.style.setProperty(
+        CARRIED_SCALE,
+        title?.style.getPropertyValue('--calendar-card-grid-title-scale') || '1',
+      );
+      block.dataset.untimed = '';
+    }
+    // A title left no room for a letter and its ellipsis gives way whole.
+    const alone = late.filter((block) => {
+      const title = block.querySelector<HTMLElement>('.event-title');
+      return title !== null && isCrowdedOut(title);
+    });
+    for (const block of alone) block.dataset.untimed = 'alone';
+    for (const block of alone) {
+      const line = block.querySelector<HTMLElement>('.summary-row');
+      if (!line || line.scrollWidth <= line.clientWidth) continue;
+      block.dataset.untimed = 'alone bare';
+      fitCarriedTime(line, block, Number.parseFloat(block.style.getPropertyValue(CARRIED_SCALE)));
+    }
+  }
+
+  /**
+   * The same for a to-do's marker, whose time always stands after its title: too narrow for both, it
+   * keeps its ring and the time, then the time alone, then that smaller.
+   *
+   * @param host - What it is drawn into
+   */
+  private _fitCarriedTodo(host: HTMLElement): void {
+    const marker = host.querySelector<HTMLElement>('.todo-grid-marker.grid-carried');
+    const title = marker?.querySelector<HTMLElement>('.todo-grid-title');
+    if (!marker || !title) return;
+    marker.removeAttribute('data-untimed');
+    marker.style.removeProperty(CARRIED_SCALE);
+    if (!isCrowdedOut(title)) return;
+    marker.dataset.untimed = 'alone';
+    if (marker.scrollWidth <= marker.clientWidth) return;
+    marker.dataset.untimed = 'alone bare';
+    fitCarriedTime(marker, marker, 1);
   }
 
   /**

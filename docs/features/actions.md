@@ -162,7 +162,7 @@ title. There is no option of its own.
 
 The block starts as an hour from the quarter hour you pressed. Drag down to move its end, up to
 move its start, or sideways to run it across days, in quarter-hour steps. It looks as the event
-will once saved, in its calendar's colors. Let go and the popover opens beside it with those
+will once saved, in its calendar's colors, outlined while you draw. Let go and the popover opens beside it with those
 times, ready for a title; the block follows what you change there. Escape throws it away, while
 you draw or once the popover is open, and so do Cancel, Back and a press outside the popover.
 

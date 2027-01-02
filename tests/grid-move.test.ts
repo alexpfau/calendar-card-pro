@@ -329,6 +329,76 @@ describe('moving an event in a grid by drag', () => {
     expect(bodies(card)[1].textContent).toContain('Dentist');
   });
 
+  it('says when it starts after its title, where its block has no room for its time row', async () => {
+    const { card } = await mount(DETAILS);
+    const said = () =>
+      all(card, '.grid-new-event')[0].style.getPropertyValue('--calendar-card-grid-carried-time');
+    // No layout here: whether the fit left the block a time row, and how wide its title is.
+    let rows = 1;
+    const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return { length: this.matches('.time-actual') ? rows : 1 } as DOMRectList;
+    });
+    let room = 90;
+    let line = 200;
+    const title = (property: string, width: () => number) =>
+      vi.spyOn(HTMLElement.prototype, property as never, 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.event-title') ? width() : line;
+      } as never);
+    const refit = () =>
+      (
+        card as unknown as { _applyGridDisclosureSafety(blocks: HTMLElement[]): void }
+      )._applyGridDisclosureSafety(all(card, '.grid-new-event > .grid-event'));
+    const untimed = () => all(card, '.grid-new-event > .grid-event')[0].dataset.untimed;
+
+    const dentist = block(card, 'Dentist');
+    pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+    pointer(dentist, 'pointermove', X(0), Y(14, 50));
+    expect(said()).toBe('"14:15"');
+    pointer(dentist, 'pointermove', X(1), Y(16, 37));
+    expect(said()).toBe('"16:00"');
+    const widths: Array<{ mockRestore(): void }> = [
+      title('clientWidth', () => room),
+      title('scrollWidth', () => 90),
+    ];
+    const boxes = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(0, 0, this.matches('.event-title') ? room : line, 20);
+      });
+    refit();
+    expect(untimed()).toBeUndefined();
+    rows = 0;
+    refit();
+    expect(untimed()).toBe('');
+    // No room for a letter beside the time: the title gives way whole.
+    room = 4;
+    refit();
+    expect(untimed()).toBe('alone');
+    // No room even for the time: the bar goes too, then it is drawn smaller.
+    widths.push(
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.summary-row') ? 50 : 90;
+      }),
+    );
+    line = 40;
+    refit();
+    expect(untimed()).toBe('alone bare');
+    expect(
+      all(card, '.grid-new-event > .grid-event')[0].style.getPropertyValue(
+        '--calendar-card-grid-carried-scale',
+      ),
+    ).toBe('0.8');
+    // The blocks the grid draws itself are never marked.
+    expect(all(card, '[data-untimed]')).toHaveLength(1);
+    for (const spy of [rects, boxes, ...widths]) spy.mockRestore();
+  });
+
   it('moves on a card that leaves the event tap at its default, which opens the popover', async () => {
     const { card, writes } = await mount({});
     drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(0), Y(11, 30)]);

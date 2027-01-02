@@ -545,6 +545,125 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mores(card)).toEqual([]);
   });
 
+  // Anna's lane is half of a day of 150 px, and a circle with its gaps 26.
+  it.each([
+    {
+      name: 'starting with the event',
+      event: ['13:00', '15:00'],
+      dues: ['13:00'],
+      expected: ['Piano 0-50', 'Post 33-50'],
+      text: { under: '23px', middle: '11px' },
+    },
+    {
+      name: 'just before it',
+      event: ['13:00', '15:00'],
+      dues: ['12:50'],
+      expected: ['Piano 0-50', 'Post 33-50'],
+      text: { under: '13px', middle: '11px' },
+    },
+    {
+      name: 'less than a line into it',
+      event: ['13:00', '15:00'],
+      dues: ['13:15'],
+      expected: ['Piano 0-50', 'Post 33-50'],
+      text: { under: '38px', middle: '26px' },
+    },
+    {
+      name: 'two at a time',
+      event: ['13:00', '15:00'],
+      dues: ['13:00', '13:00'],
+      expected: ['Piano 0-50', 'Post 15-33', 'Post 33-50'],
+      text: { under: '23px', middle: '11px' },
+    },
+    {
+      name: 'beside one no taller',
+      event: ['13:00', '13:30'],
+      dues: ['13:00'],
+      expected: ['Piano 0-50', 'Post 33-50'],
+      text: 'beside',
+    },
+    {
+      name: 'more than max_simultaneous_events, as a count',
+      event: ['13:00', '15:00'],
+      dues: ['13:00', '13:00'],
+      most: 1,
+      expected: ['Piano 0-38', '+2 38-50'],
+    },
+    {
+      name: 'further down, where it covers no title',
+      event: ['13:00', '15:00'],
+      dues: ['13:00', '14:00'],
+      expected: ['Piano 0-50', 'Post 33-50', 'Post 3-50'],
+      text: { under: '23px', middle: '11px', ends: '0.5' },
+    },
+  ])(
+    'leaves an event its place and its title in a narrow lane, $name',
+    async ({ event: [from, to], dues, most = 3, expected, text: wanted }) => {
+      unlayOut = layOutGrid();
+      moreEvents = [timed(ANNA, 'Piano', '2026-06-19', from, to)];
+      lists = {
+        [CHORES]: dues.map((due, at) => pushed(`p${at}`, 'Post', { due: `2026-06-19T${due}:00Z` })),
+        [SHOPPING]: [],
+      };
+      for (const overlap_layout of ['cascade', 'columns']) {
+        const card = await mount({
+          lanes: true,
+          entities: [{ entity: ANNA, label: 'A' }, BEN],
+          todo_lists: [{ entity: CHORES, lane: ANNA }],
+          time_grid: { overlap_layout, max_simultaneous_events: most },
+        });
+        expect(shares(card, 2), overlap_layout).toEqual(expected);
+        const piano = $$(card, '.grid-event').find((each) => text(each).includes('Piano'))!;
+        const set = (name: string) => piano.style.getPropertyValue(`--calendar-card-grid-${name}`);
+        if (wanted === 'beside') {
+          expect(piano.classList.contains('grid-event-beside-todo')).toBe(true);
+          expect(piano.querySelector('.grid-event-disclosure .calendar-label')).toBeNull();
+        } else if (typeof wanted === 'object') {
+          expect([set('text-under'), set('todo-middle')]).toEqual([wanted.under, wanted.middle]);
+          expect(set('text-block-ratio')).toBe(wanted.ends ?? '');
+          // Its label stands beside the circle, and no longer leads the title.
+          expect(text(piano.querySelector('.grid-event-lead'))).toBe('A');
+          expect(piano.querySelector('.summary .calendar-label')).toBeNull();
+        }
+        card.remove();
+      }
+    },
+  );
+
+  it.each(['cascade', 'columns'])(
+    'keeps events of no length at one minute side by side on a day with a to-do, in a %s',
+    async (overlap_layout) => {
+      unlayOut = layOutGrid();
+      moreEvents = [
+        timed(ANNA, 'Bins', '2026-06-19', '13:00', '13:00'),
+        timed(BEN, 'Pills', '2026-06-19', '13:00', '13:00'),
+      ];
+      lists = { [CHORES]: [pushed('p', 'Post', { due: '2026-06-19T16:00:00Z' })], [SHOPPING]: [] };
+      const card = await mount({ time_grid: { overlap_layout } });
+      const bins = overlap_layout === 'cascade' ? 'Bins 0-100' : 'Bins 0-50';
+      expect(shares(card, 2)).toEqual([bins, 'Pills 50-100', 'Post 0-100']);
+    },
+  );
+
+  it.each(['cascade', 'columns'])(
+    'leaves a narrow lane its event where a to-do takes the one place it has, in a %s',
+    async (overlap_layout) => {
+      unlayOut = layOutGrid();
+      moreEvents = [timed(ANNA, 'Piano', '2026-06-19', '13:00', '15:00')];
+      lists = { [CHORES]: [pushed('p', 'Post', { due: '2026-06-19T12:50:00Z' })], [SHOPPING]: [] };
+      const inLanes = (lanes: boolean) =>
+        mount({
+          lanes,
+          entities: [ANNA, BEN],
+          todo_lists: [{ entity: CHORES, lane: ANNA }],
+          time_grid: { overlap_layout, max_simultaneous_events: 1 },
+        });
+      expect(shares(await inLanes(true), 2)).toEqual(['Piano 0-50', 'Post 33-50']);
+      // A whole day has room for its title beside another, so there the cap counts it as ever.
+      expect(shares(await inLanes(false), 2)).toEqual(['+1 75-100', 'Post 0-75']);
+    },
+  );
+
   it('lays a short event out as tall as it is drawn beside a to-do, and as it lasts elsewhere', async () => {
     unlayOut = layOutGrid();
     // Five minutes drawn 14 px tall, at a pixel a minute: to 9:14, past the to-do's start.

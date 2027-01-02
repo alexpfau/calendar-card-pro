@@ -26,7 +26,7 @@ import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar }
 import type { DayTodo } from './project';
 import { pressedRing, ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
-import { countNumber, timeText } from './text';
+import { countNumber } from './text';
 import { Zone } from './zone';
 import type {
   TodoGridHours,
@@ -74,12 +74,14 @@ interface Scale {
   readonly minutesPerPx: number;
   /** An hour rule's thickness in pixels. */
   readonly rulePx: number;
+  /** How wide a day is drawn, in whole pixels. */
+  readonly dayPx: number;
   /** A marker's height in pixels, by its list's scale. */
   readonly heights: ReadonlyMap<number, number>;
 }
 
-/** The defaults' scale, until the page is measured: an hour of 48 px and a rule of one. */
-const ASSUMED: Scale = { minutesPerPx: 60 / 48, rulePx: 1, heights: new Map() };
+/** The defaults' scale, until the page is measured: an hour of 48 px, a rule of one and a wide day. */
+const ASSUMED: Scale = { minutesPerPx: 60 / 48, rulePx: 1, dayPx: Infinity, heights: new Map() };
 
 /** The most a pixel reading may differ and be taken for the same. */
 const SAME_PX = 0.05;
@@ -220,10 +222,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   const marks = (days: TodoGridInput['days'], hours: TodoGridHours): TodoGridMarks => {
     const drawn = days as ReadonlyArray<CalendarDay | undefined>;
-    const { minutesPerPx, rulePx } = scaleOf(drawn.find(Boolean)?.session);
+    const { minutesPerPx, rulePx, dayPx } = scaleOf(drawn.find(Boolean)?.session);
     return {
       minutesPerPx,
       rulePx,
+      dayPx,
       days: drawn.map((day) => {
         const slotted = day ? timedOf(day.session, day, hours).slotted : [];
         return day && slotted.length
@@ -273,7 +276,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
    */
-  const face = (session: Session, todo: DayTodo, labeled: boolean, extra?: string) => {
+  const face = (session: Session, todo: DayTodo, labeled: boolean) => {
     // An assigned shared to-do's faces take its list's label (backlog item 817, decision D11).
     const who = drawsPeople(session.model()) ? assigneesShown(session, todo.list, todo.row) : [];
     // The faces take the avatar's place, and the list's own label follows either.
@@ -290,8 +293,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // One binding after the ring, so a pill or marker without a label keeps its markup.
     return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
-      }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
-      >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
+      }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span>`;
   };
 
   /**
@@ -604,7 +606,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /**
    * A to-do a drag carries, as a pill or a marker draws it, but nothing in it takes a press: the
-   * card paints it over what is beneath (`.grid-new-event`).
+   * card paints it over what is beneath, rings it and says its time (`.grid-new-event`).
    */
   const carried = (
     session: Session,
@@ -612,13 +614,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     todo: DayTodo,
     input: TodoGridInput,
     place = '',
-    time?: string,
   ) =>
     html`<div
-      class=${classesOf(base, todo, false)}
+      class=${`${classesOf(base, todo, false)} grid-carried`}
       style=${`${place}--calendar-card-todo-ring: ${todo.list.ring}${scaledText(todo, input)}`}
     >
-      ${face(session, todo, input.showLabels, time)}
+      ${face(session, todo, input.showLabels)}
     </div>`;
 
   const lift = (session: Session, press: PointerEvent): TodoGridMove | undefined => {
@@ -657,9 +658,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const lane = input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '');
         const place = input.place(column, Zone.hours(at) * 60 + Zone.minutes(at), lane);
         if (!place) return nothing;
-        const time = ` · ${timeText(at.getTime(), session.clock())}`;
         return html`<div class="todo-grid-at" style=${placeText(session, todo, place)}>
-          ${carried(session, 'todo-grid-marker', todo, input, '', time)}
+          ${carried(session, 'todo-grid-marker', todo, input)}
         </div>`;
       },
       open: () => h.open(session, todo, element, false),
@@ -777,7 +777,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // each list's scale, and how many minutes that is, where the hours stretch or shrink.
     const boxes = [...root.querySelectorAll<HTMLElement>('.todo-grid-probe-box')];
     const body = container.querySelector<HTMLElement>(':scope > .grid-day-body');
-    const hours = body ? laid(body.getBoundingClientRect()).height : 0;
+    const plane = body && laid(body.getBoundingClientRect());
+    const hours = plane?.height ?? 0;
     if (body && boxes.length > 0 && hours > 0) {
       watched.push(body, ...root.querySelectorAll(PROBES));
       const tall = (element: Element) => laid(element.getBoundingClientRect()).height;
@@ -785,6 +786,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const scaleNow: Scale = {
         minutesPerPx: (input.endMin - input.startMin) / hours,
         rulePx: rule ? tall(rule) : 0,
+        dayPx: Math.round(plane!.width),
         heights: new Map(boxes.map((box) => [Number(box.dataset.scale), tall(box)])),
       };
       if (!sameScale(state.scale, scaleNow, hours)) {
@@ -867,6 +869,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const sameScale = (was: Scale, now: Scale, hours: number) =>
     Math.abs(was.minutesPerPx / now.minutesPerPx - 1) * hours < SAME_PX &&
     Math.abs(was.rulePx - now.rulePx) < SAME_PX &&
+    was.dayPx === now.dayPx &&
     [...now.heights].every(
       ([scale, height]) =>
         Math.abs((was.heights.get(scale) ?? markerHeight(ASSUMED_FONT_PX * scale)) - height) <

@@ -233,6 +233,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   80: ['903cf8ae6ceae3eb'],
   // Grid lays its timed to-dos out among its events (backlog item 1160).
   81: ['2c01a7fddbe3d14c'],
+  // Where a day is narrow, its to-dos leave its events' titles their room (backlog item 1160).
+  82: ['71b9c1a7801d40d2'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
