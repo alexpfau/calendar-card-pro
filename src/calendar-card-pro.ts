@@ -11570,20 +11570,6 @@ class CalendarCardPro extends LitElement {
    * (`_openBandForNew`).
    */
   private _paintNew(): void {
-    this._paintNewBlocks();
-    this._newBlocksMoved();
-  }
-
-  /**
-   * Grid's to-dos stay where they stood while the new event's block is drawn, so they are placed
-   * again once it goes, which happens outside the card's update (spec §4.4).
-   */
-  private _newBlocksMoved(): void {
-    if (this._todoDays && !this._newHosts.size) this._todos?.gridPreviewed?.(this._todoHost);
-  }
-
-  /** The new event's blocks as `_paintNew` paints them. */
-  private _paintNewBlocks(): void {
     const shown = this._newShown;
     if (!shown || shown.aside) {
       this._clearNewDrawing();
@@ -11836,7 +11822,6 @@ class CalendarCardPro extends LitElement {
     this._newShown = null;
     this._markMoveOrigin();
     this._openBandForNew(false);
-    this._newBlocksMoved();
   }
 
   /**
@@ -17341,6 +17326,10 @@ class CalendarCardPro extends LitElement {
    * @returns The button and its day, or null where the event is drawn or is not Grid's to count
    */
   private _gridRingMore(): { button: HTMLElement; day: Date } | null {
+    // A timed event behind a "+N" strip, on a day whose strips open its panel.
+    const strip = this.renderRoot.querySelector<HTMLElement>('button[data-search-ring]');
+    const slot = strip && Activation.daySlotOn(strip.closest('.grid-day-body')!);
+    if (slot && 'timestamp' in slot) return { button: strip, day: new Date(slot.timestamp) };
     const at = this._searchRingGridDay;
     if (!at || this.renderRoot.querySelector('.search-ring')) return null;
     // Its grid column, after the hour axis (`renderBandMore`).

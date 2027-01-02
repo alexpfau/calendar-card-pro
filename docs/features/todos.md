@@ -129,8 +129,7 @@ profiles:
 In List and Columns, a to-do in a [lane](#in-a-profiles-lane) its profile holds alone leaves its
 avatar to the lane's header, as an event does, and keeps its own label. In a lane several profiles
 share, each to-do keeps its avatar and label. Grid draws no lane header, so its pills and markers
-keep both. Where Grid draws two or more lists' to-dos as one marker, such as **Feed the cat · +1
-more**, the marker carries neither.
+keep both.
 :::
 
 ### Putting a List With a Calendar
@@ -358,12 +357,13 @@ todos:
   on the day it was due.
 - Grid puts a to-do with a date alone in the all-day band, in a row its all-day events leave free,
   as tall as the band's banners so the band keeps its height, and one with a time at that time,
-  wherever no event is drawn, lined up with an event starting then and with its lane's events.
-  To-dos that would touch are drawn
-  as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted in the day's
-  **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
-  day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
-  last line. Where the band has no row for today's overdue count, Grid puts the count beside
+  lined up with an event starting then. It shares the width with events and other to-dos at that
+  time [as events do](/features/grid-view#overlapping-events), within its lane on a card with
+  lanes. What more than `max_simultaneous_events` leaves out is counted in the narrow **+N** strip
+  beside them, which opens the day's panel. A to-do outside the hours Grid shows, or one with a
+  date alone the band has no row for, is counted in the day's **+N more** in the all-day band, with
+  the all-day events it has no row for, and opens the panel too; it takes the lowest row the day
+  leaves free, or its last, as Month's takes a day's last line. Where the band has no row for today's overdue count, Grid puts the count beside
   today's day number, above the month when shown. Checking off the last overdue to-do empties
   today's band row for it, and the row keeps its height until a to-do on a day Grid shows is added,
   removed or moved, so Grid's events never shift for a check-off. A count a reopen brings back is
@@ -408,9 +408,10 @@ On lists that store dates, a due at exactly `23:59:59` in the card's
 a time because some lists use that timestamp to mean the whole day.
 
 In Grid, a to-do is counted in its day's **+N more** rather than drawn when its time is outside the
-hours Grid shows, when an event is drawn there, or when the all-day band is full for a to-do with a
-date alone. Its time decides where it goes; Grid never moves it, and moves an event only into the
-day's **+N more**, where the band's last row is an all-day event's and the day needs it for one.
+hours Grid shows, or when the all-day band is full for a to-do with a date alone. One at the same
+time as more than `max_simultaneous_events` allows is counted in the **+N** strip there. Where the
+band's last row is an all-day event's and the day needs it for its **+N more**, that event is
+counted there too.
 :::
 
 ::: details When a To-do Shows Twice
@@ -1735,7 +1736,7 @@ toolbar:
 - Picking a to-do closes search and highlights and focuses its row, without opening details.
   The card goes to its list in the To-dos view if offered, then falls back to the sidebar's Lists
   mode, or to the calendar day that shows it. A day that holds it only behind **+N more**, or
-  in Grid inside a marker that gathers several, opens its Day Panel with the to-do highlighted
+  in Grid in a **+N** strip among the hours, opens its Day Panel with the to-do highlighted
   there. A completed result is revealed in the list too. Pressing or typing anything before it
   appears lets the pick go, so focus stays where you put it.
   The sidebar returns to its usual rows when the highlight ends or you open search again.

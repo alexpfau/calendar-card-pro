@@ -1,25 +1,17 @@
 /**
- * Where Grid's to-dos go (spec §4.4), once its events are laid out: date-only to-dos as pills in
- * the all-day band's free rows, timed ones as one-line markers at their due minute wherever the
- * drawn events leave room. Pure, and free of Lit and of the page, so it is tested on its own.
+ * Which rows of the all-day band Grid's to-dos take (spec §4.4): date-only ones as pills in the rows
+ * its banners leave free, and the day's "+N more". Pure, and free of Lit and of the page, so it is
+ * tested on its own.
  *
  * Events are placed first and never move. A pill takes a band row no banner holds in its day's
- * column, and may open rows up to `allday_band_max_rows`, as one more all-day event would. A marker
- * is drawn only where its hit area, its box and a pixel above and below, meets no drawn event: the
- * rectangles are the ones the browser drew, read off the page, so clipping, clearance and minimum
- * heights are all in them. So is the marker's own place: the card positions it as an event block
- * starting at its minute (`grid.ts` › `placeAtMinute`), and the browser's box for it, read off an
- * unseen probe drawn there, is the one checked. Markers whose hit areas meet collapse into one, which opens the day's
- * Day Panel. Whatever is not drawn is counted in the day's "+N more" in the band, with the all-day
- * events the band has no row for: a to-do outside the drawn hours or crossing their end, one over an
- * event, one in a list no lane takes, and one past the band's last row. A timed one is counted only
- * once the plane has been measured; until then it is not known to be hidden.
+ * column, and may open rows up to `allday_band_max_rows`, as one more all-day event would. Whatever
+ * is not drawn is counted in the day's "+N more", with the all-day events the band has no row for: a
+ * date-only to-do past the band's last row, and a timed one outside the drawn hours. A timed one
+ * inside them is the card's to lay out among the day's events (`grid.ts` › `layoutDayBlocks`), and
+ * never counted here, so where it goes can open no band row and move no hour.
  */
 
 import type { DayTodo } from './project';
-
-/** A pixel above and below every marker, so its target is at least 24 px tall (spec §4.4). */
-export const HIT_EXTRA = 1;
 
 /** The smallest marker, in CSS pixels; it grows with its text to `1.6em`. */
 export const MARKER_MIN_HEIGHT = 22;
@@ -46,7 +38,7 @@ export interface GridBandDay {
   readonly todos: readonly DayTodo[];
   /** Whether today's overdue entry asks for a row. */
   readonly entry: boolean;
-  /** Its timed to-dos the plane does not draw, which its "+N more" counts. */
+  /** Its timed to-dos outside the drawn hours, which its "+N more" counts. */
   readonly extra: number;
 }
 
@@ -145,167 +137,4 @@ export function planGridBand(
     };
   });
   return { rows, columns };
-}
-
-//-----------------------------------------------------------------------------
-// MARKERS
-//-----------------------------------------------------------------------------
-
-/** A box in a day's plane, in CSS pixels from its top and inline start. */
-export interface Box {
-  readonly top: number;
-  readonly bottom: number;
-  readonly left: number;
-  readonly right: number;
-}
-
-/** One timed to-do to place. */
-export interface MarkerTodo {
-  readonly id: string;
-  /** Its due's minute of the day. */
-  readonly minute: number;
-  /**
-   * Where the browser draws its marker's box, in pixels from the plane's top and inline start: an
-   * event block's top edge at its minute, and its lane's or the whole column's inline edges.
-   */
-  readonly top: number;
-  readonly left: number;
-  readonly right: number;
-  /**
-   * Its marker's height as its probe draws it, which a list's scale sets (backlog item 680); the
-   * day's {@link MarkerInput.markerHeight} where it is not measured.
-   */
-  readonly height?: number;
-}
-
-/** What placing a day's markers reads. */
-export interface MarkerInput {
-  /** The plane's height and width as drawn, 0 until it is measured. */
-  readonly height: number;
-  readonly width: number;
-  /** The drawn hours, as minutes of the day. */
-  readonly startMin: number;
-  readonly endMin: number;
-  /** A marker's height, without its hit area. */
-  readonly markerHeight: number;
-  /** Every drawn event's box: blocks and `+N` strips, but no event being drawn or moved. */
-  readonly obstacles: readonly Box[];
-  /** The day's timed to-dos, in time order. */
-  readonly todos: readonly MarkerTodo[];
-}
-
-/** A drawn marker: the first of its to-dos' place and slot, and every to-do it stands for. */
-export interface PlacedMarker {
-  readonly minute: number;
-  readonly top: number;
-  readonly left: number;
-  readonly right: number;
-  readonly ids: readonly string[];
-}
-
-/** A day's markers, and the to-dos its mark counts instead. */
-export interface MarkerPlan {
-  readonly markers: readonly PlacedMarker[];
-  readonly hidden: readonly string[];
-}
-
-/** Whether two boxes share any area. */
-export function overlaps(a: Box, b: Box): boolean {
-  return a.top < b.bottom && b.top < a.bottom && a.left < b.right && b.left < a.right;
-}
-
-/**
- * A marker's hit area at a top: its box and {@link HIT_EXTRA} above and below.
- *
- * @param marker - Its top and slot
- * @param height - Its height
- * @returns The box
- */
-export function hitBox(marker: Pick<PlacedMarker, 'top' | 'left' | 'right'>, height: number): Box {
-  return {
-    top: marker.top - HIT_EXTRA,
-    bottom: marker.top + height + HIT_EXTRA,
-    left: marker.left,
-    right: marker.right,
-  };
-}
-
-/**
- * Whether two plans of a day draw the same: the same markers at the same minutes, and the same
- * to-dos counted. A measurement that finds the same keeps what is drawn.
- *
- * @param a - One plan
- * @param b - The other
- * @returns Whether they draw the same
- */
-export function samePlan(a: MarkerPlan, b: MarkerPlan): boolean {
-  return (
-    a.hidden.join() === b.hidden.join() &&
-    a.markers.length === b.markers.length &&
-    a.markers.every(
-      (marker, index) =>
-        marker.ids.join() === b.markers[index].ids.join() &&
-        marker.minute === b.markers[index].minute,
-    )
-  );
-}
-
-/**
- * Where a day's timed to-dos are drawn (spec §4.4). Until the plane is measured nothing is: every
- * one is counted. A to-do outside the drawn hours, or whose hit area leaves the plane at either
- * end, or meets a drawn event, is counted. One whose hit area meets a marker already drawn joins
- * it; else it is a marker of its own.
- *
- * @param input - The plane, the events drawn on it and the to-dos
- * @returns The plan
- */
-export function placeMarkers(input: MarkerInput): MarkerPlan {
-  const span = input.endMin - input.startMin;
-  if (!(input.height > 0) || !(input.width > 0) || !(span > 0)) {
-    return { markers: [], hidden: input.todos.map((todo) => todo.id) };
-  }
-  const markers: Array<{
-    minute: number;
-    top: number;
-    left: number;
-    right: number;
-    ids: string[];
-    height: number;
-  }> = [];
-  const hidden: string[] = [];
-  for (const todo of input.todos) {
-    if (
-      todo.minute < input.startMin ||
-      todo.minute >= input.endMin ||
-      !Number.isFinite(todo.top) ||
-      !(todo.right > todo.left)
-    ) {
-      hidden.push(todo.id);
-      continue;
-    }
-    const at = { top: todo.top, left: todo.left, right: todo.right };
-    // Each marker at its own height: one set larger at its list's scale is taller than the rest.
-    const height = todo.height !== undefined && todo.height > 0 ? todo.height : input.markerHeight;
-    const hit = hitBox(at, height);
-    // Never into the band above, which is another's target, nor past the plane's end. A block's
-    // clearance keeps a marker at the first hour a pixel down, so its whole 24 px is the plane's.
-    if (
-      hit.top < 0 ||
-      hit.bottom > input.height + HIT_EXTRA ||
-      input.obstacles.some((box) => overlaps(box, hit))
-    ) {
-      hidden.push(todo.id);
-      continue;
-    }
-    const joined = markers.find((marker) => overlaps(hitBox(marker, marker.height), hit));
-    if (joined) {
-      joined.ids.push(todo.id);
-      continue;
-    }
-    markers.push({ minute: todo.minute, ...at, ids: [todo.id], height });
-  }
-  return {
-    markers: markers.map(({ height: _height, ...marker }) => marker),
-    hidden,
-  };
 }

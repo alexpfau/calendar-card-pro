@@ -3,7 +3,7 @@
  * happy-dom computes no layout. Day bodies are 150 px wide from x = 60 and 900 px tall from
  * y = 100 (`setPlaneHeight`), a pixel a minute over the default hours of 07:00 to 22:00, and a
  * day's to-do layer is its body's box; each event block, and each element placed as one (a
- * to-do's marker and its probe), sits where its own style puts it, its clearances composed as
+ * to-do's marker), sits where its own style puts it, its clearances composed as
  * `.grid-event` composes them: the block gap is 1 px and the rule
  * `--calendar-card-grid-rule-width`, as the container writes it;
  * day headers are 150 px wide and 50 tall, their date's line a set width (`setDateWidth`), and a
@@ -168,10 +168,19 @@ export function layOutGrid(): () => void {
       )[Number((element as HTMLElement).dataset.column)];
       return body ? layoutOf(body as HTMLElement) : real.call(element);
     }
-    // A marker, and its probe's box, fill the place their wrapper is given; one drawn at its
+    const ruleOf = () =>
+      parseFloat(
+        (element.closest('.grid-container') as HTMLElement | null)?.style.getPropertyValue(
+          '--calendar-card-grid-rule-width',
+        ) ?? '',
+      ) || 0;
+    if (element.matches('.todo-grid-probe-rule')) return rect(0, 0, 150, ruleOf());
+    // A marker fills the place its wrapper is given, a probe's box its day; one drawn at its
     // list's scale writes its own event size, from the card's 14px, and is that much taller.
     if (element.matches('.todo-grid-marker, .todo-grid-probe-box') && element.parentElement) {
-      const place = layoutOf(element.parentElement);
+      const place = element.matches('.todo-grid-probe-box')
+        ? rect(0, 0, 150, 22)
+        : layoutOf(element.parentElement);
       const own = parseFloat(element.style.getPropertyValue('--calendar-card-font-size-event'));
       return Number.isFinite(own)
         ? rect(place.left, place.top, place.width, (place.height * own) / 14)
@@ -181,13 +190,10 @@ export function layOutGrid(): () => void {
     if (plane && element.matches('.event, .todo-grid-at')) {
       const frame = layoutOf(plane as HTMLElement);
       const style = element.getAttribute('style') ?? '';
-      const rule =
-        parseFloat(
-          (element.closest('.grid-container') as HTMLElement | null)?.style.getPropertyValue(
-            '--calendar-card-grid-rule-width',
-          ) ?? '',
-        ) || 0;
-      const above = gapAbove(style, rule);
+      const above = gapAbove(style, ruleOf());
+      // A to-do's marker writes its height, which holds it above the plane's end.
+      const least = /--calendar-card-grid-block-min-height:\s*([\d.]+)px/.exec(style)?.[1];
+      const lowest = least === undefined ? Infinity : frame.height - Number(least);
       const top = ((percent(style, '--calendar-card-grid-block-top') ?? 0) * frame.height) / 100;
       const height = !element.matches('.event')
         ? 22
@@ -198,7 +204,12 @@ export function layOutGrid(): () => void {
         ((percent(style, 'inset-inline-start') ?? 0) * frame.width) / 100 +
         gaps(style, 'inset-inline-start');
       const width = ((percent(style, 'width') ?? 100) * frame.width) / 100 + gaps(style, 'width');
-      return rect(frame.left + start, frame.top + Math.max(0, top + above), width, height);
+      return rect(
+        frame.left + start,
+        frame.top + Math.max(0, Math.min(top + above, lowest)),
+        width,
+        height,
+      );
     }
     if (drawnScale !== 1 && element.matches('.grid-container')) {
       return rect(0, 0, CONTAINER_WIDTH, 1000);

@@ -143,8 +143,6 @@ export interface CalendarParts {
   projects(host: TodoHost): boolean;
   readonly leaves: TodoLeaves;
   updated(host: TodoHost): void;
-  /** Grid painted, moved or took away a new or dragged event's block outside an update. */
-  previewed(host: TodoHost): void;
   /** The to-do a press on Grid may drag (`GridParts.lift`). */
   gridMove(host: TodoHost, press: PointerEvent): TodoGridMove | undefined;
   panelClosed(host: TodoHost, lost?: Date): void;
@@ -1335,9 +1333,6 @@ export function createCalendar(
     checkRing,
     pressEntry,
     overdueWords,
-    separator,
-    moreText,
-    moreParts,
     denseName,
     denseStatus,
     glyph,
@@ -1347,6 +1342,7 @@ export function createCalendar(
   const columnEntry = createColumnEntry();
 
   const leaves: TodoLeaves = {
+    gridMarks: grid.marks,
     grid: grid.leaf,
     inLane: (todos, lane, lanes) => {
       return (laneSplit(todos as CalendarDay, lanes).get(lane)?.length ?? 0) > 0;
@@ -1734,10 +1730,6 @@ export function createCalendar(
       const lost = was && !was.element.isConnected && (!active || active === host.root()?.host);
       if (lost) chain(session, was);
       playDays(session);
-    },
-    previewed(host) {
-      const session = sessionOf(host);
-      if (session) grid.measure(session);
     },
     gridMove(host, press) {
       const session = sessionOf(host);

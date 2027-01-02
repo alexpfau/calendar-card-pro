@@ -532,13 +532,18 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     expect(todos()).toEqual([]);
   });
 
-  it('gathers with a to-do at its time as the saved one will', async () => {
+  it('shares the width with a to-do at its time as the saved one will', async () => {
     await mount();
     at.fake.push(CHORES, [pushed('w1', 'Feed the cat', { due: '2026-06-18T13:00:00Z' })]);
     await play();
     await press(18, 13);
     await show('To-do');
-    expect(todos()).toEqual(['18@13:00 Feed the cat · +1 more']);
+    expect(todos().sort()).toEqual(['+18@13:00 New to-do', '18@13:00 Feed the cat']);
+    const widths = () =>
+      drawn('.todo-grid-at').map(
+        (each) => /width: calc\((\d+)%/.exec(each.getAttribute('style')!)?.[1],
+      );
+    expect(widths()).toEqual(['50', '50']);
     await close();
     expect(todos()).toEqual(['18@13:00 Feed the cat']);
   });

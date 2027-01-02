@@ -25,3 +25,9 @@ export const GRID_BLOCK_GAP_ABOVE =
 export const GRID_BLOCK_TOP =
   'clamp(0px, calc(var(--calendar-card-grid-block-top) + var(--calendar-card-grid-block-gap-above)), ' +
   'calc(100% - var(--calendar-card-grid-block-min-height)))';
+
+/**
+ * How tall an event's block is drawn at least, in pixels: `--calendar-card-grid-block-floor` in the
+ * stylesheet, restated for the same reason as the two above and held to it by the same test.
+ */
+export const GRID_BLOCK_FLOOR_PX = 14;

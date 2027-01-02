@@ -88,8 +88,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   is under way every surface draws the new due (`WriteRequest.due`, `TodoOps.dueShown`), so the
   block needs no stay after the drop.
 - **Still ground.** A press reads days and hours off the page, so nothing it draws may move them
-  (`_groundMoved` ends it otherwise). Grid's to-dos never make room for what a press draws, and keep
-  their places while it is drawn (backlog item 1128).
+  (`_groundMoved` ends it otherwise). What a press draws takes no part in a day's layout, so
+  the events and the to-dos keep their places while it is drawn (backlog item 1128).
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
   and `groupEventsByDay` (`_newEventByDay`), so it looks like the real event, inside an element the
   structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own
@@ -379,7 +379,7 @@ the same intent.
 - **Rings on dense lines.** A Month line, a Grid pill or a Grid marker is one target for a finger,
   so a press there opens the to-do's details; a mouse click on its ring checks it off instead
   (`ring.ts` › `ringClicked`), on a hit area clipped to the line (`ringBox`), so it never reaches a
-  neighbor. A marker standing for several to-dos opens the Day Panel.
+  neighbor.
 
 ### The Lock
 

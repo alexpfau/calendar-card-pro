@@ -6984,18 +6984,32 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* Each day's markers, over its time plane: the day body's own cell, its size to the pixel,
        taking no press but its markers'. Its font is its body's, the one an event block has, so a
        marker's place, an event block's at its minute written by the card (placeAtMinute in
-       grid.ts), resolves a length in em as the block's does; held inside the plane by no height of
-       its own, one that would cross the plane's end is counted instead. */
+       grid.ts), resolves a length in em as the block's does. Each is held inside the plane by its
+       own height, as a short event is. */
     .todo-grid-day {
       position: relative;
       z-index: 1;
       min-inline-size: 0;
       pointer-events: none;
-      --calendar-card-grid-block-min-height: 0px;
     }
 
     .todo-grid-at {
       position: absolute;
+      container: calendar-card-todo-marker / inline-size;
+    }
+
+    /* Over part of an event, on the ground the card draws beneath it (renderMarkGround in grid.ts):
+       its edge in its list's color, as strong as a raised event's in its own. Inside the marker, so
+       it stays clear of the gap to what stands beside it. */
+    .todo-grid-at[data-raised] > .todo-grid-marker {
+      box-shadow: inset 0 0 0 1px
+        color-mix(in srgb, var(--calendar-card-todo-ring, transparent) 35%, transparent);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-grid-at[data-raised] > .todo-grid-marker {
+        box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.35);
+      }
     }
 
     /* A new event being drawn hides the markers it covers, as it hides the events: they stay where
@@ -7006,18 +7020,31 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       z-index: 2;
     }
 
-    /* Between a size the observer reports and the measurement it waits a frame for. */
-    .todo-grid-day[data-stale] {
-      visibility: hidden;
-    }
-
     /* Its place's whole width, in the events' size; an event block's corner. */
     .todo-grid-marker {
       position: relative;
       inline-size: 100%;
-      padding-inline: 4px;
+      padding-inline: clamp(0px, (100% - 1em) / 2, 4px);
       border-radius: 4px;
       pointer-events: auto;
+    }
+
+    /* Too narrow for a letter beside its ring, where several share a narrow day: the ring alone,
+       which a tap still opens, rather than a sliver of its title. */
+    @container calendar-card-todo-marker (max-width: 2.4em) {
+      .todo-grid-marker {
+        justify-content: center;
+        gap: 0;
+      }
+
+      .todo-grid-marker > .todo-grid-title {
+        flex: none;
+        inline-size: 0;
+      }
+
+      .todo-grid-marker > .todo-grid-label {
+        display: none;
+      }
     }
 
     /* The to-do an open add form is adding, drawn as it will be: no press lands on it, as none
@@ -7030,10 +7057,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* A to-do a drag carries (backlog item 1129): over what it passes, which shows through a
        marker's and a pill's own wash, so it is drawn on the card's ground, ringed in its list's
        color as an event carried is in its own. What it is lifted from fades where it was. */
-    .grid-new-event > .todo-grid-at {
-      --calendar-card-grid-block-min-height: 0px;
-    }
-
     .grid-new-event > .todo-grid-at,
     .grid-new-event > .todo-grid-pill {
       z-index: 3;
@@ -7081,9 +7104,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
     }
 
-    /* Where each marker would be, unseen and taking nothing, so its box is read before it is
-       drawn: clipped to the plane, so a probe past its end, whose to-do is counted instead, adds no
-       scroll to the card; clip, and hidden where clip is unknown, which is a scroll box. */
+    /* A marker's box at each scale drawn, and an hour rule, unseen and taking nothing, for the
+       measurement: clipped to the plane, so they add no scroll to the card; clip, and hidden where
+       clip is unknown, which is a scroll box. */
     .todo-grid-probes {
       position: absolute;
       inset: 0;
@@ -7094,13 +7117,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-grid-probe-box,
-    .todo-grid-probe-gap {
+    .todo-grid-probe-rule {
       display: block;
     }
 
-    /* Its clearance above, as a height, which a font changes through an em. */
-    .todo-grid-probe-gap {
-      block-size: var(--calendar-card-grid-block-gap-above);
+    .todo-grid-probe-rule {
+      block-size: var(--calendar-card-grid-rule-width);
     }
 
     /* Its target, a pixel above and below its box: at least 24px tall (spec 4.4). */

@@ -269,6 +269,7 @@ describe('the rewrite', () => {
       // Keeps text unselected while a finger holds a row to lift it.
       'data-press',
       'data-probe',
+      'data-raised',
       'data-right',
       // Full size drawn edge to edge, as on a phone (`overlay: { size: screen }`).
       'data-screen',
@@ -278,7 +279,6 @@ describe('the rewrite', () => {
       'data-sheet-drag',
       'data-shown',
       'data-stacked',
-      'data-stale',
       // A list of a profile shown alone in the sidebar, and its scroller (backlog item 912).
       'data-tile',
       'data-tiles',

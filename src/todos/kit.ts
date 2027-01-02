@@ -45,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 80;
+export const KIT_VERSION = 81;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -758,11 +758,6 @@ export interface TodoRuntime {
    * never runs its refits (spec §4.4).
    */
   gridMoved?(host: TodoHost): boolean;
-  /**
-   * Grid took away the block of an event being drawn or dragged, outside the card's update: its
-   * to-dos, which stood still while it was drawn, are placed again (spec §4.4).
-   */
-  gridPreviewed?(host: TodoHost): void;
   /** The to-do a press on Grid landed on, where it may drag it (backlog item 1129). */
   gridMove?(host: TodoHost, press: PointerEvent): TodoGridMove | undefined;
   /**
