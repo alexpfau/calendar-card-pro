@@ -1023,6 +1023,43 @@ export const laneStyles: CSSResult = css`
     pointer-events: none;
   }
 
+  /* ----- Lanes whose days scroll on (days-run.ts) -----
+
+     What scrolls on is the matrix itself, and each day in it a part that takes its tracks, with the
+     rule over it. The row naming the lanes stays at the top, and a day rests as far under it as the
+     first one of a page does, where nothing but the room under a rule is above it. */
+  .days-run.lane-matrix > :not(.lane-heads, .lane-rail, .lane-rule) {
+    grid-column: 1 / -1;
+  }
+
+  .days-run.lane-matrix > .lane-heads {
+    margin-block-end: var(--calendar-card-day-spacing);
+  }
+
+  .days-run.lane-matrix > :is(.lane-rail, .lane-rule) {
+    inset-block-start: calc(-1px - var(--calendar-card-day-spacing));
+  }
+
+  /* While a turn has only the days that go and come seen, these stand as they did. */
+  .days-run.lane-matrix > :is(.lane-heads, .lane-rail, .lane-rule) {
+    visibility: visible;
+  }
+
+  .days-run.lane-matrix > .days-run-room > div {
+    top: var(--calendar-card-pinned-head-height, 0px);
+  }
+
+  .days-part.lane-matrix {
+    grid-template-columns: subgrid;
+    min-width: 0;
+    overflow: visible;
+  }
+
+  /* As long as the most that stands between two dates, as the next day is drawn over it. */
+  .days-part.lane-matrix-scrolls > .lane-day {
+    --calendar-card-lane-date-tail: calc(4 * var(--calendar-card-day-spacing) + 3.5em);
+  }
+
   /* Columns' band: the week numbers' row and the day headers', across the lane track and every
      day, under everything else in the grid. It has no color of its own, so the dates read as they do
      without lanes; it carries the rule under them, and their ground while they are pinned. It

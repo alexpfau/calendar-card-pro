@@ -2068,6 +2068,30 @@ describe('what is taken out of a grid', () => {
     vi.restoreAllMocks();
     host.remove();
   });
+
+  it('keeps the tracks of the grid that has any where the one around it shares them too', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<ha-card><div id="run"><div id="day"><div id="part"></div></div></div></ha-card>`;
+    const [card, run, day, part] = ['ha-card', '#run', '#day', '#part'].map((each) =>
+      root.querySelector<HTMLElement>(each)!,
+    );
+    const box = { left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 } as DOMRect;
+    for (const el of [card, run, day, part]) el.getBoundingClientRect = () => box;
+    const styles = new Map<Element, object>([
+      [run, { gridTemplateColumns: '[dates] 57px 120px 110px', columnGap: '9px' }],
+      [day, { gridTemplateColumns: 'subgrid [] []', gridColumnStart: '1' }],
+      [part, { gridTemplateColumns: 'subgrid []', gridColumnStart: '2' }],
+    ]);
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (el) => (styles.get(el) ?? real(el)) as CSSStyleDeclaration,
+    );
+    new LeavingLayer(planOf(card, [{ els: [part] }], [])!, root, '', false);
+    expect([part.style.gridTemplateColumns, part.style.columnGap]).toEqual(['120px 110px', '9px']);
+    vi.restoreAllMocks();
+    host.remove();
+  });
 });
 
 describe('a card on its way to another view', () => {

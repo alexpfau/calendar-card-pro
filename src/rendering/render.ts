@@ -395,7 +395,7 @@ export function renderMainCardStructure(
   areaName?: string,
   unknownEmptyDays: boolean = false,
   areaPins?: FadeOptions['pins'],
-  listColumns?: 'beside' | 'scroll' | 'run' | 'summary' | 'slide',
+  listColumns?: 'beside' | 'scroll' | 'run' | 'summary' | 'lanes' | 'slide',
   nowNext?: TemplateResult | typeof nothing | null,
   holdControl?: Leaves.KeyControl,
   skipControl?: Leaves.KeyControl,
@@ -463,7 +463,8 @@ export function renderMainCardStructure(
   // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
   // group there, so a screen reader says what the stop is, and wherever more waits past an edge.
   const columnsScroll = listColumns === 'scroll' || listColumns === 'run';
-  const daysRunOn = listColumns === 'summary';
+  const lanesRunOn = listColumns === 'lanes';
+  const daysRunOn = listColumns === 'summary' || lanesRunOn;
   const daysSlide = listColumns === 'slide';
   const scrollsHere = daysScroll || lanesScroll || columnsScroll || daysRunOn || scrollsAlone;
   const scrollStop = scrollsHere ? '0' : nothing;
@@ -474,7 +475,8 @@ export function renderMainCardStructure(
     // A card that is a button itself holds no landmark.
     region: !isCardButton,
     // Nothing stays over days that scroll on, whose every part would be styled anew for its ground.
-    ...(daysRunOn ? { before: WEEKS_DRAWN.before } : { pins: areaPins }),
+    ...(daysRunOn && { before: WEEKS_DRAWN.before }),
+    ...((!daysRunOn || lanesRunOn) && { pins: areaPins }),
   });
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
   // separator out of the class attribute. `swipe-paging` only while a swipe pages the card,
@@ -1885,7 +1887,7 @@ function renderListLaneAcross(
  * @param dayAdd - How to draw the day's add button, or undefined for none
  * @returns The day's row
  */
-function renderLaneDay(
+export function renderLaneDay(
   day: Types.EventsByDay,
   heads: ReadonlyArray<LaneRender.LaneHead>,
   config: Types.Config,
@@ -1986,6 +1988,14 @@ function renderLaneDay(
   `;
 }
 
+/** Whether a length is written so that arithmetic on it stays valid: not blank, no `var()`. */
+const safeLength = (value: unknown): boolean =>
+  String(value).trim() !== '' && !/var\(/i.test(String(value));
+
+/** The classes of what holds a list's lanes, all of its days or one. */
+export const laneClasses = ({ scrolls }: ListLanes): string =>
+  scrolls ? 'lane-matrix lane-matrix-scrolls' : 'lane-matrix';
+
 /**
  * A list drawing lanes: a grid of a date column and a column per lane, under a row naming each
  * lane, holding the days and the rules between them as the plain list draws them.
@@ -1997,16 +2007,14 @@ function renderLaneDay(
  * @param body - The days and the rules between them
  * @param lanes - The lanes, and whether they scroll
  * @param config - Card configuration
+ * @param run - The class of days that scroll on (`days-run.ts`), each a part of its own in it
  * @returns The matrix
  */
-/** Whether a length is written so that arithmetic on it stays valid: not blank, no `var()`. */
-const safeLength = (value: unknown): boolean =>
-  String(value).trim() !== '' && !/var\(/i.test(String(value));
-
-function renderLaneMatrix(
+export function renderLaneMatrix(
   body: TemplateResult,
   lanes: ListLanes,
   config: Types.Config,
+  run?: string,
 ): TemplateResult {
   // Where to-dos stand on the days, the track takes the room the to-do stylesheet sets as it is,
   // whatever length the lane rule is written in. A size or a width that is blank or reads a custom
@@ -2020,8 +2028,9 @@ function renderLaneMatrix(
       ? `calc(${config.min_lane_width}px + var(--calendar-card-lane-start-room, 0px))`
       : `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`;
 
+  const classes = laneClasses(lanes);
   return html`<div
-    class=${lanes.scrolls ? 'lane-matrix lane-matrix-scrolls' : 'lane-matrix'}
+    class=${run ? `${run} ${classes}` : classes}
     style=${styleMap({
       gridTemplateColumns: `max-content repeat(${lanes.heads.length}, minmax(${narrowest}, 1fr))`,
       '--calendar-card-lane-gap': `${Constants.UI.LANE_GAP}px`,

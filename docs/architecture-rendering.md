@@ -801,7 +801,7 @@ grow past, written or not, so theirs always count as bound.
 ### A List or a Summary That Scrolls On
 
 In a height it is given a List or a Summary fills it with days and scrolls on without an end (`scroll`), or
-keeps its pages: with `off`, without a set height, in lanes, and with what counts from a page's first day
+keeps its pages: with `off`, without a set height, and with what counts from a page's first day
 (`DaysRun.runs`, `_isLimited`). A compact limit on the days counts even where a page has no more of them, as every load
 would be cut to it. A `card_max_height` is no set height: the card would always be as tall as it.
 
@@ -825,6 +825,12 @@ neither there nor here (`MonthDays.passesOver`, `reaches`); else the days in vie
 
 **A day taller than the card is gone through by its rows,** a Summary's by its entries (`MonthDays._turnThrough`). All
 other days of a Summary are turned whole.
+
+**Lanes scroll on as one matrix** (`laneFrame`): the run is the grid with the lanes' tracks, and each day a part that takes
+them by `subgrid`, so the rules for a page's days hold for these as well. The names stay at the top, and everything that
+places a day counts from under them (`DayParts.over`, `MonthDays._roomIn`). While a turn has only the days that go and come
+seen, the names and the lines between the lanes go on standing (`data-turns`). What opens from a day in them has to find
+the tracks past the part's own subgrid (`relay-layer.ts` › `tracksOf`).
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).
