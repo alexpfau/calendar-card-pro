@@ -263,7 +263,7 @@ describe('a list that is shorter for a moment', () => {
 describe('another month read', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('is named at once and drawn once the scroll rests, and its events asked for at once', async () => {
+  it('is named a few frames later and drawn once the scroll rests, and its events asked for at once', async () => {
     const card = await mount();
     const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
     // December is there and drawn by the time it is come to.
@@ -273,8 +273,11 @@ describe('another month read', () => {
     lab.asked.length = 0;
     scroll(card, '2026-12-01');
     await settle(card, 16);
-    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('December 2026');
+    // Not in the frame the weeks set out in.
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('November 2026');
     expect(lab.asked).toEqual(['2026-12-28']);
+    await settle(card, 64);
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('December 2026');
     expect(draws).not.toHaveBeenCalled();
     await settle(card, REST);
     expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('December 2026');
@@ -292,18 +295,18 @@ describe('another month read', () => {
     scroll(card, '2026-11-28');
     await settle(card, REST);
     draws.mockClear();
-    /** Scrolls on by so much every 60 ms, and says what the list and the heading name each time. */
+    /** Scrolls on by so much every 80 ms, and says what the list and the heading name each time. */
     const runs = async (px: number, steps: number) => {
       for (let step = 0; step < steps; step += 1) {
         list(card).scrollTop += px;
         list(card).dispatchEvent(new Event('scroll'));
-        await settle(card, 60);
+        await settle(card, 80);
         const top = days(card).filter((day) => day.offsetTop <= list(card).scrollTop + 12);
         const read = top[top.length - 1].dataset.day! < '2026-12' ? 'November' : 'December';
         expect(name()).toBe(`${read} 2026`);
       }
     };
-    // A day of 100 px every 240 ms, and back, and a fling's.
+    // A day of 100 px every 320 ms, and back, and a fling's.
     await runs(25, 24);
     expect([fades('2026-11-30'), fades('2026-12-02')]).toEqual([true, false]);
     await runs(-25, 20);

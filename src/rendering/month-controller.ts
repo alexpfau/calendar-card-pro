@@ -2667,7 +2667,8 @@ export class MonthController {
   stopMonthDays(): void {
     clearTimeout(this._taking);
     this._drawsOn?.();
-    this._drawsOn = undefined;
+    this._names?.();
+    this._drawsOn = this._names = undefined;
     this._trace.end();
     this.endTurn();
     this._turnsTo = this._turnsThen = null;
@@ -2708,14 +2709,28 @@ export class MonthController {
     this._restDraws ||= draws === 'rest';
     // Not where the days drawn end before the scroll may.
     if (draws === 'now' || (this._restDraws && this._days.nearsEnd)) this._drawRead();
-    else if (draws === 'rest' && this._host.nameMonth()) {
-      // A flung list runs out for seconds, in which the month before would be named.
-      if (!this.monthStartsAtWeek) this._dim(this.namedMonth ?? after);
-      this._comeToMonth();
+    else if (draws === 'rest') {
+      // Not in the frame the weeks set out in, which the cells would make a late one.
+      this._names ??= betweenFrames(SEEN_TO_TURN, () => {
+        this._names = undefined;
+        this._nameRead();
+      });
     }
     return true;
   }
 
+  /**
+   * Names the month read in the title and has its days stand out, where nothing has been drawn since: a
+   * flung list runs out for seconds, in which the month before would be named.
+   */
+  private _nameRead(): void {
+    const named = this.namedMonth;
+    if (!this._restDraws || !named || !this._host.nameMonth()) return;
+    if (!this.monthStartsAtWeek) this._dim(named);
+    this._comeToMonth();
+  }
+
+  private _names?: () => void;
   /** Whether another month was read since the last draw, which waits for the scroll to rest. */
   private _restDraws = false;
   /** Whether that draw is under way, and what follows a scroll at rest waits for it. */

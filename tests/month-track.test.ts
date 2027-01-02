@@ -268,7 +268,7 @@ describe('seen on the way', () => {
   const seen = () => box.scrollTop - (playing?.px ?? 0);
   /** Where they are seen, a millisecond at a time. */
   const film = async (ms: number) => {
-    const places = [];
+    const places: number[] = [];
     for (let at = 0; at < ms; at += 1) {
       places.push(seen());
       await vi.advanceTimersByTimeAsync(1);

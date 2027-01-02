@@ -98,7 +98,7 @@ the warning names a fault to fix.
   height nobody told of is put right as the day gets its boxes, out of sight, by the lead over the first day.
   A month's draw is the other thing a scroll has no time for, so another month's days, and events that
   come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`). Its name and which days stand back
-  change at once, without a draw (`MonthHost.nameMonth`, `_dim`), as for a turn: a flung list runs out for two or three
+  change some frames later, once the weeks have set out, without a draw (`MonthController._nameRead`), as for a turn: a flung list runs out for two or three
   seconds on an iPhone, and the heading named the month before for all of that.
 - **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up and
   shrinks again, those between two scrolls the card heard of included, in the order they are passed. A tile grows for
