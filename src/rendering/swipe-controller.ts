@@ -10,6 +10,7 @@ import type * as Types from '../config/types';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
+import { movesWithout } from '../utils/moving';
 import { type SwitchSide, arrive, arriveFrom } from '../utils/switch-motion';
 
 /** What stands under the toolbar's row: To-do, the calendar beside its lists, or the days alone. */
@@ -612,12 +613,14 @@ export class SwipeController {
 
     const motion = this._begins(() => {
       if (typeof element.animate !== 'function' || prefersReducedMotion()) return null;
-      const motion = element.animate(
-        [
-          { transform: `translate${axis}(${offset.toFixed(1)}px)` },
-          { transform: `translate${axis}(0)` },
-        ],
-        { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
+      const motion = movesWithout(element, () =>
+        element.animate(
+          [
+            { transform: `translate${axis}(${offset.toFixed(1)}px)` },
+            { transform: `translate${axis}(0)` },
+          ],
+          { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
+        ),
       );
       motion.finished?.catch(() => undefined);
       return (this._swipeMotion = motion);
