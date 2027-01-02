@@ -42,7 +42,7 @@ import {
   type TodoGridSpot,
   todoLeavesOf,
 } from './todo-seam';
-import { stopCardGesture } from './toolbar';
+import { keepsMouse, stopCardGesture } from './toolbar';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import { NO_LANE } from '../config/profiles';
@@ -1432,7 +1432,7 @@ function renderOverflow(
               data-todo-focus=${more.day ? 'strip' : nothing}
               data-search-ring=${overflow.hidden.some((event) => event._searchRing) ? '' : nothing}
               .calendarCardHidden=${overflow.hidden}
-              @pointerdown=${stopCardGesture}
+              @pointerdown=${keepsMouse}
               @click=${(ev: MouseEvent) => {
                 stopCardGesture(ev);
                 more.open(ev.currentTarget as HTMLElement);
@@ -2238,7 +2238,7 @@ function renderBandMore(
     type="button"
     style=${styleMap({ gridColumn: String(column), gridRow: String(row), ...against })}
     aria-label=${`${ends && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${lane ? `${lane.name}, ` : ''}${Leaves.dayName(date, language)}`}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${keepsMouse}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
       openDay?.(date, ev.currentTarget as HTMLElement);

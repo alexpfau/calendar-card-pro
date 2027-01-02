@@ -2766,8 +2766,8 @@ class CalendarCardPro extends LitElement {
         // A month turns up or down in every form, whatever turns it (backlog items 1066 and 1137).
         if (this.effectiveView === 'month') return true;
         if (this._daysRun?.runs) return true;
-        const isAcross = this._listColumns?.beside || this._lanes.lanesDrawn.length > 0;
-        return !isAcross && this._steps.scrolls;
+        // Lanes stand side by side, and their days one under another all the same.
+        return !this._listColumns?.beside && this._steps.scrolls;
       },
       takePut: () => this._daysRun?.takePut() ?? 0,
       columnsRun: () => this._endless?.runs === true,
