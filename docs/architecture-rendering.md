@@ -237,7 +237,9 @@ the warning names a fault to fix.
   view may have several: List's day table and date column come before the shared rules for what a day
   draws, which refine them, and each view's main piece comes after. A new piece needs its place
   chosen. A selector with `:has()` never shares a list with one that does without: Chrome before 105 drops
-  the whole rule for it, so each has a rule of its own (`tests/has-selector-lists.test.ts`). **`accent-text.ts`** pairs each
+  the whole rule for it, so each has a rule of its own. Nor does a `*` stand behind one: Chromium keeps
+  one list for the whole card of what stands behind any `:has()`, and a single `*` in it has whole days
+  styled anew in every view. `tests/has-selector-lists.test.ts` holds both. **`accent-text.ts`** pairs each
   color the `accent` sentinel governs with its custom property and imports no CSS, so the editor can
   read it.
 

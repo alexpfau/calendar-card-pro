@@ -91,7 +91,10 @@ function scanRules(): { selectors: string[]; body: string }[] {
         // Skip at-rules: their prelude is not a selector list.
         if (!prelude.startsWith('@')) {
           out.push({
-            selectors: prelude.split(',').map((s) => s.replace(/\s+/g, ' ').trim()),
+            // What `:is()` lists stays with its selector.
+            selectors: prelude
+              .split(/,(?![^()]*(?:\([^()]*\)[^()]*)*\))/)
+              .map((s) => s.replace(/\s+/g, ' ').trim()),
             body: CSS.slice(start, i),
           });
         }
@@ -2675,8 +2678,8 @@ describe('card stylesheet', () => {
       // margin, or its own focus would scroll the area back to the top.
       const margin = `var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px)`;
       expect(declared('.grid-day-body *', 'scroll-margin-top')).toBe(margin);
-      expect(declared('.grid-allday-row:not([data-pinned]) *', 'scroll-margin-top')).toBe(margin);
-      expect(declared('.grid-allday-row *', 'scroll-margin-top')).toBe('');
+      expect(declared('.grid-allday-row *', 'scroll-margin-top')).toBe(margin);
+      expect(declared('.grid-allday-row[data-pinned]', PINNED_HEAD_HEIGHT_PROPERTY)).toBe('0px');
 
       // The week numbers moved into the head with their row.
       expect(declared('.grid-head > .column-week-number', 'margin-bottom')).toBe('2px');
@@ -2746,9 +2749,8 @@ describe('card stylesheet', () => {
       expect(declared('.month-weekdays[data-pinned]', 'position')).toBe('');
 
       const margin = `var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px)`;
-      expect(declared('.column-grid[data-pinned] .column-events *', 'scroll-margin-top')).toBe(
-        margin,
-      );
+      expect(declared('.column-grid .column-events *', 'scroll-margin-top')).toBe(margin);
+      expect(declared('.lane-matrix .lane-cell *', 'scroll-margin-top')).toBe(margin);
       expect(declared('.month-week *', 'scroll-margin-top')).toBe(margin);
     });
 
@@ -2907,7 +2909,6 @@ describe('card stylesheet', () => {
       ).toEqual([
         '.lane-matrix > .lane-heads[data-pinned] + .lane-week-number',
         '.lane-matrix > .lane-heads[data-pinned]',
-        '.lane-matrix:has(> .lane-heads[data-pinned]) .lane-cell *',
       ]);
     });
 

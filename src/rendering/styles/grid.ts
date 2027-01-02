@@ -544,10 +544,16 @@ export const gridStyles: CSSResult = css`
      which would also apply to what is pinned and scroll the area back to its top whenever the
      head's day button or a pinned banner took focus. The card writes the height of what is pinned
      on the area, and none while nothing is. Asking the head for that as well, a sibling of what
-     scrolls, had a browser style every event anew whenever a day or an event came or went. */
+     scrolls, had a browser style every event anew whenever a day or an event came or went. So had
+     asking the band in front of what it holds, for a day of another view whose name is pinned: the
+     pinned band sets the height to nothing for itself instead. */
   .grid-day-body *,
-  .grid-allday-row:not([data-pinned]) * {
+  .grid-allday-row * {
     scroll-margin-top: var(--calendar-card-pinned-head-height, 0px);
+  }
+
+  .grid-allday-row[data-pinned] {
+    --calendar-card-pinned-head-height: 0px;
   }
 
   .grid-day-header {
@@ -1664,7 +1670,9 @@ export const gridStyles: CSSResult = css`
     flex-basis: 100%;
   }
 
-  /* The gap the last label keeps before the title, which is below it now. */
+  /* The gap the last label keeps before the title, which is below it now. Each kind of label by its
+     name, a lock among the icons: a universal selector behind a :has() had a browser style whole days
+     anew, in every view, wherever a :has() of any kind was to be asked again. */
   .grid-event:not(
       [data-grid-title-fit='measuring'],
       [data-grid-title-fit='compact'],
@@ -1672,7 +1680,7 @@ export const gridStyles: CSSResult = css`
     )
     .grid-event-disclosure
     .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji))
-    > :has(+ .event-title) {
+    > :where(.calendar-label, .label-icon, .label-image):has(+ .event-title) {
     margin-inline-end: 0;
   }
 

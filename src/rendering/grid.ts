@@ -3080,7 +3080,10 @@ export function renderGridGroupedEvents(
           (part) => part,
         )}
       </div>
-      <div class="grid-allday-row" style=${boxStyle}>
+      <div
+        class=${across && (banded || isSpent) ? 'grid-allday-row band-in-lanes' : 'grid-allday-row'}
+        style=${boxStyle}
+      >
         ${banded ? renderDayTints(gridDays, hass, weekendTint, todayTint, '3', firstDay, cuts ?? new Set()) : nothing}
         ${
           banded || isSpent
