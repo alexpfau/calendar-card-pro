@@ -34,6 +34,7 @@ import {
   words,
 } from './helpers/month-run-lab';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { cardStyles } from '../src/rendering/styles';
 import { setYearImporter } from '../src/utils/year-loader';
 import { setZoneImporter } from '../src/utils/zone-loader';
 import * as YearFile from '../src/year/index';
@@ -1080,6 +1081,25 @@ describe('a list that runs on under the weeks', () => {
     expect($(card, '.month-short')).not.toBeNull();
     expect(focused().matches('.month-day.month-selected')).toBe(true);
   });
+
+  it.each(['next', 'previous'] as const)(
+    'has the button over the days hide what passes under it on the way %s',
+    async (way) => {
+      lab.areaPx = 900;
+      const card = await mount(ON, 390);
+      // The day the button goes by, asked for on its own: happy-dom reads no such path in a :has().
+      const day = /\.month-under:has\(> \.month-side ([^{}]+)\) > \.month-foot \{/.exec(
+        cardStyles.cssText,
+      )![1];
+      const hides = () => card.shadowRoot!.querySelector(day) !== null;
+      // At rest at a day's start nothing lies under it, and a see-through card shows no strip.
+      expect(hides()).toBe(false);
+      await turn(card, way, 90);
+      expect(hides()).toBe(true);
+      await settle(card, 3 * REST);
+      expect(hides()).toBe(false);
+    },
+  );
 
   it('has the way back in the line of the day’s name, beside the button, which leads back too', async () => {
     lab.areaPx = 900;

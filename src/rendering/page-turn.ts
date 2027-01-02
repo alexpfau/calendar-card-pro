@@ -262,12 +262,38 @@ function holderOf(inner: HTMLElement, width: number, height: number): HTMLElemen
 }
 
 /**
+ * Copies what goes where it stays drawn until the next page is, each of it as far under the first as it is.
+ *
+ * @param items - What goes, one under another
+ * @returns What holds the copies, still to be put on the page and dressed (`dress`), and how tall they are
+ */
+export function copyOf(items: ReadonlyArray<HTMLElement>): { holder: HTMLElement; height: number } {
+  const boxes = boxesOf(items);
+  const shell = shellsOf(items[0].parentElement!);
+  items.forEach((item, at) => {
+    const copy = item.cloneNode(true) as HTMLElement;
+    Object.assign(copy.style, {
+      position: 'absolute',
+      boxSizing: 'border-box',
+      insetInlineStart: '0',
+      top: `${boxes[at].top}px`,
+      width: '100%',
+      height: `${boxes[at].height}px`,
+    });
+    shell.append(copy);
+  });
+  const last = boxes[boxes.length - 1];
+  const height = last.top + last.height;
+  return { holder: holderOf(shell, boxes[0].width, height), height };
+}
+
+/**
  * Gives what goes the card's stylesheets, once it is on the page: WebKit measures without sheets given sooner.
  *
  * @param holder - What holds it
  * @param root - The card's shadow root
  */
-function dress(holder: HTMLElement, root: ShadowRoot): void {
+export function dress(holder: HTMLElement, root: ShadowRoot): void {
   const own = holder.shadowRoot!;
   for (const style of root.querySelectorAll('style')) own.append(style.cloneNode(true));
   // Safari before 16.4 has none, and its stylesheets are the elements above.

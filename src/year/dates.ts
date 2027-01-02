@@ -32,7 +32,7 @@ import {
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCardContent } from '../rendering/render';
 import { type StepDays, StepScroll, type Stepped, spansIn } from '../rendering/step-scroll';
-import { keepsMouse, stopCardGesture } from '../rendering/toolbar';
+import { keepsMouse } from '../rendering/toolbar';
 import { getTranslations } from '../translations/localize';
 import type { Wait } from '../utils/after-paint';
 import { ownSize } from '../utils/content-box';
@@ -550,7 +550,7 @@ export class YearDates {
               type="button"
               class="year-earlier"
               aria-expanded=${folded ? 'false' : 'true'}
-              @pointerdown=${stopCardGesture}
+              @pointerdown=${keepsMouse}
               @click=${this._toggle}
             >
               ${icon(mdiChevronRight, 'year-earlier-mark')}<span
@@ -677,7 +677,7 @@ export class YearDates {
                 class="year-dates-open"
                 type="button"
                 aria-current=${current}
-                @pointerdown=${stopCardGesture}
+                @pointerdown=${keepsMouse}
                 @click=${opensMonth(openMonth, first)}
               >
                 ${word}

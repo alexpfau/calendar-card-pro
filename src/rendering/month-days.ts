@@ -283,8 +283,10 @@ export class MonthDays {
   /** How far down each day stands on the sheet that moves, and how far it was moved for that since it joined. */
   private _stands = new Map<HTMLElement, number>();
   private readonly _moved = new Map<HTMLElement, number>();
-  /** Whether a hand scrolled the list since a turn set off. */
+  /** Whether a hand scrolled the list since a turn set off: a finger, its momentum, keys or the scrollbar. */
   private _isHeld = false;
+  /** Whether one came to it since: a finger, a wheel, a key or a press on its bar. */
+  private _isHanded = false;
 
   constructor(private readonly _host: MonthDaysHost) {}
 
@@ -348,6 +350,7 @@ export class MonthDays {
     this._isUnheard = false;
     if (!this._turn.runs) {
       this._isHeld = false;
+      this._isHanded = this._touched;
       this._stretches = [{ days: leaves }];
       // Only what moves is seen: with the days left gone, others would stand where the list is scrolled to.
       this._run(box)?.style.setProperty('visibility', 'hidden');
@@ -395,7 +398,10 @@ export class MonthDays {
   private _hold(isNew = false): void {
     if (!this._turnsTo || !this._laid) return;
     const { box, sections, days } = this._laid;
-    if (!this._isHeld) this._turnsTo = { ...this._turnsTo, from: box.scrollTop };
+    const now = box.scrollTop;
+    // Not without a hand: the browser moves a list up that a draw left shorter.
+    this._isHeld ||= this._isHanded && Math.abs(now - this._turnsTo.from) >= 1;
+    if (!this._isHeld) this._turnsTo = { ...this._turnsTo, from: now };
     const { from, day } = this._turnsTo;
     const goal = sections[days.indexOf(day)];
     if (!goal) return;
@@ -555,7 +561,7 @@ export class MonthDays {
 
   private readonly _byHand = (ev: Event): void => {
     this._leapsTo = null;
-    if (ev.type === 'wheel') this._isHeld = true;
+    this._isHanded = true;
     if (this._touched) return;
     const at = this.box?.scrollTop ?? 0;
     this._hearLater(at);
@@ -1263,15 +1269,18 @@ export class MonthDays {
     return ends[index] - tops[index] > this.box!.clientHeight + 1;
   }
 
-  /** What is on a day, row by row: a line of a Summary holds an entry or more. */
+  /** What is on a day, row by row, where the list has it: a line of a Summary holds an entry or more. */
   private _rowsOf(box: HTMLElement, index: number): Row[] {
     const table = this._sections(box)[index]?.lastElementChild;
     if (!(table instanceof HTMLTableElement)) return [];
     const entries = [...table.querySelectorAll('.summary-line > *')];
     const rows = [...table.rows].filter((row) => !row.matches('.event-gap-row'));
     const span = spansIn(box);
+    // A turn under way has the day somewhere else, and its rows with it.
+    const away = span(table).from - this._laid!.bodies[index];
+    const by = Math.abs(away) < 1 ? 0 : away;
     return (entries.length > 0 ? entries : rows)
-      .map((row) => ({ ...span(row), row }))
+      .map((row) => ({ row, from: span(row).from - by, to: span(row).to - by }))
       .filter(({ from, to }) => to > from);
   }
 
@@ -1799,6 +1808,7 @@ export class MonthDays {
     }
     watchFingers(box, signal, (down) => {
       this._touched = down;
+      this._isHanded = true;
       this._leapsTo = null;
       this._landing.finger(down);
       // Lifted without another scroll, the list is made even all the same.
@@ -1826,8 +1836,6 @@ export class MonthDays {
   readonly scrolled = (ev: Event): void => {
     const box = ev.currentTarget as HTMLElement;
     if (this._turnsTo) {
-      // A hand's goes on top of it; the browser's own, of a list left shorter, is made good.
-      if (this._touched && Math.abs(box.scrollTop - this._turnsTo.from) >= 1) this._isHeld = true;
       this._hold();
       return;
     }

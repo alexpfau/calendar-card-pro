@@ -14,7 +14,7 @@ import * as EventLine from './event-line';
 import { eventNames } from './grid-accessibility';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
-import { stopCardGesture } from './toolbar';
+import { keepsMouse, stopCardGesture } from './toolbar';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -208,7 +208,7 @@ function renderNow(
                 class="summary-more"
                 type="button"
                 aria-label=${`${more}${strings.separator}${Leaves.dayName(now, language)}`}
-                @pointerdown=${stopCardGesture}
+                @pointerdown=${keepsMouse}
                 @click=${(ev: MouseEvent) => {
                   stopCardGesture(ev);
                   options.more(ev.currentTarget as HTMLElement);

@@ -1156,6 +1156,18 @@ describe('a turn of the month and its list', () => {
     expect(cardDays(card).some(({ style }) => style.visibility !== '')).toBe(false);
   });
 
+  it('has its name come in once, with the press', async () => {
+    const card = await mount();
+    const text = $(card, '.toolbar-month-text');
+    const comes = vi.spyOn(text, 'animate');
+    await turn(card, 'next', 0);
+    expect(words(text)).toContain('December');
+    expect(comes).toHaveBeenCalledTimes(1);
+    await settle(card, 3 * REST);
+    expect(seen(card)[0]).toBe('December 2026');
+    expect(comes).toHaveBeenCalledTimes(1);
+  });
+
   it('ends at its day where the list was moved up on the way, as a shorter one is', async () => {
     const card = await mount();
     for (let turns = 0; turns < 2; turns += 1) await turn(card, 'next', 90);
@@ -1165,6 +1177,31 @@ describe('a turn of the month and its list', () => {
     await settle(card, 3 * REST);
     expect(seen(card)[1]).toBe('2027-01-01');
     expect(list(card).scrollTop).toBe(dayOf(card, '2027-01-01').offsetTop);
+  });
+
+  it.each([
+    ['a wheel', (box: Element) => box.dispatchEvent(new WheelEvent('wheel', { deltaY: 130 }))],
+    ['a key', (box: Element) => box.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))],
+    ['the scroll bar', (box: Element) => box.dispatchEvent(new PointerEvent('pointerdown'))],
+    [
+      'a finger that has let go',
+      (box: Element) => {
+        finger(box, 'touchstart', 1);
+        finger(box, 'touchend', 1);
+      },
+    ],
+  ])('keeps what %s scrolled meanwhile, on top of where it leads', async (_name, hand) => {
+    const card = await mount();
+    await turn(card, 'next', 90);
+    const box = list(card);
+    hand(box);
+    box.scrollTop += 130;
+    box.dispatchEvent(new Event('scroll'));
+    await settle(card, 3 * REST);
+    expect(box.scrollTop).toBe(dayOf(card, '2026-12-01').offsetTop + 130);
+    box.dispatchEvent(new Event('scroll'));
+    await settle(card, REST);
+    expect(seen(card).slice(0, 2)).toEqual(['December 2026', '2026-12-02']);
   });
 
   it('is off as the card is edited before it set off', async () => {

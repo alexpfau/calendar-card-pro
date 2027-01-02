@@ -49,7 +49,6 @@ interface Card extends HTMLElement {
 /** Wednesday, June 17, 2026. */
 const NOW = new Date(2026, 5, 17, 6, 0);
 const SETTLED = 220;
-const LANDED = 600;
 
 const pad = (part: number) => String(part).padStart(2, '0');
 const keyOf = (day: Date) =>
@@ -131,6 +130,13 @@ async function settle(card: Card, ms = 0): Promise<void> {
   await settle(card);
 }
 
+/** Waits for a slide under way to be over, however long a busy machine takes for it. */
+async function landed(card: Card): Promise<void> {
+  await settle(card, 20);
+  while (root(card).querySelector('.days-part[style*="will-change"]')) await settle(card, 20);
+  await settle(card, SETTLED);
+}
+
 type More = Record<string, unknown> & { agenda?: object };
 
 /** A List of rows 50 px high, in an area of 400 px, whose events are drawn. */
@@ -191,7 +197,7 @@ async function scroll(card: Card, by: number): Promise<void> {
     box.dispatchEvent(new Event('scroll'));
     await settle(card);
   }
-  await settle(card, LANDED);
+  await landed(card);
 }
 
 /** Presses ‹ (0), Today (1) or › (2). */
@@ -273,6 +279,25 @@ describe('a List in a height it is given', () => {
     expect(seen[5]['2026-06-17']).toBeGreaterThanOrEqual(0);
   });
 
+  it('goes through it alike by presses so quick that each finds the last one under way', async () => {
+    many = (date) => (date === '2026-06-18' ? 14 : 1);
+    const ends = async (isQuick: boolean) => {
+      recordArrivals();
+      const card = await mount();
+      await come(card);
+      const next = root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2];
+      next.click();
+      await (isQuick ? settle(card, 60) : landed(card));
+      next.click();
+      await landed(card);
+      return inView(card);
+    };
+    const slow = await ends(false);
+    expect(Object.keys(slow)[0]).toBe('2026-06-18');
+    expect(slow['2026-06-18']).toBeLessThan(0);
+    expect(await ends(true)).toEqual(slow);
+  });
+
   it('keeps the row that was read as a day is opened and left', async () => {
     many = () => 6;
     const card = await mount();
@@ -330,7 +355,7 @@ describe('a List in a height it is given', () => {
     expect(parts(card)[0].dataset.day! < first).toBe(true);
     expect(stands()).toBeCloseTo(top, 2);
     // And as it is measured again, and its room evened out at rest.
-    for (const ms of [0, LANDED]) {
+    for (const ms of [0, 600]) {
       card.requestUpdate();
       await settle(card, ms);
       expect(stands()).toBeCloseTo(top, 2);
@@ -345,7 +370,7 @@ describe('a List in a height it is given', () => {
       box.dispatchEvent(new Event('wheel'));
       box.scrollTop -= by;
       box.dispatchEvent(new Event('scroll'));
-      await settle(card, LANDED);
+      await landed(card);
       expect(at() - box.scrollTop, `fling ${fling}`).toBeCloseTo(was + by, 2);
     }
   });
@@ -368,7 +393,7 @@ describe('a List in a height it is given', () => {
         box.dispatchEvent(new Event('scroll'));
       };
       scroll(200);
-      await settle(card, LANDED);
+      await landed(card);
       const first = topOf(parts(card).find(({ dataset }) => dataset.day === '2026-06-17')!);
       let gone = 0;
       for (let round = 0; round < 12; round += 1) {
@@ -672,7 +697,7 @@ describe('the days it is made of', () => {
     area(card).scrollTop += 174;
     if (isDrawn) {
       card.requestUpdate();
-      await settle(card, LANDED);
+      await landed(card);
     }
     const [day] = Object.keys(inView(card));
     expect(day).toBe('2026-06-21');
@@ -843,7 +868,7 @@ describe('a calendar that fails for days past the page', () => {
     expect(lastOf(Object.keys(inView(card))) > '2026-06-30').toBe(true);
     expect(notice(card)).toContain('calendar.ben');
     await turn(card, 1);
-    await settle(card, LANDED);
+    await landed(card);
     expect(notice(card)).toBe('');
   });
 
@@ -1112,7 +1137,7 @@ describe('the draws it takes', () => {
     await come(card);
     await turn(card, 2);
     await turn(card, 0);
-    await settle(card, LANDED);
+    await landed(card);
     return card;
   }
 
@@ -1120,15 +1145,15 @@ describe('the draws it takes', () => {
     const card = await open(mode);
     const { draws, heard, mode: region } = watchDraws(card);
     await turn(card, 2);
-    await settle(card, LANDED);
-    const landed = draws();
-    expect(landed).toBeLessThanOrEqual(2);
+    await landed(card);
+    const atRest = draws();
+    expect(atRest).toBeLessThanOrEqual(2);
     expect(card._pages.pageRequested).not.toBeNull();
     // The dates were said as it was pressed, and those of where it landed are not.
     expect(heard()[0]).toMatch(/: said$/);
     await settle(card, TIMING.DATES_UNSAID);
     expect(region()).toBe('polite');
-    expect(draws()).toBe(landed);
+    expect(draws()).toBe(atRest);
   });
 
   it.each(['list', 'summary'])('leave a reader’s dates unsaid: %s', async (mode) => {
@@ -1138,10 +1163,10 @@ describe('the draws it takes', () => {
     expect(heard().length).toBeGreaterThan(0);
     for (const each of heard()) expect(each).toMatch(/: unsaid$/);
     expect(region()).toBe('off');
-    const landed = draws();
+    const atRest = draws();
     await settle(card, TIMING.DATES_UNSAID);
     expect(region()).toBe('polite');
-    expect(draws()).toBe(landed);
+    expect(draws()).toBe(atRest);
   });
 
   it.each(['list', 'summary'])('say a turn that waited for its days: %s', async (mode) => {
@@ -1154,7 +1179,7 @@ describe('the draws it takes', () => {
     await turn(card, 2);
     expect(heard()).toEqual([]);
     arrive();
-    await settle(card, LANDED);
+    await landed(card);
     expect(heard()[0]).toMatch(/: said$/);
   });
 
@@ -1163,7 +1188,7 @@ describe('the draws it takes', () => {
     const card = await open('list');
     const { draws } = watchDraws(card);
     await turn(card, 2);
-    await settle(card, LANDED);
+    await landed(card);
     expect(Object.keys(inView(card))[0] > '2026-07-01').toBe(true);
     expect(draws()).toBeLessThanOrEqual(2);
   });
@@ -1461,7 +1486,7 @@ describe('a phone', () => {
     }
     await settle(card, 60);
     expect(at()).toEqual(was);
-    await settle(card, LANDED);
+    await landed(card);
     expect(at()).toEqual(was);
   });
 
@@ -1530,7 +1555,7 @@ describe('the way the days come in', () => {
       const tops = [top()];
       for (let turns = 0; turns < 2; turns += 1) {
         await turn(card, 2);
-        await settle(card, LANDED);
+        await landed(card);
         tops.push(top());
       }
       const press = async (segment: 0 | 2) => {
@@ -1538,10 +1563,10 @@ describe('the way the days come in', () => {
         await settle(card, 60);
       };
       for (const segment of [0, 0] as const) await press(segment);
-      await settle(card, LANDED);
+      await landed(card);
       expect(top()).toBe(tops[0]);
       for (const segment of [2, 0, 2, 2] as const) await press(segment);
-      await settle(card, LANDED);
+      await landed(card);
       expect(top()).toBe(tops[2]);
     },
   );
@@ -1581,13 +1606,13 @@ describe('the way the days come in', () => {
       const card = await mount({ agenda: { mode } });
       await come(card);
       for (const segment of [2, 2, 2, 2] as const) await turn(card, segment);
-      await settle(card, LANDED);
+      await landed(card);
       // Those are drawn already, and slide.
       expect([...new Set(arrived())]).toEqual(['days-part from below']);
       await turn(card, 1);
       expect(arrived()).toEqual(['content-container from above']);
       for (const segment of [0, 0, 0, 0] as const) await turn(card, segment);
-      await settle(card, LANDED);
+      await landed(card);
       expect([...new Set(arrived())]).toEqual(['days-part from above']);
       await turn(card, 1);
       expect(arrived()).toEqual(['content-container from below']);
@@ -1603,7 +1628,7 @@ describe('the way the days come in', () => {
       await come(card);
       // Picked right after Home, while that is still being confirmed.
       await turn(card, 0);
-      await settle(card, LANDED);
+      await landed(card);
       await turn(card, 1);
       expect(
         (card._pages as unknown as { _homeConfirming: unknown })._homeConfirming,
@@ -1659,20 +1684,36 @@ describe('the way the days come in', () => {
     const at: unknown[] = [];
     for (const press of [() => turn(card, 2), () => turn(card, 2)]) {
       await press();
-      await settle(card, LANDED);
+      await landed(card);
       at.push(inView(card));
     }
     const other = await mount();
     await come(other);
     arrived();
     swipeAcross(area(other), 500, 330);
-    await settle(other, LANDED);
+    await landed(other);
     expect(inView(other)).toEqual(at[0]);
     expect([...new Set(arrived())]).toEqual(['days-part from below']);
     await turn(other, 2);
-    await settle(other, LANDED);
+    await landed(other);
     expect(inView(other)).toEqual(at[1]);
     expect(at[0]).not.toEqual(at[1]);
+  });
+
+  it('is the arrow’s as well from Summary’s “+N more”', async () => {
+    const goes = async (turns: (card: Awaited<ReturnType<typeof mount>>) => unknown) => {
+      const card = await mount({ agenda: { mode: 'summary' } });
+      await come(card);
+      const was = inView(card);
+      await turns(card);
+      await landed(card);
+      expect(inView(card)).not.toEqual(was);
+      return inView(card);
+    };
+    const swiped = await goes((card) =>
+      swipeAcross(area(card).querySelector('.summary-more')!, 500, 330),
+    );
+    expect(swiped).toEqual(await goes((card) => turn(card, 2)));
   });
 
   it('is none for who wants less motion', async () => {
@@ -1718,7 +1759,7 @@ describe('a day read on into', () => {
     expect(was[0]).toBe('2026-06-17 5');
     gets(ben(8, 10), ben(8, 20));
     await card.refreshEvents();
-    await settle(card, LANDED);
+    await landed(card);
     expect(area(card).textContent).toContain('Ben 8:10');
     expect(titleAt(card)).toEqual(was);
   });
@@ -1746,7 +1787,7 @@ describe('a day read on into', () => {
       const was = entry(read).getBoundingClientRect().top;
       gets(ben(8, 10), ben(8, 20));
       await card.refreshEvents();
-      await settle(card, LANDED);
+      await landed(card);
       expect(area(card).textContent).toContain('Ben 8:10');
       expect(entry(read).getBoundingClientRect().top).toBe(was);
     },
@@ -1784,7 +1825,7 @@ describe('a day read on into', () => {
     const was = topIn(card, '2026-06-17 6');
     gets(ben(8, 10), ben(8, 20));
     await card.refreshEvents();
-    await settle(card, LANDED);
+    await landed(card);
     expect(area(card).textContent).not.toContain('Ben 12:5');
     expect(topIn(card, '2026-06-17 6')).toBe(was);
   });
@@ -1795,7 +1836,7 @@ describe('a day read on into', () => {
     await come(card);
     gets(ben(8, 10), ben(8, 20));
     await card.refreshEvents();
-    await settle(card, LANDED);
+    await landed(card);
     expect(Object.entries(inView(card))[0]).toEqual(['2026-06-17', 0]);
   });
 
