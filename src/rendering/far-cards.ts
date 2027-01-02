@@ -668,13 +668,14 @@ class Page {
     for (const root of event.composedPath()) {
       if (!(root instanceof ShadowRoot) || this._followed.has(root)) continue;
       this._followed.add(root);
-      // Without the signal, which would keep what a dialog was in.
+      // Without the signal, which would keep what a dialog was in: it hears nothing once the cards are gone.
       root.addEventListener('scroll', this._stirred, { capture: true, passive: true });
     }
   };
 
   /** Something was scrolled that may move no card, as a list in one. One out of view only comes back to its place. */
   private readonly _stirred = ({ target }: Event): void => {
+    if (!this._listens) return;
     const box = target instanceof Element && target.getBoundingClientRect();
     if (box && box.bottom > 0 && box.top < window.innerHeight) this._movedAt = performance.now();
   };

@@ -525,6 +525,18 @@ describe('what the passing time alone asks for', () => {
     expect(draw).toHaveBeenCalledTimes(1);
   });
 
+  it('measures no list that is scrolled once the cards are gone', () => {
+    owing();
+    const { area } = inView();
+    const measured = vi.spyOn(area, 'getBoundingClientRect');
+    finger(area, 'touchstart', [1]);
+    area.dispatchEvent(new Event('scroll'));
+    expect(measured).toHaveBeenCalledTimes(1);
+    for (const far of made) far.leave();
+    area.dispatchEvent(new Event('scroll'));
+    expect(measured).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for a finger that comes down between the two steps, unless the card is in view', () => {
     for (const isSeen of [false, true]) {
       scrolled = 0;
