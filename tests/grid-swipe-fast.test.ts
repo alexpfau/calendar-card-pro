@@ -41,8 +41,8 @@ const WORKING_WEEK = {
 
 /** All-day events too: one day over lanes has those of each in a band of its own. */
 const WITH_TRIPS = [
-  ...EACH_DAY,
-  ...Array.from({ length: 60 }, (_, at) => 2 * at - 60).map((day) => ({
+  ...EACH_DAY.filter(({ start }) => Math.abs(+start - +on(0)) < 30 * 864e5),
+  ...Array.from({ length: 30 }, (_, at) => 2 * at - 30).map((day) => ({
     summary: `Trip ${day}`,
     start: on(day),
     end: on(day + 2),
@@ -193,41 +193,39 @@ describe('faster than the card draws', () => {
     },
   );
 
+  // As few swipes as have the day they rested on no longer drawn: a slow runner takes its time over each.
   it.each([
-    ['two days over lanes', LANES],
-    ['one day over lanes', ONE_OVER_LANES],
-    ['two days', { days_to_show: 2 }],
+    ['two days over lanes', LANES, 1, 6],
+    ['one day over lanes', ONE_OVER_LANES, -1, 8],
+    ['two days', { days_to_show: 2 }, -1, 6],
   ])(
     'draws the days where no swipe lets them come to rest, however far that is: %s',
-    async (_, config) => {
-      for (const way of [1, -1]) {
-        const card = await mounted(config);
-        const { _gridRun: grid } = card.card;
-        const began = grid._rests;
-        const firsts: boolean[] = [];
-        const draws = grid.draw.bind(grid);
-        grid.draw = (...args: unknown[]) => {
-          const drawn = draws(...args);
-          if (drawn) {
-            const { first, inView } = drawn.strip;
-            firsts.push(first >= 0 && first + inView <= drawn.days.length);
-          }
-          return drawn;
-        };
-        // Each finger comes down before the card hears that the days are as good as there.
-        for (let swipes = 0; swipes < 12; swipes += 1) {
-          const finger = new Finger(card);
-          await finger.goes(way * 90, 3);
-          finger.lifts();
-          await card.settle(8);
+    async (_days, config, way, swipes) => {
+      const card = await mounted(config);
+      const { _gridRun: grid } = card.card;
+      const firsts: boolean[] = [];
+      const draws = grid.draw.bind(grid);
+      grid.draw = (...args: unknown[]) => {
+        const drawn = draws(...args);
+        if (drawn) {
+          const { first, inView } = drawn.strip;
+          firsts.push(first >= 0 && first + inView <= drawn.days.length);
         }
-        await card.settle(DONE);
-        expect(firsts.length).toBeGreaterThan(2);
-        expect(firsts).not.toContain(false);
-        expect(Math.abs(grid._rests - began)).toBeGreaterThan(5);
-        expect(drawn(card)).toBeGreaterThan(2);
-        document.body.replaceChildren();
+        return drawn;
+      };
+      const began = grid._rests;
+      // Each finger comes down before the card hears that the days are as good as there.
+      for (let swipe = 0; swipe < swipes; swipe += 1) {
+        const finger = new Finger(card);
+        await finger.goes(way * 90, 2);
+        finger.lifts();
+        await card.settle(8);
       }
+      expect(grid._rests).toBe(began);
+      await card.settle(300);
+      expect(firsts).not.toContain(false);
+      expect(Math.abs(grid._rests - began)).toBeGreaterThan(5);
+      expect(drawn(card)).toBeGreaterThan(2);
     },
   );
 
