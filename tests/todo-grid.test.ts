@@ -822,6 +822,40 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     },
   );
 
+  it.each(['cascade', 'columns'])(
+    'keeps events of no length at one minute side by side on a day with a to-do, in a %s',
+    async (overlap_layout) => {
+      unlayOut = layOutGrid();
+      moreEvents = [
+        timed(ANNA, 'Bins', '2026-06-19', '13:00', '13:00'),
+        timed(BEN, 'Pills', '2026-06-19', '13:00', '13:00'),
+      ];
+      lists = { [CHORES]: [pushed('p', 'Post', { due: '2026-06-19T16:00:00Z' })], [SHOPPING]: [] };
+      const card = await mount({ time_grid: { overlap_layout } });
+      const bins = overlap_layout === 'cascade' ? 'Bins 0-100' : 'Bins 0-50';
+      expect(shares(card, 2)).toEqual([bins, 'Pills 50-100', 'Post 0-100']);
+    },
+  );
+
+  it.each(['cascade', 'columns'])(
+    'leaves a narrow lane its event where a to-do takes the one place it has, in a %s',
+    async (overlap_layout) => {
+      unlayOut = layOutGrid();
+      moreEvents = [timed(ANNA, 'Piano', '2026-06-19', '13:00', '15:00')];
+      lists = { [CHORES]: [pushed('p', 'Post', { due: '2026-06-19T12:50:00Z' })], [SHOPPING]: [] };
+      const inLanes = (lanes: boolean) =>
+        mount({
+          lanes,
+          entities: [ANNA, BEN],
+          todo_lists: [{ entity: CHORES, lane: ANNA }],
+          time_grid: { overlap_layout, max_simultaneous_events: 1 },
+        });
+      expect(shares(await inLanes(true), 2)).toEqual(['Piano 0-50', 'Post 33-50']);
+      // A whole day has room for its title beside another, so there the cap counts it as ever.
+      expect(shares(await inLanes(false), 2)).toEqual(['+1 75-100', 'Post 0-75']);
+    },
+  );
+
   it('lays a short event out as tall as it is drawn beside a to-do, and as it lasts elsewhere', async () => {
     unlayOut = layOutGrid();
     // Five minutes drawn 14 px tall, at a pixel a minute: to 9:14, past the to-do's start.

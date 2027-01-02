@@ -500,11 +500,13 @@ function laterRelease(a: LaneRelease, b: LaneRelease): LaneRelease {
  * Every event hidden at a given moment overlaps every other one hidden at that moment,
  * so they always share a block. A run is joined transitively, like a cluster.
  *
+ * A day's events and to-dos are parted by it too, into what is drawn together.
+ *
  * @param items - Hidden items, in start order
  * @param eventOf - The event an item stands for
  * @returns The runs, in start order
  */
-function overlappingRuns<I>(items: I[], eventOf: (item: I) => LaneInput): I[][] {
+export function overlappingRuns<I>(items: I[], eventOf: (item: I) => LaneInput): I[][] {
   const runs: I[][] = [];
   let release = RELEASED;
 

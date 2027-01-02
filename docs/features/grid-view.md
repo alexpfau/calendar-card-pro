@@ -267,7 +267,8 @@ Where a day is too narrow for that many titles, fewer are drawn and the rest is 
 the part nothing covers.
 
 A [to-do](/features/todos#on-calendar-days) with a time shares the width as an event would. Where a day or a lane is too
-narrow for both, the event keeps its title, and the to-do is its circle alone at the event's end. A press on it opens it.
+narrow for both, the event keeps its title, and the to-do is its circle alone at the event's end. A tap on
+that opens it; a mouse click checks it off, so with a mouse open it from the sidebar or the To-dos view.
 
 ### Side by Side Instead
 

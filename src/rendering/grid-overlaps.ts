@@ -40,8 +40,11 @@ export interface OverlapItem extends Grid.LaneInput {
   readonly mark?: TodoGridMark;
 }
 
-/** What a to-do's circle takes across with its gaps, in pixels: one is never left out for its title. */
-export const CIRCLE_PX = 26;
+/** A to-do's ring in pixels: 0.85 of the font size that makes its marker 1.6em tall. */
+export const ringPx = ({ height }: TodoGridMark): number => 0.53 * height;
+
+/** What its circle takes across with its gaps: one is never left out for its title. */
+export const circlePx = (mark: TodoGridMark): number => Math.max(26, ringPx(mark) + 6);
 
 /** What an avatar takes before a title with the gap after it, and each one more overlapping it. */
 const AVATAR_EM = { first: 1.22, more: 0.7 } as const;
@@ -128,7 +131,7 @@ export function overlapWidths(
           const font = scale.titlePx * TextScale.textScaleOf(event, config);
           return share(titleWidthPx(font, minutes * scale.minutePx, leadEm(event, config, lane)));
         }
-        return mark ? share(CIRCLE_PX) : 0;
+        return mark ? share(circlePx(mark)) : 0;
       },
       stripPct: (count) => share(countWidthPx(scale, count)),
     },
