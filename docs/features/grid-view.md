@@ -865,8 +865,8 @@ of the days shown. It stays on the day you drop it on: an event that would run p
 stops where it still ends by then. If the destination day is too short to fit the whole event,
 letting go puts it back without saving. While you drag, it is drawn where it would go, with its new
 times; let go, and it is saved there at once. Let go where it started, or press Escape, and
-nothing changes. A to-do the event is over waits beneath it, and is counted in the day's
-**+N more** once the event is saved there. If the hours move under your finger meanwhile, as when
+nothing changes. A to-do the event is over waits beneath it, and shares the width with it
+once the event is saved there. If the hours move under your finger meanwhile, as when
 someone adds an all-day event that needs a row, the drag ends without saving anything; drag the
 event again.
 
@@ -919,7 +919,7 @@ opens the to-do, and a click on its circle still checks it off.
 - Its list has to let due dates be changed, and times for a to-do with a time; see
   [What Each List Can Do](/features/todos#what-each-list-can-do). With
   [`allow_edit: false`](/features/todos#locking-a-wall-tablet) no to-do can be dragged.
-- Checked-off to-dos, today's count of overdue ones, and to-dos gathered as **+1 more** stay where
+- Checked-off to-dos, today's count of overdue ones, and to-dos counted in a **+1** or **+1 more** stay where
   they are. Open one of those from there and change its date in its details.
 - If someone else changes its due date or checks it off while you drag, or Home Assistant refuses the new one, the
   to-do goes back and the message says why.
