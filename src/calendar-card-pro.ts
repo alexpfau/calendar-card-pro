@@ -13923,8 +13923,8 @@ class CalendarCardPro extends LitElement {
               ),
               day: new Date(days[gridColumn].timestamp),
             };
-      // A timed event only a "+N" strip stands for is no event on screen, so there is no ring to wait
-      // for. An all-day event is the band's to judge: its "+N more" hands the ring to the day's panel
+      // A timed event in no hour drawn is no event on screen, so there is no ring to wait for. One only
+      // a "+N" stands for has its ring in the day's panel. An all-day event is the band's to judge: its "+N more" hands the ring to the day's panel
       // (`_gridRingMore`).
       if (this.effectiveView === 'grid' && ringed.found) {
         this._searchRingDrawn = GridRender.gridDrawsRing(
@@ -16837,6 +16837,11 @@ class CalendarCardPro extends LitElement {
    * @returns The button and its day, or null where the event is drawn or is not Grid's to count
    */
   private _gridRingMore(): { button: HTMLElement; day: Date } | null {
+    // A timed event behind the "+N" of an overlap.
+    const [strip] = seenIn(this.renderRoot, 'button[data-search-ring]');
+    const body = strip?.closest('.grid-day-body');
+    const slot = body && Activation.daySlotOn(body);
+    if (slot && 'timestamp' in slot) return { button: strip, day: new Date(slot.timestamp) };
     const at = this._searchRingGridDay;
     if (!at || this.renderRoot.querySelector('.search-ring')) return null;
     const button = seenIn(this.renderRoot, '.grid-more').find(

@@ -103,7 +103,7 @@ const SHOPPING_ITEMS = [pushed('m1', 'Milk'), pushed('e1', 'Eggs')];
 const SATURDAY_ERRANDS = Array.from({ length: 9 }, (_, at) =>
   pushed(`r${at}`, `Errand ${at + 1}`, { due: '2026-11-21' }),
 );
-/** Grid's timed ones: two close enough on Friday to share one marker, and one on Saturday. */
+/** Grid's timed ones: two close enough on Friday to share the width, and one on Saturday. */
 const GRID_ERRANDS = [
   pushed('k1', 'Feed the cat', { due: '2026-11-20T10:30:00Z' }),
   pushed('k2', 'Water the ferns', { due: '2026-11-20T10:40:00Z' }),
@@ -338,7 +338,7 @@ async function* renders(at: Home): AsyncGenerator<{ name: string; card: Card }> 
   const narrow = await mount(closed, busy, 375, SATURDAY_ERRANDS);
   yield { name: 'a narrow month’s days', card: narrow };
   narrow.remove();
-  // Grid's band pills and overdue entry, its markers, one standing for two, and, with one band
+  // Grid's band pills and overdue entry, its markers, two sharing the width, and, with one band
   // row its "+N more" takes, the overdue entry after today's date, laid out as a browser would;
   // last, and on lists of its own, so nothing above is laid out so.
   unlayOut = layOutGrid();
@@ -440,9 +440,9 @@ describe('Pick From Preview’s to-do parts', () => {
       expect(documented.filter((each) => !classes.has(each))).toEqual([]);
       // What each to-do part takes in from inside it, pinned whole, as the card's own are.
       expect([...absorbed].sort()).toEqual([
-        // A Grid marker's unseen probe, which its box is read off and no pointer meets: the grid.
+        // Grid's unseen probes, which a marker's height is read off and no pointer meets: the grid.
         '.grid-container ⊃ span.todo-grid-probe-box',
-        '.grid-container ⊃ span.todo-grid-probe-gap',
+        '.grid-container ⊃ span.todo-grid-probe-rule',
         // A list's chip is its profile's (backlog item 821), its face's letter included.
         '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
         '.legend-chip[data-calendar^="profile:"] ⊃ svg.ccp-avatar-letters',
@@ -474,13 +474,9 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-entry ⊃ span.todo-entry-words',
         '.todo-entry ⊃ svg.todo-entry-glyph',
         '.todo-entry-line ⊃ svg.todo-entry-glyph',
-        // Grid's overdue entry in the band or after its date, and a marker standing for several:
-        // the To-dos page; a pill or a marker of one to-do: its list.
+        // Grid's overdue entry in the band or after its date: the To-dos page; a pill or a marker of one to-do: its list.
         '.todo-grid-entry ⊃ span.todo-grid-title',
         '.todo-grid-entry ⊃ svg.todo-entry-glyph',
-        '.todo-grid-group ⊃ span.todo-grid-more',
-        '.todo-grid-group ⊃ span.todo-grid-title',
-        '.todo-grid-group ⊃ span.todo-line-ring.group',
         '.todo-grid-mark ⊃ span',
         '.todo-grid-mark ⊃ svg.todo-entry-glyph',
         '.todo-grid-marker[data-key] ⊃ span.todo-grid-title',

@@ -712,17 +712,32 @@ describe('drawing a new event in a grid', () => {
     expect(observed()).not.toContain(block);
   });
 
-  it('is drawn raised where it lies over an event, as a block over another is', async () => {
+  it('stands on its own ground while a press draws it, and then only over an event', async () => {
     const { card } = await mount(ADD);
     // The dentist is at 14:00 to 15:00 on the first day. From 15:00, touching it only.
     pointer(plane(card, 0), 'pointerdown', X(0), Y(15), 'mouse');
     pointer(plane(card, 0), 'pointermove', X(0), Y(16), 'mouse');
     const block = () => newBlock(bodies(card)[0])!;
+    const look = () => [
+      block().closest('.grid-new-event')!.hasAttribute('data-lifted'),
+      block().classList.contains('grid-event-raised'),
+      bodies(card)[0].querySelector('.grid-new-event > .grid-event-backdrop') !== null,
+    ];
     expect(label(bodies(card)[0])).toBe('New event\n15:00 - 16:15');
-    expect(block().classList.contains('grid-event-raised')).toBe(false);
+    expect(look()).toEqual([true, true, true]);
+    // Let go, the form opens on it, and it is drawn as the event it will be.
+    pointer(plane(card, 0), 'pointerup', X(0), Y(16), 'mouse');
+    await settle();
+    expect(look()).toEqual([false, false, false]);
+  });
+
+  it('stays raised once let go over an event, as a block over another is', async () => {
+    const { card } = await mount(ADD);
+    pointer(plane(card, 0), 'pointerdown', X(0), Y(15), 'mouse');
     pointer(plane(card, 0), 'pointermove', X(0), Y(14, 20), 'mouse');
-    expect(block().classList.contains('grid-event-raised')).toBe(true);
-    expect(bodies(card)[0].querySelector('.grid-new-event > .grid-event-backdrop')).not.toBeNull();
+    pointer(plane(card, 0), 'pointerup', X(0), Y(14, 20), 'mouse');
+    await settle();
+    expect(newBlock(bodies(card)[0])!.classList.contains('grid-event-raised')).toBe(true);
   });
 
   it("is drawn with its calendar's own options, as that calendar's events are", async () => {
