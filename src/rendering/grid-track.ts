@@ -111,9 +111,10 @@ export interface GridTrackHost {
    * @param at - Where they are, by the number of the first in view
    * @param speed - How fast they moved, in pixels a millisecond, onward above 0
    * @param way - Which way they went last
+   * @param ahead - How far the day they were on their way to was from where they could go by then
    * @returns The day to rest on first in view
    */
-  swiped(from: number, down: number, at: number, speed: number, way: Way): number;
+  swiped(from: number, down: number, at: number, speed: number, way: Way, ahead: number): number;
   /**
    * Has them go to a day a hand left them for, once the days on the way there are drawn: then with
    * `goTo`, taking so long and setting off so fast.
@@ -185,6 +186,8 @@ export class GridTrack {
   private _from = 0;
   private _took = 0;
   private _down = 0;
+  /** How far that day was from where they could go by then, in days: the rest of the way was still to be drawn. */
+  private _ahead = 0;
   /** Whether the fingers on the days are a press's, which holds an event, until the last one lifts. */
   private _isPressed = false;
   private _quiet?: ReturnType<typeof setTimeout>;
@@ -493,16 +496,18 @@ export class GridTrack {
    * @param day - Its number
    * @param ms - How long that takes
    * @param speed - How fast they move as it begins, for a hand's movement it carries on
+   * @param upTo - How far they can go on the way there by now, where the rest is still to be drawn: they wait
+   *   there to be sent on, and are on their way to the day for whatever touches them
    */
-  goTo(day: number, ms: number = LANDING.slide, speed?: number): void {
+  goTo(day: number, ms: number = LANDING.slide, speed?: number, upTo = day): void {
     this._waits = this._hand = false;
     clearTimeout(this._quiet);
     if (this._stroke) this._strokeFrom(day);
     if (this._isOver()) this._arrives(this._slide!);
-    if (this._slide && !prefersReducedMotion()) this._goesOn(day, ms, speed);
+    if (this._slide && !prefersReducedMotion()) this._goesOn(day, upTo, ms, speed);
     else {
       this._halt();
-      this._go(day, ms, speed);
+      this._go(day, upTo, ms, speed);
     }
   }
 
@@ -519,11 +524,11 @@ export class GridTrack {
   }
 
   /** Bends the slide under way to another day, from where it is by now and as fast as it is. */
-  private _goesOn(day: number, ms: number, speed = 0): void {
+  private _goesOn(day: number, upTo: number, ms: number, speed = 0): void {
     const slide = this._slide!;
     this._follows?.();
     this._goal = day;
-    const to = (day - this._base) * this._step;
+    const to = (upTo - this._base) * this._step;
     // As the hand leaves them, or that alone: they are going there.
     if (Math.abs(to - this._px) < 1 && slide.by === 0) {
       this._tells(day);
@@ -581,11 +586,11 @@ export class GridTrack {
 
   private readonly _heldBy = (px: number): number => this._sign * (px - this._heldAt!);
 
-  private _go(day: number, ms: number, speed?: number): void {
+  private _go(day: number, upTo: number, ms: number, speed?: number): void {
     this._goal = day;
     if (!this._area || this._step === 0) return;
     const from = this._px;
-    const to = (day - this._base) * this._step;
+    const to = (upTo - this._base) * this._step;
     if (Math.abs(to - from) < 1 || prefersReducedMotion()) {
       this._settle(day);
       this._host.rests();
@@ -667,6 +672,7 @@ export class GridTrack {
     if (this._hand || isElsewhere) {
       // A hand moved them since, and has them from here, or the day it left them for is still to be drawn.
       this._ends(slide);
+      this._waits = !this._hand;
       return;
     }
     const isDue = this._follows !== undefined;
@@ -755,6 +761,7 @@ export class GridTrack {
       // A wheel it comes down on leaves them for the day it would have by itself.
       this._from = this.lands;
       this._down = this._step > 0 ? this._base + this._px / this._step : this._goal;
+      this._ahead = this._hand ? 0 : this._from - this._down;
     }
     const { signal } = this._listens;
     for (const { identifier, target } of touches) {
@@ -860,7 +867,7 @@ export class GridTrack {
       const pace = stroke.axis === null ? 0 : stroke.pace.speed(ev);
       speed = pace === 0 ? 0 : (-this._sign * pace) / stroke.scale;
       const way = (Math.sign(speed) || Math.sign(at - this._down) || this._caught) as Way;
-      day = this._host.swiped(this._from, this._down, at, speed, way);
+      day = this._host.swiped(this._from, this._down, at, speed, way, this._ahead);
     }
     this._handOff(day, swipeMs(day - at), speed);
   }

@@ -197,9 +197,9 @@ export class GridRun {
         this.fill();
       }
     },
-    swiped: (from, down, at, speed, way) => {
+    swiped: (from, down, at, speed, way, ahead) => {
       const day = swipeTo(
-        { from, down, at, speed, way, step: this._step, count: this._count },
+        { from, down, at, ahead, speed, way, step: this._step, count: this._count },
         (start, direction) => this._turnedFrom(start, direction),
       );
       if (!this._isWeekDue) return day;
@@ -853,9 +853,7 @@ export class GridRun {
   private _stretch(): void {
     const area = this._area;
     if (!this._isCards || !this._strip || !area) return;
-    // Those they go on to, where they were drawn that far only: it is one swipe.
-    const first = this._track.glides ? (this._due ?? this._rests) : this._rests;
-    const inView = placesOf(first, first + this._count - 1);
+    const inView = placesOf(this._rests, this._rests + this._count - 1);
     const stands = this._isResting && !this._track.glides;
     this._tall = new Set(stands ? inView : [...this._tall, ...inView]);
     const [from] = this._drawn!;
@@ -1186,9 +1184,10 @@ export class GridRun {
     if (slide && this._isCards && !prefersReducedMotion()) {
       const [first, last] = this._reach;
       const near = Math.max(first, Math.min(last, day));
-      if (this._hasDrawn(this._wayTo(near))) {
+      const isOn = Math.abs(near - this._track.at) * this._step >= 1;
+      if (isOn && this._hasDrawn(this._wayTo(near))) {
         this._dueSlide = { ms: slide.ms, speed: 0 };
-        this._set(near, slide);
+        this._set(day, slide, near);
         return;
       }
     }
@@ -1216,9 +1215,9 @@ export class GridRun {
     });
   }
 
-  private _set(day: number, slide?: Slide): void {
+  private _set(day: number, slide?: Slide, upTo = day): void {
     this._setsOffTo = day;
-    this._track.goTo(day, slide?.ms, slide?.speed);
+    this._track.goTo(day, slide?.ms, slide?.speed, upTo);
     this._setsOffTo = null;
     if (this._count === 1) {
       this._host.dayGoes(this._dayOf(day), slide?.ms, slide && slide.speed / this._step);

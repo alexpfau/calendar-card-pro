@@ -270,6 +270,140 @@ describe('Day Cards under a finger', () => {
   });
 });
 
+describe('Day Cards on their way to days still to be drawn', () => {
+  const press = (card: Cards, at: number) =>
+    card.card.shadowRoot.querySelectorAll('.date-navigation-segment')[at].click();
+
+  /** What touches them meanwhile, and the first day in view once they stand, as where all is drawn. */
+  const CONTACTS: ReadonlyArray<[string, (card: Cards) => Promise<void>, number]> = [
+    ['nothing', async () => undefined, 3],
+    ['a tap', async (card) => new Finger(card).lifts(), 3],
+    [
+      'a finger that only rests on them',
+      async (card) => {
+        const finger = new Finger(card);
+        await card.settle(400);
+        finger.lifts();
+      },
+      3,
+    ],
+    [
+      'a stroke down the page',
+      async (card) => {
+        const finger = new Finger(card);
+        await finger.goes(0, 4, 60);
+        finger.lifts('touchcancel');
+      },
+      3,
+    ],
+    [
+      'another fast swipe',
+      async (card) => {
+        const finger = new Finger(card);
+        await finger.goes(70, 3);
+        finger.lifts();
+      },
+      6,
+    ],
+    [
+      'a short one',
+      async (card) => {
+        const finger = new Finger(card);
+        await finger.goes(40, 5);
+        finger.lifts();
+      },
+      4,
+    ],
+    [
+      'a short one back',
+      async (card) => {
+        const finger = new Finger(card);
+        await finger.goes(-40, 5);
+        finger.lifts();
+      },
+      2,
+    ],
+    ['›', async (card) => press(card, 2), 6],
+    ['‹', async (card) => press(card, 0), 0],
+  ];
+
+  describe.each([
+    ['as they glide', 3 * FRAME],
+    ['as they wait for the rest', 600],
+  ])('%s', (_when, ms) => {
+    it.each(CONTACTS)('go on as if all were drawn after %s', async (_what, touches, first) => {
+      for (const isSlow of [false, true]) {
+        const card = await cards();
+        const draws = vi.spyOn(card.card, 'requestUpdate');
+        if (isSlow) draws.mockImplementation(() => undefined);
+        const finger = new Finger(card);
+        await finger.goes(70, 3);
+        finger.lifts();
+        await card.settle(ms);
+        await touches(card);
+        await card.settle(2 * FRAME);
+        draws.mockRestore();
+        card.card.requestUpdate();
+        await card.settle(DONE);
+        expect([isSlow, read(card)]).toEqual([isSlow, days(first)]);
+        expect(card.card._pages.pageRequested ?? localKey(on(0))).toBe(localKey(on(first)));
+        card.card.remove();
+      }
+    });
+  });
+
+  it('stay where a finger that took them lets go of them', async () => {
+    const card = await cards();
+    const draws = vi.spyOn(card.card, 'requestUpdate').mockImplementation(() => undefined);
+    const first = new Finger(card);
+    await first.goes(70, 3);
+    first.lifts();
+    await card.settle(600);
+    const finger = new Finger(card);
+    await finger.goes(15);
+    await card.settle(200);
+    const at = -shiftOf(columns(card)[0]) / DAY;
+    finger.lifts();
+    draws.mockRestore();
+    card.card.requestUpdate();
+    await card.settle(DONE);
+    expect(at).toBeLessThan(2);
+    expect(read(card)).toEqual(days(Math.floor(at)));
+  });
+
+  it('go on by a page for each of many swipes', async () => {
+    const card = await cards();
+    const draws = vi.spyOn(card.card, 'requestUpdate').mockImplementation(() => undefined);
+    for (let swipe = 0; swipe < 8; swipe += 1) {
+      const finger = new Finger(card);
+      await finger.goes(70, 3);
+      finger.lifts();
+      await card.settle(2 * FRAME);
+    }
+    draws.mockRestore();
+    card.card.requestUpdate();
+    await card.settle(2 * DONE);
+    expect(card.card._pages.pageRequested).toBe(localKey(on(24)));
+    expect(columns(card).filter((each) => !each.hasAttribute('aria-hidden'))).toHaveLength(3);
+  });
+
+  it('come to them though their events can’t be loaded', async () => {
+    const card = await cards();
+    card.card.hass.callApi = () => Promise.reject(new Error('no answer'));
+    for (let swipe = 1; swipe <= 4; swipe += 1) {
+      const finger = new Finger(card);
+      await finger.goes(70, 3);
+      finger.lifts();
+      await card.settle(DONE);
+    }
+    const [first] = columns(card).filter((each) => !each.hasAttribute('aria-hidden'));
+    expect(first.querySelector('.column-day-header')?.textContent).toContain(
+      String(on(12).getDate()),
+    );
+    expect(card.card._gridRun._track.glides).toBe(false);
+  });
+});
+
 describe('‹ and › in Day Cards', () => {
   it('lead on by as many days as are in view, from any of them', async () => {
     const card = await cards();
