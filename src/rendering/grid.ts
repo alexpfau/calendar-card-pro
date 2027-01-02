@@ -2762,8 +2762,17 @@ const wholeText = ({ x1Pct, endMin }: Grid.BlockSpan) => ({
   contentEndMin: endMin,
 });
 
-/** What a to-do's circle takes across with its gaps, in pixels. */
+/**
+ * A to-do's ring in pixels, by its marker's height: 0.85 of the font size that makes that 1.6em
+ * (`.todo-grid-marker`). And what a circle takes across at the least, and round a ring that is large.
+ */
+const ringPx = ({ height }: TodoGridMark): number => 0.53 * height;
 const CIRCLE_PX = 26;
+const AROUND_RING_PX = 6;
+
+/** What a circle that holds any of these to-dos' rings takes across with its gaps, in pixels. */
+const circlePx = (items: DayItem[]): number =>
+  Math.max(CIRCLE_PX, ...items.map(({ mark }) => (mark ? ringPx(mark) + AROUND_RING_PX : 0)));
 
 /** What an event's text may not use of its width, and the least that shows a title. */
 const TEXT_AROUND_PX = 12;
@@ -2774,16 +2783,11 @@ const meets = (a: Grid.LaneInput, b: Grid.LaneInput): boolean =>
   a.startMin < b.endMin && b.startMin < a.endMin;
 
 /** Items by what is drawn together: each meets another of its own, and none of the others. */
-function togetherIn(items: DayItem[]): DayItem[][] {
-  const groups: DayItem[][] = [];
-  let end = -Infinity;
-  for (const item of [...items].sort((a, b) => a.startMin - b.startMin)) {
-    if (item.startMin >= end) groups.push([]);
-    groups[groups.length - 1].push(item);
-    end = Math.max(end, item.endMin);
-  }
-  return groups;
-}
+const togetherIn = (items: DayItem[]): DayItem[][] =>
+  Grid.overlappingRuns(
+    [...items].sort((a, b) => a.startMin - b.startMin),
+    (item) => item,
+  );
 
 /**
  * The layout of items drawn together where a to-do would take the room an event's title needs: the
@@ -2795,9 +2799,9 @@ function togetherIn(items: DayItem[]): DayItem[][] {
  *
  * @param shared - Their layout with each to-do taking a share of the width
  * @param members - The items
- * @param share - Lays out items
+ * @param share - Lays out items, so many side by side
  * @param todos - The day's to-dos and its scale
- * @param lanes - How many groups the day is divided into
+ * @param width - How wide they are drawn together, in pixels
  * @param band - The visible band
  * @param most - How many circles may stand side by side (`max_simultaneous_events`)
  * @returns The layout, or undefined where the shared one stands: no event is the worse for a to-do, or
@@ -2806,34 +2810,46 @@ function togetherIn(items: DayItem[]): DayItem[][] {
 function circledLayout(
   shared: DayLayout,
   members: DayItem[],
-  share: (items: DayItem[]) => DayLayout,
-  { minutesPerPx, dayPx }: DayMarks,
-  lanes: number,
+  share: (items: DayItem[], most: number) => DayLayout,
+  { minutesPerPx }: DayMarks,
+  width: number,
   band: Grid.GridBand,
   most: number,
 ): DayLayout | undefined {
-  const width = dayPx / lanes;
   const roomTo = (item: Grid.BlockSpan, endPct: number) =>
     ((endPct - item.x0Pct) / 100) * width - TEXT_AROUND_PX;
   const room = (item: LaidItem) => roomTo(item, item.contentX1Pct);
-  const tight = shared.placed.filter((item) => item.event && room(item) < TITLE_PX);
-  if (!tight.length) return undefined;
-  const alone = share(members.flatMap(({ event }) => (event ? [{ ...event, event }] : [])));
-  const gives = tight.some((item) =>
-    alone.placed.some(({ event, ...own }) => event === item.event && room(own) > room(item) + 1),
+  const tight = new Map<DayItem['event'], number>();
+  const note = (item: LaidItem, has: number) =>
+    item.event && room(item) < TITLE_PX && tight.set(item.event, has);
+  shared.placed.forEach((item) => note(item, room(item)));
+  // What only a count is left of has no room at all, where its share would have been too narrow.
+  const counted = new Set(
+    shared.overflows.flatMap(({ hidden }) => hidden.map((each) => each.event)),
   );
-  if (!gives) return undefined;
+  if (counted.size) {
+    const all = share(members, Number.MAX_SAFE_INTEGER).placed;
+    all.filter(({ event }) => counted.has(event)).forEach((item) => note(item, -Infinity));
+  }
+  if (!tight.size) return undefined;
+  const alone = share(
+    members.flatMap(({ event }) => (event ? [{ ...event, event }] : [])),
+    most,
+  );
+  if (!alone.placed.some((item) => room(item) > (tight.get(item.event) ?? Infinity) + 1)) {
+    return undefined;
+  }
 
   // An event as it is drawn, which its floor makes longer than it lasts.
   const spans = new Map(members.map((item) => [item.event, item]));
   const drawn = (item: LaidItem) => spans.get(item.event) ?? item;
   const pxInto = (item: Grid.LaneInput, minute: number) =>
     (minute - Math.max(item.startMin, band.startMin)) / minutesPerPx;
-  const circle = (100 * CIRCLE_PX) / width;
   const circles: LaidItem[] = [];
   const todos = members.filter(({ mark }) => mark);
   for (const group of togetherIn(todos)) {
     const { placed } = Grid.layoutLanes(group, Number.MAX_SAFE_INTEGER);
+    const circle = (100 * circlePx(group)) / width;
     const under = alone.placed.filter((each) => group.some((item) => meets(drawn(each), item)));
     const strips = alone.overflows.filter((each) => group.some((item) => meets(each, item)));
     const end = Math.min(100, ...strips.map(({ x0Pct }) => x0Pct));
@@ -3083,9 +3099,9 @@ function layoutDayBlocks(
       });
     };
 
-    const share = (items: DayItem[]): DayLayout => {
+    const share = (items: DayItem[], most: number): DayLayout => {
       if (!cascade) {
-        const { placed, overflows } = Grid.layoutLanes(items, maxLanes, stripPct);
+        const { placed, overflows } = Grid.layoutLanes(items, most, stripPct);
         return {
           placed: placed.map((item) => ({ ...item, ...wholeText(item), raised: false })),
           overflows,
@@ -3102,14 +3118,23 @@ function layoutDayBlocks(
         onTop: (item) => item.mark !== undefined,
         indentPct: Grid.CASCADE_INDENT_PCT,
         maxDepth: Grid.CASCADE_MAX_DEPTH,
-        maxLanes,
+        maxLanes: most,
         stripPct,
       });
     };
+    const widthPx = (todos?.dayPx ?? Infinity) / count;
+    // Where a share is narrower than a large ring, only as many side by side as have room for theirs.
+    const fitted = (layout: DayLayout, items: DayItem[]): DayLayout =>
+      layout.placed.some(
+        ({ mark, x0Pct, x1Pct }) => mark && ((x1Pct - x0Pct) / 100) * widthPx < ringPx(mark),
+      )
+        ? share(items, Math.min(maxLanes, Math.floor(widthPx / circlePx(items))))
+        : layout;
     for (const items of todos && own.length ? togetherIn(members) : [members]) {
-      const shared = share(items);
+      const shared = share(items, maxLanes);
       const layout =
-        (todos && circledLayout(shared, items, share, todos, count, band, maxLanes)) || shared;
+        (todos && circledLayout(shared, items, share, todos, widthPx, band, maxLanes)) ||
+        fitted(shared, items);
       layout.placed.forEach(place);
       layout.overflows.forEach(strip);
     }

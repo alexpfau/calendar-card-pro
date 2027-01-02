@@ -519,10 +519,12 @@ function fitCarriedTime(line: HTMLElement, sized: HTMLElement, scale: number): v
   const room = line.clientWidth;
   const taken = line.scrollWidth;
   if (taken <= room) return;
-  const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(line);
+  const { paddingInlineStart, paddingInlineEnd, fontSize } = getComputedStyle(line);
   const start = parseFloat(paddingInlineStart) || 0;
   const free = room - start - (parseFloat(paddingInlineEnd) || 0);
-  const share = Math.max(0.5, Math.floor((100 * free) / (taken - start)) / 100);
+  // Half its size at the least, and large text down to one still read.
+  const least = Math.min(0.5, 10 / parseFloat(fontSize)) || 0.5;
+  const share = Math.max(least, Math.floor((100 * free) / (taken - start)) / 100);
   sized.style.setProperty(CARRIED_SCALE, String(scale * share));
 }
 

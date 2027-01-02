@@ -393,7 +393,8 @@ todos:
 - The circle [checks a to-do off](#checking-off-editing), and its title opens its details; in the
   day's panel, both leave the panel open. On Month's and Grid's narrow lines, a mouse click on the
   ring checks the to-do off, and any other press, a finger's on the ring included, opens its
-  details, where the ring beside its title checks it off. A list hidden with the
+  details, where the ring beside its title checks it off. Where Grid shows the circle alone, a mouse
+  opens the to-do from the sidebar or the To-dos view. A list hidden with the
   [filter](#hiding-lists-with-the-filter) leaves the days too.
 
 ::: details When a To-do Is Not on Its Day

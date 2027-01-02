@@ -616,8 +616,9 @@ underneath the other.
   another to-do at the same time.
 - Where a day or a lane is too narrow for both, the event keeps its place and its title, and the
   to-do shows its circle alone at the event's end. Once the title has no room beside the circle, it
-  starts under it, or, in an event no taller, takes the avatar's room. A press on the circle opens
-  the to-do as ever.
+  starts under it, or, in an event no taller, takes the avatar's room. A tap on
+  the circle opens the to-do; a mouse click checks it off, so with a mouse open it from the
+  sidebar or the To-dos view, or press **Enter** while the circle has keyboard focus.
 - A reminder or a very short event is drawn taller than it lasts, so on a compressed axis an
   event starting soon after it, without overlapping it, can still cover its lower edge. This
   happens in either layout; a larger [`hour_height`](#how-tall-an-hour-is) helps.
