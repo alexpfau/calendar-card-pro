@@ -263,6 +263,12 @@ export const TIMING = {
   /** How long after its last scroll the list beside a month counts as at rest. */
   READING_SETTLED: 200,
 
+  /**
+   * How long a day is read before a scroll counts as slow, in milliseconds: long enough that no other
+   * goes by during the draw that follows.
+   */
+  READING_SLOWS: 250,
+
   /** How long the heading's month slides in once a reader moved into another month. */
   MONTH_SLIDE: 200,
 

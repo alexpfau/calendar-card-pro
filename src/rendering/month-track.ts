@@ -16,6 +16,7 @@ import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
 import { watchFingers } from '../utils/fingers';
 import * as FormatUtils from '../utils/format';
+import { FRAME, Lateness } from '../utils/lateness';
 import { prefersReducedMotion } from '../utils/media';
 import { FOLLOW, TRACK_WEEKS, WEEKS_DRAWN } from '../utils/month-follow';
 import { watchSizes } from '../utils/rests';
@@ -31,6 +32,9 @@ const GLIDE = {
   // Begun between two frames it would show where it ends in the first of them.
   fill: 'backwards',
 } as const;
+
+/** How late it is on the screen at the least, in milliseconds: Safari shows a picture some time after the page made it. */
+const LATE = 3 * FRAME;
 
 /** Which way a track runs, and what slides in its box. */
 export interface TrackLine {
@@ -186,6 +190,11 @@ export class MonthTrack {
    */
   private _read: number | null = null;
   private _slide: Animation | null = null;
+  /**
+   * How long after they are sent somewhere the screen shows it. Of their own, as a picture that moves them
+   * takes a page longer than the others of a scroll.
+   */
+  private readonly _late = new Lateness();
   /** How tall the box was as it was asked to show another number of weeks, until it does. */
   private _was: number | null = null;
   private _growth: Animation | null = null;
@@ -578,11 +587,20 @@ export class MonthTrack {
       this._later = setTimeout(() => this.moveTo(top, ms, pace), wait);
       return;
     }
-    const from = this._line.at(this._box) - this._offset();
+    // A hand's movement goes on without a stop; else the slide sets out with the picture that first shows
+    // it, and until then the one it takes over from goes on.
+    const ahead = pace === undefined ? Math.max(LATE, this._late.ms) : 0;
+    const now = this._offset();
+    const then = this._offset(ahead);
+    const from = this._line.at(this._box) - then;
     this._put(top);
     this._movedAt = performance.now();
     if (still) return;
-    this._glide(this._line.at(this._box) - from, this._line.far, ms, pace);
+    this._late.watch();
+    this._glide(this._line.at(this._box) - from, this._line.far, ms, pace, {
+      ms: ahead,
+      px: now - then,
+    });
   }
 
   /**
@@ -593,23 +611,33 @@ export class MonthTrack {
    * @param far - From how many weeks on it is too far
    * @param ms - How long it takes
    * @param pace - How fast it sets off, where it carries a hand's movement on
+   * @param before - How long it waits to set out, and how far it still comes meanwhile
    */
   private _glide(
     away: number,
     far = this._line.far,
     ms: number = LANDING.slide,
     pace?: number,
+    before = { ms: 0, px: 0 },
   ): void {
     // What is seen of the week before one on top is no week more.
     const most = far * this._week + WEEKS_DRAWN.before;
     const by = Math.abs(away) > most ? Math.sign(away) * this._week : away;
+    // Where it is on the way to that, which it may be passing just as it sets out.
+    const comes = by === away ? by + before.px : by;
     const weeks = this._box?.querySelector<HTMLElement>(this._line.drawn);
-    if (Math.abs(by) < 1 || typeof weeks?.animate !== 'function') return;
-    const slide = weeks.animate([{ transform: this._line.shift(by) }, { transform: 'none' }], {
-      ...GLIDE,
-      ...(pace === undefined ? {} : { easing: carriedCurve(pace) }),
-      duration: ms,
-    });
+    const isThere = Math.abs(by) < 1 && Math.abs(comes) < 1;
+    if (isThere || typeof weeks?.animate !== 'function') return;
+    const easing = pace === undefined ? GLIDE.easing : carriedCurve(pace);
+    const duration = before.ms + ms;
+    const frames: Keyframe[] = [
+      { transform: this._line.shift(by), offset: before.ms / duration, easing },
+      { transform: 'none' },
+    ];
+    if (before.ms > 0) frames.unshift({ transform: this._line.shift(comes), easing: 'linear' });
+    const slide = weeks.animate(frames, { duration, fill: GLIDE.fill });
+    // The wait is from now on. Any other slide is left to begin with its first picture.
+    if (before.ms > 0) slide.startTime = performance.now();
     this._slide = slide;
     if (this._native) this._driving = true;
     const ended = (): void => {
@@ -671,10 +699,16 @@ export class MonthTrack {
     this._anchor = null;
   }
 
-  /** How far the weeks still are from where they come to rest. */
-  private _offset(): number {
-    const target = (this._slide?.effect as KeyframeEffect | undefined)?.target;
-    if (this._slide?.playState !== 'running' || !target) return 0;
+  /**
+   * How far the weeks still are from where they come to rest.
+   *
+   * @param ahead - In how long, for a slide that takes over from this one then
+   */
+  private _offset(ahead = 0): number {
+    const slide = this._slide;
+    const target = (slide?.effect as KeyframeEffect | undefined)?.target;
+    if (slide?.playState !== 'running' || !target) return 0;
+    if (ahead > 0 && typeof slide.currentTime === 'number') slide.currentTime += ahead;
     const at = getComputedStyle(target).transform;
     return at === 'none' ? 0 : this._line.shifted(new DOMMatrixReadOnly(at));
   }

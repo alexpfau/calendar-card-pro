@@ -2660,6 +2660,7 @@ export class MonthController {
   /** Lets go of the list beside the weeks, as the card leaves the page. */
   stopMonthDays(): void {
     clearTimeout(this._taking);
+    clearTimeout(this._slows);
     this._drawsOn?.();
     this._drawsOn = undefined;
     this._trace.end();
@@ -2700,13 +2701,25 @@ export class MonthController {
     const waits = focused && held!.matches(':focus-visible');
     const draws = this._run.readOn(after, before, waits);
     this._restDraws ||= draws === 'rest';
+    clearTimeout(this._slows);
     // Not where the days drawn end before the scroll may.
     if (draws === 'now' || (this._restDraws && this._days.nearsEnd)) this._drawRead();
+    else if (this._restDraws) {
+      this._slows = setTimeout(() => {
+        // A turn draws as it ends, and a day pressed once its tile has set out.
+        const isTaken = this._trace.presses || this._turnsTo || this._days.turns;
+        if (this._restDraws && !isTaken) this._drawRead();
+      }, TIMING.READING_SLOWS);
+    }
     return true;
   }
 
-  /** Whether another month was read since the last draw, which waits for the scroll to rest. */
+  /**
+   * Whether another month was read since the last draw, which waits for the scroll to rest, or to be slow
+   * enough: a phone lets a list run out for seconds, a day at a time in the end.
+   */
   private _restDraws = false;
+  private _slows?: ReturnType<typeof setTimeout>;
   /** Whether that draw is under way, and what follows a scroll at rest waits for it. */
   private _settlesDrawn = false;
 

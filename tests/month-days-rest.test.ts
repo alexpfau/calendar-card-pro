@@ -280,4 +280,28 @@ describe('another month read', () => {
     expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('December 2026');
     expect(days(card)[days(card).length - 1].dataset.day).toBe('2027-01-31');
   });
+
+  it('is named while a flung list still runs out, once a day goes by slowly, and not before', async () => {
+    const card = await mount();
+    const name = () => words(card.shadowRoot!.querySelector('.toolbar-month-text'));
+    const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
+    scroll(card, '2026-11-28');
+    await settle(card, REST);
+    draws.mockClear();
+    /** Scrolls on a little every 40 ms, as a run-out does, for as long as that. */
+    const runs = async (px: number, ms: number) => {
+      for (let gone = 0; gone < ms; gone += 40) {
+        list(card).scrollTop += px;
+        list(card).dispatchEvent(new Event('scroll'));
+        await settle(card, 40);
+      }
+    };
+    // A day of 100 px every 80 ms, far into December, then one that lasts.
+    await runs(50, 800);
+    expect(draws).not.toHaveBeenCalled();
+    expect(name()).toBe('November 2026');
+    await runs(1, 320);
+    expect(name()).toBe('December 2026');
+    expect(draws).toHaveBeenCalledTimes(1);
+  });
 });

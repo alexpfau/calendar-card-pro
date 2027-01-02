@@ -12,19 +12,14 @@
  */
 
 import { TILE_GROWS, TILE_REST, TILE_SHRINKS } from './day-tile';
+import { FRAME, Lateness, afterFrame } from '../utils/lateness';
 import { staysStill } from '../utils/switch-motion';
-
-/** A frame of the screen, in milliseconds. */
-const FRAME = 1000 / 60;
 
 /**
  * How long a day passed is the one the scroll is on, in milliseconds. Less than a frame would show nothing of
  * it, so of days that go by faster than that, 60 a second, only some light up.
  */
 const ON = { least: FRAME, most: 45, inAll: 160 } as const;
-
-/** The most the page's own work for a frame counts for, and a draw waits for one, in milliseconds. */
-const WAITS_MOST = 180;
 
 /** How many frames Safari needs to take a motion over from the page: a draw sooner holds it up until it is over. */
 const TAKES_OVER = 4;
@@ -37,35 +32,6 @@ const KEEPS = 300;
 
 /** How long a tile stays where its course ends, until the stylesheet has it there. */
 const STAYS = 100;
-
-/**
- * Runs something once the next frame is on its way to the screen, with all a page does for it done.
- *
- * @param then - What to run
- * @param frames - How many frames to let go by
- * @returns What calls it off
- */
-function afterFrame(then: () => void, frames = 1): () => void {
-  let isDone = false;
-  const cancel = (): void => {
-    isDone = true;
-    clearTimeout(late);
-  };
-  const done = (): void => {
-    if (isDone) return;
-    cancel();
-    then();
-  };
-  // A page out of sight gets no frame.
-  const late = setTimeout(done, WAITS_MOST);
-  const next = (left: number): void => {
-    requestAnimationFrame(() => {
-      if (!isDone) setTimeout(() => (left > 1 ? next(left - 1) : done()));
-    });
-  };
-  next(frames);
-  return cancel;
-}
 
 /** A place a tile's course goes through, evenly from one to the next. */
 interface Place {
@@ -169,11 +135,10 @@ export class TileTrace {
   /** Whether that was a later one. */
   private _isLater = true;
   private readonly _live = new Map<Element, Course>();
-  /** How long after a scroll is heard of what it plays is on the screen. */
-  private _late = FRAME;
-  /** What calls off the frame waited for: of tiles setting out, and of a press. */
-  private _times?: () => void;
+  /** What calls off the frame a press waits for. */
   private _draws?: () => void;
+  /** How long after a scroll is heard of what it plays is on the screen. */
+  private readonly _late = new Lateness();
 
   /** Whether a day was pressed that the card has yet to draw. */
   get presses(): boolean {
@@ -182,9 +147,9 @@ export class TileTrace {
 
   /** Ends it all, as the weeks leave the card: a press is forgotten, and no tile goes on. */
   end(): void {
-    this._times?.();
+    this._late.drop();
     this._draws?.();
-    this._times = this._draws = undefined;
+    this._draws = undefined;
     for (const tile of [...this._live.keys()]) this._end(tile);
     this._at = this._sets = -Infinity;
   }
@@ -205,7 +170,7 @@ export class TileTrace {
     const to = tiles[tiles.length - 1];
     const some = to ?? left;
     if (!some || document.hidden || staysStill(some)) return;
-    const soonest = now + this._late;
+    const soonest = now + this._late.ms;
     // Turned around, or away: days still to light up do not, and what is next waits for none of them.
     const isLater = left && to ? to.dataset.day! > left.dataset.day! : this._isLater;
     if (isLeap || isLater !== this._isLater) {
@@ -231,13 +196,7 @@ export class TileTrace {
     }
     if (to) this._goOn(to, GONE, at, grows);
     this._sets = at;
-    this._times?.();
-    this._times = afterFrame(() => {
-      this._times = undefined;
-      const late = Math.min(WAITS_MOST, performance.now() - now);
-      // One short frame says little of the next.
-      this._late = Math.max(late, this._late * 0.8);
-    });
+    this._late.watch();
   }
 
   /**
@@ -326,9 +285,7 @@ export class TileTrace {
   private readonly _hides = (): void => {
     if (!document.hidden) return;
     // The frame waited for won't come, which says nothing of how long the page takes for one.
-    this._times?.();
-    this._times = undefined;
-    this._late = FRAME;
+    this._late.reset();
     for (const tile of [...this._live.keys()]) this._end(tile);
   };
 
