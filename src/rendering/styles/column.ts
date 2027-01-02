@@ -415,8 +415,9 @@ export const columnStyles: CSSResult = css`
   }
 
   /* An event that takes focus, or that a search rings, is brought into view below the pinned
-     headers rather than under them; the card writes their height on the area. */
-  .column-grid[data-pinned] .column-events * {
+     headers rather than under them; the card writes their height on the area, and none while they
+     aren't pinned. */
+  .column-grid .column-events * {
     scroll-margin-top: var(--calendar-card-pinned-head-height, 0px);
   }
 

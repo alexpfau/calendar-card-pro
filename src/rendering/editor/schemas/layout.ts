@@ -2,7 +2,7 @@
  * Layout schema rows.
  */
 
-import { blockScope, bool, color, multiSelect, select, text } from './common';
+import { blockScope, bool, color, multiSelect, options, select, text } from './common';
 import { besideListsConfig, freshCalendarWidth } from '../../../config/beside-lists';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
@@ -453,6 +453,17 @@ const layoutSchema = Helpers.memoizeLast(
     // where nothing does. Month explains it by its own modes.
     // Grid's hours go by it instead, among which it stands (`timeAxisFields`).
     const scroll = select(language, 'scroll', ['auto', 'off']);
+    if (!ViewConfig.scrollsInHeight(view)) {
+      scroll.selector = {
+        select: {
+          mode: 'dropdown',
+          options: [
+            ...options(language, 'year.scrolling', ['auto']),
+            ...options(language, 'scroll', ['off']),
+          ],
+        },
+      };
+    }
     if (view !== 'grid') {
       schema.push(view === 'month' ? { ...scroll, titleKey: 'month.scroll' } : scroll);
     }

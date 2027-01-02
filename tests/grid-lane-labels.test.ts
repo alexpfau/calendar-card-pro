@@ -745,7 +745,10 @@ describe('the stylesheet', () => {
     expect(own.map(({ selectors, body }) => [selectors.replace(normal, ''), body.trim()])).toEqual([
       [trigger, 'flex-wrap: wrap;'],
       [`${trigger} > .event-title.title-scrollable`, 'flex-basis: 100%;'],
-      [`${trigger} > :has(+ .event-title)`, 'margin-inline-end: 0;'],
+      [
+        `${trigger} > :where(.calendar-label, .label-icon, .label-image):has(+ .event-title)`,
+        'margin-inline-end: 0;',
+      ],
       [`${unreserved} > .calendar-label:not(.label-emoji)`, 'min-width: 0;'],
     ]);
     for (const { selectors } of own) expect(selectors.startsWith(normal)).toBe(true);

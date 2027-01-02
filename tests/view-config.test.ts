@@ -1106,6 +1106,7 @@ describe('column view config surface', () => {
       'progress_bar_height',
       'progress_bar_width',
       'remove_location_country',
+      'scroll',
       'scroll_long_titles',
       'show_countdown',
       'show_countdown_allday',

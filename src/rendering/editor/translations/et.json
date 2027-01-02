@@ -1579,7 +1579,6 @@
   "scope.column_grid_list_only.days_to_show": "Kehtib kõigile paigutustele peale kuupaigutuse, mis näitab alati kuut täisnädalat.",
   "scope.column_grid_list_only.show_empty_days": "Kehtib kõigile paigutustele peale kuupaigutuse, mis näitab alati oma nädalate kõiki päevi.",
   "scope.grid_month_only": "Kehtib ajarastrile ja kuupaigutusele.",
-  "scope.grid_list_month_only": "Kehtib igale paigutusele peale päevakaartide.",
   "scope.month_year_only": "Kehtib kuu- ja aastapaigutusele.",
   "scope.grid_list_only": "Kehtib loetelupaigutusele ja ajarastrile.",
   "scope.list_only": "Kehtib loetelupaigutuses, mida see kaart kasutab ka kitsastel ekraanidel.",

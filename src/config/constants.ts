@@ -186,9 +186,6 @@ export const TIMING = {
 
   HOLD_INDICATOR_FADEOUT: 300,
 
-  /** How long the days take to spring back once a swipe's finger lifts or is canceled. */
-  SWIPE_SPRING_BACK: 180,
-
   /** How long new content takes to arrive once it is drawn. */
   SWIPE_ARRIVAL: 220,
 
@@ -374,7 +371,7 @@ export const UI = {
 
   /**
    * Travel, in CSS pixels, after which a stroke on weeks that turn both ways keeps to the axis it
-   * took: past a finger's first jitter, short of the nudge a reader notices.
+   * took: past a finger's first jitter.
    */
   SWIPE_AXIS_LOCK: 12,
 
@@ -385,19 +382,7 @@ export const UI = {
    */
   SWIPE_EDGE_GUARD: 20,
 
-  /**
-   * Furthest the days follow a swipe's finger, in CSS pixels. They follow with resistance,
-   * a hint at the page to come rather than a drag of the page itself.
-   */
-  SWIPE_NUDGE_MAX: 40,
-
-  /** How far, in CSS pixels, a page a swipe asked for slides in from. */
-  SWIPE_ARRIVAL_OFFSET: 32,
-
-  /**
-   * How far, in CSS pixels, a page the arrows, home or the date picker asked for slides in from:
-   * less than a swipe's, which follows a finger that traveled that far.
-   */
+  /** How far, in CSS pixels, a page asked for slides in from, once it is drawn. */
   STEP_ARRIVAL_OFFSET: 20,
 
   /**

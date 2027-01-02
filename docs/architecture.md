@@ -158,7 +158,6 @@ src/
 │   ├── week-slide.ts             # That week sliding to another, by itself or with its day
 │   ├── day-marks.ts              # What a day holds as a capsule of colors, in Month and that week
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
-│   ├── motion-ticket.ts          # One motion of a swipe or a switch at a time
 │   ├── far-cards.ts              # Cards far out of the window, without their boxes until somebody is near
 │   ├── relay.ts                  # How a view and what opens under it give way to one another
 │   ├── relay-parts.ts            # Where each view parts for that, and what of it is on which side
@@ -167,7 +166,7 @@ src/
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
-│   ├── grid-run.ts               # Grid's days as they slide sideways: which are drawn, and the page that follows
+│   ├── grid-run.ts               # Grid's days and Day Cards as they slide sideways: which are drawn, and the page that follows
 │   ├── grid-track.ts             # Where they stand, what a finger does with them, and the slide that takes them on
 │   ├── slide-path.ts             # The way they go, which is bent while the browser plays it
 │   ├── hours-shift.ts            # The hours under them as the room over the hours changes

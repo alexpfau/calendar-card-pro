@@ -289,19 +289,23 @@ function settleOneDay(
 // NEW PLACES
 //-----------------------------------------------------------------------------
 
-/** What List reads since v8, which a line of v7's `list` never meant. */
-const V8_LIST_KEYS: ReadonlyArray<string> = ['scroll'] satisfies Array<keyof Types.ListOverrides>;
+/** What List and Day Cards read since v8, which a line of v7's `list` or `column` never meant. */
+const V8_SHARED_KEYS: ReadonlyArray<string> = ['scroll'] satisfies Array<
+  keyof Types.ColumnOverrides
+>;
 
 /**
- * A card, and its `overlay`, without the lines of its `list` that v7 never read and v8 would.
+ * A card, and its `overlay`, without the lines of its `list` and `column` that v7 never read and v8 would.
  *
  * @param from - The card, in v7's shape
  * @returns A copy; the input is not changed
  */
 function withoutAsleep(from: Block): Block {
   const out = { ...from };
-  if (V8_LIST_KEYS.some((key) => hasOwn(block(from.list), key))) {
-    out.list = without(block(from.list), V8_LIST_KEYS);
+  for (const name of ['list', 'column'] as const) {
+    if (V8_SHARED_KEYS.some((key) => hasOwn(block(from[name]), key))) {
+      out[name] = without(block(from[name]), V8_SHARED_KEYS);
+    }
   }
   if (isConfigBlock(from.overlay)) out.overlay = withoutAsleep(from.overlay);
   return out;

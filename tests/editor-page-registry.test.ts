@@ -178,7 +178,7 @@ const APPROVED_MAP: ReadonlyArray<
   // How wide a column of Column List is.
   ['How It Opens', 'Column List', '', ['layout:list.column_width A L']],
   // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP.
-  ['How It Opens', 'Date Range', '', ['content:days_to_show E SLCG', 'layout:scroll A SLM']],
+  ['How It Opens', 'Date Range', '', ['content:days_to_show E SLCG', 'layout:scroll A SLCM']],
   // Grid's hours bound which events it draws, as the dates do.
   [
     'How It Opens',

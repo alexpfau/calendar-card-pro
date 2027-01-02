@@ -1578,7 +1578,6 @@
   "scope.column_grid_list_only.days_to_show": "Dotyczy każdego układu oprócz miesiąca, który zawsze pokazuje sześć pełnych tygodni.",
   "scope.column_grid_list_only.show_empty_days": "Dotyczy każdego układu oprócz miesiąca, który zawsze rysuje każdy dzień swoich tygodni.",
   "scope.grid_month_only": "Dotyczy układu siatki czasu i miesiąca.",
-  "scope.grid_list_month_only": "Dotyczy każdego układu poza „Kartami dni”.",
   "scope.month_year_only": "Dotyczy układu miesiąca i roku.",
   "scope.grid_list_only": "Dotyczy układu listy i siatki czasu.",
   "scope.list_only": "Dotyczy układu listy, którego ta karta używa także na wąskich ekranach.",

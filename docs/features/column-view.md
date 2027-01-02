@@ -78,6 +78,28 @@ On Agenda's Size & Spacing, under **Narrow Cards**, **When Too Narrow** offers *
 list**, **Show a list** and **Keep the days, scroll sideways**, with **Down To** for the fewest days.
 **At Common Card Widths** says what each width draws.
 
+## 👆 Swiping Through the Days
+
+The days follow your finger sideways and rest on any day. A short swipe goes on by a day or two, and a fast one, or one
+across half the card, by as many days as you see, as ‹ and › do. Two fingers on a trackpad move them as well. The names of
+[lanes](#a-row-per-profile) stay where they are. This takes the toolbar's
+[arrows](/features/header-toolbar#paging-through-dates), which are on by default.
+
+To turn page by page instead, set [`scroll`](/features/layout-appearance#scrolling-on), for Day Cards alone or the whole card:
+
+```yaml
+agenda:
+  mode: day_cards
+  day_cards:
+    scroll: 'off'
+```
+
+In the visual editor it is **After These Days** on **How It Opens**. Pages also stay with `show_empty_days: false`, with
+[two rows of days](#two-rows-of-days), and with `min_days_fallback: cramp` where the days are wider than the card.
+
+A card that [grows with its events](/features/layout-appearance#without-a-height) is as tall as the days in view. It gets
+taller as your finger lifts, and lower once the days rest.
+
 ## 📚 Two Rows of Days
 
 With `arrange: two_rows` the days that don't fit go into a second row, so a tablet shows the whole week

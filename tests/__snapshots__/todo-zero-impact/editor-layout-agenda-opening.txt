@@ -677,10 +677,10 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="setting" data-setting="layout:scroll">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds has-facts">
+              <div class="setting-head folds">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:scroll" data-field="layout:scroll" aria-expanded="false" aria-label="After These Days, List · Column List · Summary, Scroll on, where the card has a height">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:scroll" data-field="layout:scroll" aria-expanded="false" aria-label="After These Days, Scroll on, where the card has a height">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -715,23 +715,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
-                <div class="setting-facts">
-                  #text "\n    "
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="fact fact-layout">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
-                      #text "\n  "
-                    <span>
-                      #comment "?lit$#$"
-                      #text "List · Column List · Summary"
-                  #comment ""
-                  #text "\n  "
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="setting-state visually-hidden">
