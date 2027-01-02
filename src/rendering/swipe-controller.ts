@@ -566,8 +566,26 @@ export class SwipeController {
     if (performance.now() - this._downAt > Constants.TIMING.FLICK) return;
     if (this._swipeDirection(deltaX, deltaY) === 0) return;
     this.pointerSwipeable = false;
+    this._keepsStroke();
     this.swipeEnded(deltaX, deltaY, false);
   }
+
+  /**
+   * Has nothing else in the card hear the rest of a stroke that turned it before the finger lifts: to what
+   * scrolls there, its next move would be a hand that takes the list from where the turn leads.
+   */
+  private _keepsStroke(): void {
+    this._kept?.abort();
+    const kept = (this._kept = new AbortController());
+    const root = this._host.renderRoot();
+    const options = { capture: true, passive: true, signal: kept.signal };
+    root.addEventListener('touchmove', (ev) => ev.stopPropagation(), options);
+    for (const type of ['touchend', 'touchcancel', 'touchstart', 'pointerdown', 'pointercancel']) {
+      window.addEventListener(type, () => kept.abort(), options);
+    }
+  }
+
+  private _kept?: AbortController;
 
   /** Springs the days a swipe moved back to where they belong, as its gesture ends. */
   springBackSwipe(): void {
