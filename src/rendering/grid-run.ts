@@ -108,6 +108,8 @@ export interface GridRunHost extends GridDaysHost {
   isInitialLoad(): boolean;
   pageRequested(): string | null;
   pageShown(): string | null;
+  /** Whether a finger pulls the week over the day. */
+  weekIsPulled(): boolean;
   /** Whether a press is on an hour or an event it may draw or move. */
   pressHeld(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -947,7 +949,16 @@ export class GridRun {
    */
   turnWeeks(day: Date, by: number): boolean {
     if (!this._strip || this._isAwaited) return false;
-    const { _goal: goal } = this;
+    // One that has yet to set off gives its place to this one.
+    const goal = this._isWeekDue ? this._track.goal : this._goal;
+    if (+this._dayOf(goal) === +day) {
+      // Back before it set off: the day in view is the one.
+      this._waits?.();
+      this._waits = this._due = null;
+      this._number(goal, day, placesOf(...this._track.span));
+      this.fill();
+      return true;
+    }
     const way = by < 0 ? -1 : 1;
     const seen = this._inView(goal);
     let place = goal + way;
@@ -962,11 +973,18 @@ export class GridRun {
     this._dueSlide = { ms: BROUGHT.ms, speed: (way * BROUGHT.pace * this._step) / BROUGHT.ms };
     this._waits?.();
     this._holds = true;
-    const cancel = betweenFrames(SETS_OUT, () => {
+    let cancel: () => void;
+    const draws = (): void => {
+      // Drawn while a finger pulls the next week in, it would hold that up, for a day on its way out already.
+      if (this._host.weekIsPulled()) {
+        cancel = betweenFrames(1, draws);
+        return;
+      }
       this._waits = null;
       this._holds = false;
       this._host.requestUpdate();
-    });
+    };
+    cancel = betweenFrames(SETS_OUT, draws);
     this._waits = () => {
       this._holds = false;
       cancel();

@@ -384,6 +384,78 @@ describe('a day that goes over the week’s edge', () => {
   });
 });
 
+describe('the day while the next week is pulled already', () => {
+  const drawn = (card: Mounted) => rootOf(card).querySelector('.content-container')!.textContent!;
+  const gridTrack = ({ card }: Mounted) =>
+    (card._gridRun as unknown as { _track: { glides: boolean; at: number } })._track;
+
+  it('waits for the finger and goes to the last one alone', async () => {
+    const card = await slid(ONE);
+    await pull(card, 0.4);
+    await card.settle(FRAME);
+    const lift = await pull(card, 0.4, { frames: 14, lifts: false });
+    expect(drawn(card)).not.toContain(name(7));
+    lift();
+    await card.settle(6 * FRAME);
+    // Right after the one in view, without the week between them.
+    expect(drawn(card)).toContain(name(14));
+    expect(drawn(card)).not.toContain(name(7));
+    await card.settle(DONE);
+    expect([open(card), seen(card), pages(card)]).toEqual(['2026-06-30', [name(14)], []]);
+  });
+
+  it('gives its place to the next one until it sets off, drawn or not', async () => {
+    const card = await slid(ONE);
+    const run = card.card._gridRun as unknown as { _holds: boolean; _due: number | null };
+    await pull(card, 0.4);
+    while (run._holds || !drawn(card).includes(name(7))) await card.settle(1);
+    expect([run._due, gridTrack(card).glides]).toEqual([1, false]);
+    await pull(card, 0.4, { frames: 1 });
+    expect(run._due).toBe(1);
+    await card.settle(DONE);
+    expect([open(card), seen(card), pages(card)]).toEqual(['2026-06-30', [name(14)], []]);
+  });
+
+  it('waits for a finger that pulls, however long nothing is heard of it', async () => {
+    const card = await slid(ONE);
+    await pull(card, 0.4);
+    await card.settle(FRAME);
+    const lift = await pull(card, 0.3, { frames: 2, lifts: false });
+    await card.settle(400);
+    expect(drawn(card)).not.toContain(name(7));
+    lift();
+    await card.settle(DONE);
+    expect([open(card), seen(card)]).toEqual(['2026-06-30', [name(14)]]);
+  });
+
+  it('is drawn under a finger that only rests on the week', async () => {
+    const card = await slid(ONE);
+    await pull(card, 0.4);
+    await card.settle(FRAME);
+    touch(row(card), 'touchstart', [200, 20]);
+    await card.settle(300);
+    expect(drawn(card)).toContain(name(7));
+    touch(row(card), 'touchend', [200, 20]);
+    await card.settle(DONE);
+    expect([open(card), seen(card)]).toEqual(['2026-06-23', [name(7)]]);
+  });
+
+  it('stays where the week is turned straight back', async () => {
+    const card = await slid(ONE);
+    await pull(card, 0.4);
+    await card.settle(FRAME);
+    await pull(card, -0.4, { frames: 3 });
+    for (let frame = 0; frame < 30; frame += 1) {
+      await card.settle(FRAME);
+      expect(gridTrack(card).glides).toBe(false);
+    }
+    await card.settle(DONE);
+    expect([open(card), seen(card), pages(card)]).toEqual(['2026-06-16', [name(0)], []]);
+    await press(card, 'Previous');
+    expect(seen(card)).toEqual([name(-1)]);
+  });
+});
+
 describe('what is asked for while a week slides', () => {
   describe.each([2, 8, 14])('%i frames on', (frames) => {
     it.each([
@@ -473,11 +545,24 @@ describe('another hand, or none, while it is on its way', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => now() + ms);
   };
 
-  const turns = ({ card }: Mounted, date: number) =>
+  const turns = ({ card }: Mounted, date: number, by = 1) =>
     (card._gridRun as unknown as { turnWeeks(day: Date, by: number): boolean }).turnWeeks(
       new Date(2026, 5, date),
-      1,
+      by,
     );
+
+  it('hands a finger the weeks as they are where they had only just arrived', async () => {
+    const card = await slid(ONE);
+    await pull(card, 0.4);
+    await card.settle(6 * FRAME);
+    busy(300);
+    const were = pages(card);
+    touch(row(card), 'touchstart', [200, 20]);
+    expect([pages(card), isSliding(card)]).toEqual([were, true]);
+    touch(row(card), 'touchend', [200, 20]);
+    await card.settle(DONE);
+    expect([open(card), pages(card), isSliding(card)]).toEqual(['2026-06-23', [], false]);
+  });
 
   it('slides back over an arrow’s slide that was over before a busy page heard of it', async () => {
     const card = await slid(ONE);
@@ -507,13 +592,17 @@ describe('another hand, or none, while it is on its way', () => {
     expect([isSliding(card), pages(card)]).toEqual([false, []]);
   });
 
-  it('keeps the day a late picture still shows as one week comes after the other', async () => {
+  it.each([
+    ['one week comes after the other', false],
+    ['the week is turned straight back', true],
+  ])('keeps the day a late picture still shows as %s', async (_, isBack) => {
     const card = await slid(ONE);
     await pull(card, 0.4);
     await card.settle(380);
     busy(100);
     turns(card, 30);
-    await card.settle(3 * FRAME);
+    if (isBack) turns(card, 23, -1);
+    await card.settle(6 * FRAME);
     const dates = [...rootOf(card).querySelectorAll('.grid-day-body .event-title')].map((each) =>
       each.textContent!.trim(),
     );

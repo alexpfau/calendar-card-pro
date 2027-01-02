@@ -69,6 +69,8 @@ const HELD = '.grid-day-body .grid-new-event[data-lifted] > *';
 
 /** What the track tells of itself. */
 export interface GridTrackHost {
+  /** Hears that a finger came down, before what it stops is told of. */
+  touches?(): void;
   /** Hears that a wheel is about to move them, before it does. */
   wheels?(): void;
   /** What moves with them, of all there is in the area. The days' own where it is not said. */
@@ -725,6 +727,7 @@ export class GridTrack {
     if (touches.length === 0) return;
     if (isFirst) {
       this._isPressed = false;
+      this._host.touches?.();
       this._catch();
       clearTimeout(this._quiet);
       // A wheel it comes down on leaves them for the day it would have by itself.
