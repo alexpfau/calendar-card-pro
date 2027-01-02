@@ -78,6 +78,60 @@ describe('a finger on the week', () => {
     expect([pages(card), draws.mock.calls]).toEqual([[], []]);
   });
 
+  /** The day marked in each week drawn, by the week's first date. */
+  const marks = (card: Mounted) =>
+    Object.fromEntries(
+      pages(card).map((page) => [
+        numbers(page)[0],
+        Number(page.querySelector('[data-open] .day-n')?.textContent ?? 0),
+      ]),
+    );
+  /** What is written into the weeks drawn now, as something is done. */
+  const writes = (card: Mounted, does: () => void) => {
+    const changes = new MutationObserver(() => undefined);
+    const all = { attributes: true, childList: true, subtree: true, characterData: true };
+    // But for the weeks themselves, which their slide moves.
+    for (const date of pages(card).flatMap((page) => [...page.children]))
+      changes.observe(date, all);
+    does();
+    return changes.takeRecords().map(({ type, attributeName }) => attributeName ?? type);
+  };
+
+  it('has each week bring the day it would open, so that the lift draws nothing', async () => {
+    const card = await slid(ONE);
+    const lift = await pull(card, 0.3, { lifts: false });
+    expect(marks(card)).toEqual({ 7: 9, 14: 16, 21: 23 });
+    const drawn = pages(card);
+    expect(writes(card, lift)).toEqual([]);
+    expect(pages(card)).toEqual(expect.arrayContaining(drawn.slice(1)));
+    await card.settle(DONE);
+    // A day that takes the week along may open any day of the next.
+    await to(card, '2026-06-20');
+    await drag(card, 60, false);
+    expect(marks(card)).toEqual({ 7: 0, 14: 20, 21: 0 });
+  });
+
+  it.each([
+    ['a week and an arrow', '2026-06-16', true, '2026-06-17', 17],
+    ['an arrow over its edge', '2026-06-20', false, '2026-06-14', 14],
+  ])('has it from the day asked for last, after %s', async (_, from, isTurned, day, marked) => {
+    for (const frames of [3, 8]) {
+      const card = await slid(ONE);
+      await to(card, from);
+      if (isTurned) {
+        await pull(card, 0.4);
+        await card.settle(6 * FRAME);
+      }
+      await press(card, 'Next', frames * FRAME);
+      const lift = await pull(card, -0.4, { frames: 3, lifts: false });
+      expect(marks(card)[14]).toBe(marked);
+      expect(writes(card, lift)).toEqual([]);
+      await card.settle(DONE);
+      expect([open(card), pages(card)]).toEqual([day, []]);
+      card.card.remove();
+    }
+  });
+
   it('fades one week out as the other comes in', async () => {
     const card = await slid(ONE);
     await pull(card, 0.3, { lifts: false });
@@ -102,6 +156,19 @@ describe('a finger on the week', () => {
     await drag(card, -200);
     await drag(card, -200);
     expect([open(card), seen(card)]).toEqual(['2026-06-22', [name(6)]]);
+  });
+
+  it('draws the day only once the week is on its way, whatever draws the card meanwhile', async () => {
+    const card = await slid(ONE);
+    const days = () => rootOf(card).querySelector('.content-container')!.textContent;
+    await pull(card, 0.4);
+    card.card.requestUpdate();
+    await card.card.updateComplete;
+    expect(days()).not.toContain(name(7));
+    await card.settle(4 * FRAME);
+    expect(days()).toContain(name(7));
+    await card.settle(DONE);
+    expect([open(card), seen(card)]).toEqual(['2026-06-23', [name(7)]]);
   });
 
   it('leaves it where it was for a short pull that stands, and for one that turns back', async () => {
