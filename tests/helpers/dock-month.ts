@@ -86,7 +86,7 @@ const activeElement = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'act
  * `todo-dock-month.test.ts`'s end, which a larger card stylesheet took past the limit. Cleared after
  * each test, that file peaks near 1.4 GB.
  */
-function clearDocumentCache(): void {
+export function clearDocumentCache(): void {
   const clear = Object.getOwnPropertySymbols(Node.prototype).find(
     (symbol) => symbol.description === 'clearCache',
   );
