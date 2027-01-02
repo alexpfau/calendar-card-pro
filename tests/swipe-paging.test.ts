@@ -449,7 +449,8 @@ describe('a swipe across the days', () => {
     const card = await mount({ view: 'column' });
     // Too slow for a flick, which turns before the finger lifts.
     pointer(content(card), 'pointerdown', 600, 300);
-    vi.advanceTimersByTime(Constants.TIMING.FLICK + 1);
+    const later = performance.now() + Constants.TIMING.FLICK + 1;
+    vi.spyOn(performance, 'now').mockReturnValue(later);
     pointer(content(card), 'pointermove', 480, 310);
     pointer(content(card), 'pointercancel', 480, 310);
     // A pointer-up the browser may still deliver for the canceled pointer finds no gesture.
@@ -461,7 +462,8 @@ describe('a swipe across the days', () => {
   it('pages nothing once the card has lost the pointer', async () => {
     const card = await mount({ view: 'column' });
     pointer(content(card), 'pointerdown', 600, 300);
-    vi.advanceTimersByTime(Constants.TIMING.FLICK + 1);
+    const later = performance.now() + Constants.TIMING.FLICK + 1;
+    vi.spyOn(performance, 'now').mockReturnValue(later);
     pointer(content(card), 'pointermove', 540, 300);
     pointer(haCard(card), 'lostpointercapture', 540, 300);
     pointer(content(card), 'pointerup', 480, 300);
