@@ -231,6 +231,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   79: ['466e4c3dfcf3005a'],
   // A to-do's due time is chosen in the card's own time picker (backlog item 1139).
   80: ['903cf8ae6ceae3eb'],
+  // Grid lays its timed to-dos out among its events (backlog item 1160).
+  81: ['2c01a7fddbe3d14c'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

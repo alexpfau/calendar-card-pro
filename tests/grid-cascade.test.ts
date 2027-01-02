@@ -713,3 +713,69 @@ describe('layoutCascade with a threshold per host', () => {
     expect(nestedOverEach[60]).toBeGreaterThan(100);
   });
 });
+
+describe('layoutCascade with items drawn over every block', () => {
+  const options = {
+    thresholdMin: 30,
+    indentPct: CASCADE_INDENT_PCT,
+    maxDepth: CASCADE_MAX_DEPTH,
+    maxLanes: 3,
+  };
+
+  // A timed to-do's marker is drawn in a layer after the blocks, so it may cover one painted before
+  // it and must never cover one painted after it, which would hide that block under the marker.
+  it('never lays one over a later block or under another, and loses none (2000 days)', () => {
+    let shared = 0;
+    let over = 0;
+    let hidden = 0;
+    for (let seed = 1; seed <= 2000; seed++) {
+      const rand = mulberry32(seed + 77_000);
+      const onTop = (event: Ev) => event.id.startsWith('t');
+      const day = [
+        ...randomDay(seed),
+        ...Array.from({ length: 1 + Math.floor(rand() * 4) }, (_, i) => {
+          const startMin = BAND.startMin + 5 * Math.floor(rand() * 170);
+          return { id: `t${i}`, startMin, endMin: startMin + 20 };
+        }),
+      ];
+      const { placed, overflows } = layoutCascade(day, BAND, { ...options, onTop });
+      const counted = overflows.flatMap((block) => block.hidden);
+      hidden += counted.filter(onTop).length;
+      expect([...placed, ...counted].map(({ id }) => id).sort()).toEqual(
+        day.map(({ id }) => id).sort(),
+      );
+      placed.forEach((item, index) => {
+        if (!onTop(item)) return;
+        const meets = placed.filter(
+          (other) =>
+            other !== item &&
+            overlaps(displayed(other), displayed(item)) &&
+            other.x0Pct < item.x1Pct - EPS &&
+            item.x0Pct < other.x1Pct - EPS,
+        );
+        for (const other of meets) {
+          expect(placed.indexOf(other), `seed ${seed}: ${item.id} and ${other.id}`).toBeLessThan(
+            index,
+          );
+          expect(onTop(other), `seed ${seed}: ${item.id} and ${other.id}`).toBe(false);
+          // Clear of the text of what it covers.
+          const clear =
+            item.x0Pct >= other.contentX1Pct - EPS || item.startMin >= other.contentEndMin - EPS;
+          expect(clear, `seed ${seed}: ${item.id} over ${other.id}`).toBe(true);
+        }
+        expect(item.raised, `seed ${seed}: ${item.id}`).toBe(meets.length > 0);
+        for (const strip of overflows) {
+          expect(
+            overlaps(displayed(strip), displayed(item)) && strip.x0Pct < item.x1Pct - EPS,
+            `seed ${seed}: ${item.id} and a strip`,
+          ).toBe(false);
+        }
+        expect(item.x1Pct - item.x0Pct).toBeGreaterThanOrEqual(25 - EPS);
+        over += meets.length > 0 ? 1 : 0;
+        shared += item.x1Pct - item.x0Pct < 100 - EPS ? 1 : 0;
+      });
+    }
+    // The corpus held what this checks.
+    expect(Math.min(shared, over, hidden)).toBeGreaterThan(50);
+  });
+});

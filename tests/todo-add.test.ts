@@ -1060,12 +1060,12 @@ describe('the add form shared with a to-do', () => {
 
   it('opens the Day Panel’s + on the shared form, in Grid too, due on its day', async () => {
     const at = home();
-    // A timed to-do Grid has not placed yet is counted after its date, which opens the panel.
+    // A to-do before the drawn hours is counted in the day's "+N more", which opens the panel.
     const card = await mount(
       { ...LIST_CARD, view: 'grid', day_tap_action: { action: 'add-event' } },
       at,
       1200,
-      [pushed('f1', 'Feed the cat', { due: '2026-11-21T09:00:00Z' })],
+      [pushed('f1', 'Feed the cat', { due: '2026-11-21T05:00:00Z' })],
     );
     await press(card, '.grid-more');
     const panel = await shown(card, at);

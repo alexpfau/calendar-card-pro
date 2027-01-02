@@ -9,8 +9,15 @@
  * line, so it never reaches a neighbor.
  */
 
-import type { Box } from './grid-plan';
 import type { RowModel } from './model';
+
+/** A box in CSS pixels. */
+interface Box {
+  readonly top: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly right: number;
+}
 
 /**
  * Whether a press on a dense line's ring checks its to-do off now, which marks the line

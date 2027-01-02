@@ -423,6 +423,15 @@ describe('hours that move under a to-do', () => {
   });
 });
 
+it('drags one that shares its time with another, which stays', async () => {
+  await mount({ more: [pushed('stamps', 'Buy stamps', { due: '2026-06-18T14:15:00+00:00' })] });
+  await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(16)]);
+  expect(carried()).toBeDefined();
+  await letGo([X(2), Y(16)]);
+  expect(sent()).toHaveLength(1);
+  expect(sent()[0]).toMatchObject({ item: 'parcel' });
+});
+
 describe('a to-do that stays put', () => {
   const cases: Array<[why: string, title: string, setup: Setup]> = [
     ['its list takes no changes', 'parcel', { features: 127 & ~4 }],
@@ -434,11 +443,6 @@ describe('a to-do that stays put', () => {
       'it is the overdue entry',
       '1 overdue',
       { more: [pushed('books', 'Return the books', { due: '2026-06-15' })] },
-    ],
-    [
-      'it stands for several',
-      '+1 more',
-      { more: [pushed('stamps', 'Buy stamps', { due: '2026-06-18T14:15:00+00:00' })] },
     ],
   ];
   it.each(cases)('where %s', async (_why, title, setup) => {

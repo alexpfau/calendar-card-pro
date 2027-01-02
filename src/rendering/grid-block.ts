@@ -25,3 +25,15 @@ export const GRID_BLOCK_GAP_ABOVE =
 export const GRID_BLOCK_TOP =
   'clamp(0px, calc(var(--calendar-card-grid-block-top) + var(--calendar-card-grid-block-gap-above)), ' +
   'calc(100% - var(--calendar-card-grid-block-min-height)))';
+
+/**
+ * How tall an event's block is drawn at least, in pixels: `--calendar-card-grid-block-floor` in the
+ * stylesheet, restated for the same reason as the two above and held to it by the same test.
+ */
+export const GRID_BLOCK_FLOOR_PX = 14;
+
+/**
+ * How far a to-do's marker takes a press past its box, above and below, in pixels, so its target is
+ * 24 px tall: `.todo-grid-marker::before` in the to-dos' stylesheet, held to it by the same test.
+ */
+export const TODO_MARKER_REACH_PX = 1;
