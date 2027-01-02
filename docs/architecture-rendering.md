@@ -96,8 +96,10 @@ the warning names a fault to fix.
   to it (`_ready`), its titles measured then (`fitDays`). What changed in it meanwhile is measured with the draw
   that changes it, and all days are where the list's width changed or a day in reach is another height by itself. A
   height nobody told of is put right as the day gets its boxes, out of sight, by the lead over the first day.
-  A month's draw is the other thing a scroll has no time for, so another month's name and days, and events that
-  come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`).
+  A month's draw is the other thing a scroll has no time for, so another month's days, and events that
+  come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`). Its name and which days stand back
+  change some frames later, once the weeks have set out, without a draw (`MonthController._nameRead`), as for a turn, and the next draw sets those days by the month it drew them for, since Lit leaves a class it believes is there: a flung list runs out for two or three
+  seconds on an iPhone, and the heading named the month before for all of that.
 - **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up and
   shrinks again, those between two scrolls the card heard of included, in the order they are passed. A tile grows for
   as long as the scroll is on its day and turns from there, as a phone's calendar has it: a day on for a tenth of a second
@@ -122,7 +124,10 @@ the warning names a fault to fix.
   numbers alone in `utils/month-follow.ts`, where every number of the rule is (`FOLLOW`).
   `month-track.ts` is the weeks' box, years of weeks of one height with 20 of them drawn, those out of view hidden from
   a screen reader (`veilWeeks`): a move sets
-  its scroll position once, on a whole week, and slides the weeks there. It snaps by no CSS, since the
+  its scroll position once, on a whole week, and slides the weeks there. Where the weeks follow the list's scroll,
+  that slide sets out as late as the last ones were on the screen (`utils/lateness.ts`), three frames at the least, and
+  the one it takes over from comes on until then. Where that had not set out yet, its moment stays, so weeks that go by faster than a wait never stand still: begun at once, it had covered more than
+  half a row in its first picture on a page busy with a fling. A key, a press and a hand are answered at once. It snaps by no CSS, since the
   weeks drawn are exchanged under what the browser snapped to. A hand scrolls the box as the browser
   does it (`MonthRun.runTop`, `browsedMonth`): the day read and the page stay, the heading and the
   days that stand back go by the month most of the days in view are in (`Paging.monthInView`), and the weeks go back to
