@@ -415,8 +415,8 @@ export class MonthRun {
   private _keeps: {
     readonly week: number;
     readonly month: Date;
-    /** Set where what lies between is left out: which way it goes, and where its first week then stands. */
-    readonly far?: { readonly way: -1 | 1; readonly at: number };
+    /** Set where what lies between is left out: which way it goes, where to, and where that stands meanwhile. */
+    readonly far?: { readonly way: -1 | 1; readonly to: Date; readonly at: number };
   } | null = null;
   /** How many weeks are drawn from the first. */
   private _drawn = 0;
@@ -453,7 +453,7 @@ export class MonthRun {
     this._keeps = {
       week,
       month: monthFrom(day),
-      far: { way, at: week + way * this._weeks },
+      far: { way, to: top, at: week + way * this._weeks },
     };
     return true;
   }
@@ -644,6 +644,7 @@ export class MonthRun {
     this._named = named.getTime();
     let drawn = only ? this._all : this._weeks + 2 * FOLLOW.beyond;
     const far = this._keeps?.far;
+    const goal = far ? this._number(far.to) : top;
     if (this._keeps && !far && !only) {
       const until = Math.max(this._from + drawn, this._keeps.week + this._weeks + 1);
       this._from = Math.min(this._from, this._keeps.week);
@@ -685,7 +686,7 @@ export class MonthRun {
       // The weeks it leaves, and right beside them those it goes to.
       const count = (first: number) =>
         Array.from({ length: this._weeks }, (_week, at) => first + at);
-      const [leaves, comes] = [count(this._keeps!.week), count(top)];
+      const [leaves, comes] = [count(this._keeps!.week), count(goal)];
       numbers.splice(0, drawn, ...(far.way > 0 ? [...leaves, ...comes] : [...comes, ...leaves]));
       this._from = far.way > 0 ? this._keeps!.week : far.at;
       this._drawn = numbers.length;
@@ -696,7 +697,7 @@ export class MonthRun {
       const spans = [{ start: page.start, count: drawn * 7 }];
       return { spans, named, dims, scrolls: false, shown, from, weeks, months };
     }
-    const firstWeek = this._weekStart(far ? top : from);
+    const firstWeek = this._weekStart(far ? goal : from);
     // A turn goes through the month it set off from as well.
     const kept = this._keeps?.month;
     const sets = kept
@@ -711,7 +712,7 @@ export class MonthRun {
       count: FormatUtils.getCalendarDayDiff(start, end),
     });
     const [weeksEnd, monthsEnd] = [
-      this._weekStart(far ? top + this._weeks : from + drawn),
+      this._weekStart(far ? goal + this._weeks : from + drawn),
       monthFrom(day, after + 1),
     ];
     const apart = weeksEnd < firstMonth || monthsEnd < firstWeek;
@@ -739,7 +740,7 @@ export class MonthRun {
       back: this._back,
       scrolls: shown > 1,
       shown,
-      from,
+      from: this._from,
       weeks,
       months: aways.map((away) => {
         const first = monthFrom(day, away);

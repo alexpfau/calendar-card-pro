@@ -13,6 +13,7 @@ const ROW = 50;
 interface Played {
   readonly el: HTMLElement;
   frames: Keyframe[];
+  fill?: string;
   bends: number;
   onfinish: (() => void) | null;
   canceled: boolean;
@@ -30,10 +31,12 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
     this: HTMLElement,
     frames: Keyframe[] | PropertyIndexedKeyframes | null,
+    options?: number | KeyframeAnimationOptions,
   ) {
     const one: Played = {
       el: this,
       frames: frames as Keyframe[],
+      fill: (options as KeyframeAnimationOptions).fill,
       bends: 0,
       onfinish: null,
       canceled: false,
@@ -93,7 +96,10 @@ describe('a page that turns', () => {
     };
     const gone = () =>
       [...root.querySelectorAll<HTMLElement>('.month-pane > .month-gone')].map((holder) => ({
-        at: holder.style.transform,
+        to: String(
+          played.find(({ el }) => el === holder)?.frames.slice(-1)[0].transform ??
+            holder.style.transform,
+        ),
         inert: holder.inert,
         hidden: holder.getAttribute('aria-hidden'),
         weeks: [...holder.shadowRoot!.querySelectorAll<HTMLElement>('.week')].map(
@@ -112,7 +118,7 @@ describe('a page that turns', () => {
     expect(sheet.style.transform).toBe('translateY(100px)');
     expect(sheet.children[0]).toBe(shared);
     expect(gone()).toEqual([
-      { at: 'translateY(0px)', inert: true, hidden: 'true', weeks: ['a@0px', 'b@50px'], sheets: 1 },
+      { to: 'translateY(0px)', inert: true, hidden: 'true', weeks: ['a@0px', 'b@50px'], sheets: 1 },
     ]);
     // Nothing the card looks for in itself finds what goes.
     expect(root.querySelectorAll('.week')).toHaveLength(3);
@@ -152,7 +158,7 @@ describe('a page that turns', () => {
     await begins();
     to(1, 'e', 'f', 'g');
     // Each where it stood on the way, and to where that is once it is over.
-    expect(gone().map(({ at, weeks }) => [at, weeks])).toEqual([
+    expect(gone().map(({ to: end, weeks }) => [end, weeks])).toEqual([
       ['translateY(-200px)', ['a@0px', 'b@50px']],
       ['translateY(-100px)', ['c@0px', 'd@50px']],
     ]);
@@ -228,6 +234,17 @@ describe('a slide of several things', () => {
     slide.end();
     expect(played.map(({ canceled }) => canceled)).toEqual([true, true]);
     expect([one.style.transform, two.style.transform]).toEqual(['', '']);
+  });
+
+  // A frame may have a time from before it began: what the style says would be the end of the way, seen for one frame.
+  it('never shows where it goes before it is there', async () => {
+    const slide = new SheetSlide(rested);
+    const sheet = document.body.appendChild(document.createElement('div'));
+    slide.add(sheet);
+    slide.go(100);
+    await begins();
+    expect([played[0].fill, sheet.style.transform]).toEqual(['both', 'translateY(0px)']);
+    slide.end();
   });
 
   it('is there at once where the browser plays nothing', () => {

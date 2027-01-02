@@ -939,15 +939,16 @@ export class PagesController {
    * day, as the other layouts open.
    *
    * @param value - The picked day, `YYYY-MM-DD`
+   * @param turns - Whether a month that runs on turns there, rather than being there at once
    */
-  goToPickedDate(value: string): void {
+  goToPickedDate(value: string, turns = true): void {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
     const date = Paging.pageStart(value);
     if (isNaN(date.getTime())) return;
 
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
       const first = Zone.at(Zone.year(date), Zone.month(date), 1);
-      if (!this._month.turnTo(this.pageOf(first), date)) this.goToPage(first);
+      if (!turns || !this._month.turnTo(this.pageOf(first), date)) this.goToPage(first);
       return;
     }
 
@@ -986,7 +987,7 @@ export class PagesController {
         on = Dates.addDays(on, -1);
       }
     }
-    this.goToPickedDate(Paging.pageKey(on));
+    this.goToPickedDate(Paging.pageKey(on), false);
   }
 
   /**

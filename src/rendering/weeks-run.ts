@@ -396,6 +396,8 @@ export class WeeksRun {
   syncWeeks(): void {
     if (!this._top.day) return;
     this._track.syncTrack(this._count.weekNumber(this._top.day));
+    // There at once, as for a viewer who asked for less motion.
+    if (this._keeps !== null && !this._track.turns) this._turned();
     this._veil();
     if (this._host.isInitialLoad()) return;
     this._hold();

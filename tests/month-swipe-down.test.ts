@@ -30,7 +30,7 @@ interface CardUnderTest extends HTMLElement {
   updateComplete: Promise<boolean>;
   setPreviewFullSize(full: boolean): void;
   readonly _month: { readonly drawnMode: string };
-  readonly _pages: { readonly pageRequested: string | null };
+  readonly _pages: { readonly pageRequested: string | null; readonly pageShown: string | null };
 }
 
 class RecordingResizeObserver {
@@ -438,5 +438,66 @@ describe('Full Month on a phone on its side', () => {
     document.body.replaceChildren();
     const own = await mount({ card_height: undefined }, 'grid');
     expect(haCard(own).classList).not.toContain('swipe-down');
+  });
+});
+
+describe('A small month with one day’s list under its weeks', () => {
+  it('draws as many rows of a day turned to during a slide as it has room for, at once', async () => {
+    // Rows of 30 px and a button of 20 in a room of 100: two of five and "+3 more".
+    const box = vi
+      .mocked(HTMLElement.prototype.getBoundingClientRect)
+      .getMockImplementation() as () => DOMRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const at = (top: number, height: number) => new DOMRect(0, top, 300, height);
+      if (this.matches('.month-day-list, .month-day-list-rows')) return at(0, 100);
+      const rows = [...(this.closest('.month-day-list-probe')?.querySelectorAll('td.event') ?? [])];
+      if (this.matches('.month-day-table')) return at(0, 30 * rows.length);
+      if (this.matches('td.event')) return at(30 * rows.indexOf(this), 30);
+      return this.matches('.month-day-list-more') ? at(30 * rows.length, 20) : box.call(this);
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.setConfig({
+      config_version: 8,
+      view: 'month',
+      first_day_of_week: 'monday',
+      card_height: '600px',
+      toolbar: { show: true, navigation: true },
+      month: { scroll: false },
+      profiles: [{ id: 'ben', name: 'Ben', calendars: ['calendar.ben'] }],
+    });
+    const at = (day: string, hour: number) => `${day}T${10 + hour}:00:00Z`;
+    card.hass = {
+      ...hass(),
+      states: { 'calendar.ben': { entity_id: 'calendar.ben', state: 'off', attributes: {} } },
+      callApi: async () => {
+        return ['2026-11-18', '2026-12-01', '2027-01-01'].flatMap((day) =>
+          [0, 1, 2, 3, 4].map((hour) => ({
+            summary: `Event ${hour}`,
+            start: { dateTime: at(day, hour) },
+            end: { dateTime: at(day, hour + 1) },
+          })),
+        );
+      },
+    } as unknown as Types.Hass;
+    document.body.appendChild(card);
+    await card.updateEvents(true);
+    await settle(card);
+    for (const observer of RecordingResizeObserver.instances) {
+      observer.callback([{ contentRect: { width: 350 } }]);
+    }
+    await settle(card);
+    const listed = () =>
+      [...card.shadowRoot!.querySelectorAll('.month-day-list td.event')].filter(
+        (row) => !row.closest('.month-gone, .month-day-list-probe'),
+      ).length;
+    expect(listed()).toBe(2);
+    await swipe(card, weeks(card), LEFT);
+    await vi.advanceTimersByTimeAsync(100);
+    await swipe(card, weeks(card), LEFT);
+    expect(card._pages.pageShown).toBe('2027-01-01');
+    expect(find(card, '.month-gone')).not.toBeNull();
+    expect(listed()).toBe(2);
   });
 });

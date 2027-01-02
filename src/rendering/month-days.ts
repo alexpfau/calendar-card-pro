@@ -133,6 +133,13 @@ interface Place {
   at: number;
 }
 
+/** Days a turn goes through that lie under one another as in the list, right under those of the one before. */
+interface Stretch {
+  days: HTMLElement[];
+  /** The one that comes to the top, where it was turned to one of them. */
+  goal?: HTMLElement;
+}
+
 /** The list's days as laid out, read once per layout so that a scroll only compares numbers. */
 interface Laid {
   readonly box: HTMLElement;
@@ -268,6 +275,11 @@ export class MonthDays {
   private readonly _turn = new SheetSlide(() => this._turned());
   /** The day it goes to, and how far the list was scrolled as it set off, which it stays until then. */
   private _turnsTo: { readonly day: string; readonly from: number } | null = null;
+  /** What a turn goes through, from the top down. */
+  private _stretches: Stretch[] = [];
+  /** How far down each day stands on the sheet that moves, and how far it was moved for that since it joined. */
+  private _stands = new Map<HTMLElement, number>();
+  private readonly _moved = new Map<HTMLElement, number>();
 
   constructor(private readonly _host: MonthDaysHost) {}
 
@@ -323,28 +335,118 @@ export class MonthDays {
       away > 0
         ? this._placeOfDay(leaves[leaves.length - 1], true) - at
         : this._placeOfDay(comes[comes.length - 1], true) - goal + at - this._placeOfDay(leaves[0]);
-    const known = comes.find((each) => this._turn.has(each));
-    let way = this._turn.way + Math.sign(away) * Math.min(Math.abs(away), most);
-    // One that is on the sheet already stands where it does.
-    if (known) way = this._turn.offOf(known) + goal - from;
     this._stopLanding();
     this._slides = null;
     this._isUnheard = false;
-    if (this._turn.runs) this._turnsTo = { day, from };
+    const isOn = this._turn.runs;
+    this._turnsTo = { day, from };
+    if (!isOn) {
+      this._stretches = [{ days: leaves }];
+      for (const each of leaves) {
+        this._turn.add(each);
+        this._stands.set(each, this._placeOfDay(each) - from);
+      }
+    }
+    // One that is on the sheet already stands where it does, and so do those beside it in the list.
+    const on = (day: HTMLElement | undefined) =>
+      this._stretches.find(({ days }) => days.includes(day!));
+    const known = on(comes.find((each) => this._turn.has(each)));
+    const last = on(leaves.find((each) => this._turn.has(each))) ?? this._stretches[0];
+    const to = known ?? (Math.abs(away) <= most ? last : undefined);
+    const comesTo = this._laid!.sections[index];
+    if (to) to.goal = comesTo;
     else {
-      this._turnsTo = { day, from };
-      for (const each of leaves) this._turn.add(each);
+      const beside = this._stretches.indexOf(last) + (away > 0 ? 1 : 0);
+      this._stretches.splice(beside, 0, { days: [], goal: comesTo });
     }
-    for (const each of comes) {
-      if (this._turn.has(each)) continue;
-      // Above what is in view its name would hang at its foot.
-      each.setAttribute('data-turns', '');
-      this._turn.add(each, way - (goal - from));
-    }
-    const by = way - this._turn.way;
-    if (Math.abs(by) >= 1 || this._turn.runs) this._turn.go(by);
-    else this._turned();
+    this._hold(true);
     return true;
+  }
+
+  /**
+   * Has the days a turn goes through stay one under another, and what is seen of them where it is on its way,
+   * though a draw made others taller or lower, as events that come do.
+   *
+   * @param isNew - Whether it goes somewhere else from now on
+   */
+  private _hold(isNew = false): void {
+    if (!this._turnsTo || !this._laid) return;
+    const { from, day } = this._turnsTo;
+    const { box, sections, days } = this._laid;
+    const goal = sections[days.indexOf(day)];
+    if (!goal) return;
+    const [stands, turn] = [this._stands, this._turn];
+    const placeOf = (each: HTMLElement) => this._placeOfDay(each);
+    const tallOf = (each: HTMLElement) => this._placeOfDay(each, true) - placeOf(each);
+    const gone = [turn.seen, turn.soon].sort((one, other) => one - other);
+    const isSeen = (each: HTMLElement) => {
+      const at = stands.get(each);
+      return at !== undefined && at < gone[1] + box.clientHeight && at + tallOf(each) > gone[0];
+    };
+    const taken = new Set(this._stretches.flatMap((each) => each.days));
+    for (const stretch of this._stretches) {
+      const top = stretch.goal && sections.includes(stretch.goal) ? placeOf(stretch.goal) : null;
+      const view = top === null ? [] : this._inView(top);
+      if (stretch.goal === goal || stretch.days.length === 0) {
+        stretch.days.push(...view.filter((each) => !taken.has(each)));
+      }
+      stretch.days = stretch.days
+        .filter((each) => sections.includes(each))
+        .sort((one, other) => placeOf(one) - placeOf(other));
+      // It is no longer than it has to be: without what grew out of the view it goes to before it was seen.
+      const isIdle = (each: HTMLElement) => !view.includes(each) && !isSeen(each);
+      while (top !== null && stretch.days.length > 1) {
+        const [first, last] = [stretch.days[0], stretch.days[stretch.days.length - 1]];
+        if (isIdle(last)) stretch.days.pop();
+        else if (isIdle(first)) stretch.days.shift();
+        else break;
+        this._letGo(isIdle(last) ? last : first);
+      }
+    }
+    this._stretches = this._stretches.filter((each) => each.days.length > 0);
+    const all = this._stretches.flatMap((each) => each.days);
+    const still = isSeen(goal) ? goal : (all.find(isSeen) ?? all.find((each) => stands.has(each)));
+    if (!still) return;
+    // One under another from the first, and then all by as much as leaves that one where it is.
+    let [at, by] = [0, stands.get(still)!];
+    for (const stretch of this._stretches) {
+      const top = placeOf(stretch.days[0]);
+      for (const each of stretch.days) stands.set(each, at + placeOf(each) - top);
+      const last = stretch.days[stretch.days.length - 1];
+      at = stands.get(last)! + tallOf(last);
+    }
+    by -= stands.get(still)!;
+    for (const each of all) {
+      const stood = stands.get(each)! + by;
+      stands.set(each, stood);
+      const off = stood - (placeOf(each) - from);
+      if (!turn.has(each)) {
+        // Above what is in view its name would hang at its foot.
+        each.setAttribute('data-turns', '');
+        turn.add(each, off);
+      }
+      this._moveOn(each, off - turn.offOf(each));
+    }
+    const more = stands.get(goal)! - turn.way;
+    if (Math.abs(more) >= 1 || (isNew && turn.runs)) turn.go(more);
+    else if (isNew) this._turned();
+  }
+
+  /** Moves a day by its box, as what it makes good moved it too: both are drawn in one. */
+  private _moveOn(day: HTMLElement, by: number): void {
+    if (Math.abs(by - (this._moved.get(day) ?? 0)) < 0.01) return;
+    this._moved.set(day, by);
+    Object.assign(day.style, { position: 'relative', top: `${by}px` });
+  }
+
+  /** Leaves a day where the list has it. */
+  private _letGo(day: HTMLElement): void {
+    day.removeAttribute('data-turns');
+    day.style.removeProperty('position');
+    day.style.removeProperty('top');
+    this._turn.drop(day);
+    this._stands.delete(day);
+    this._moved.delete(day);
   }
 
   /** Whether it is on its way there. */
@@ -364,8 +466,8 @@ export class MonthDays {
     const seen = [...this._turn.parts].filter((each) => {
       const index = sections!.indexOf(each);
       if (index < 0) return false;
-      const by = this._turn.offOf(each) - this._turn.seen;
-      return tops![index + 1] + by > from && tops![index] + by < until;
+      const by = (this._stands.get(each) ?? 0) + this._turnsTo!.from - this._turn.seen;
+      return by + tops![index + 1] - tops![index] > from && by < until;
     });
     const days = seen.map(dayOf).sort();
     return (way > 0 ? days[0] : days[days.length - 1]) ?? null;
@@ -373,8 +475,9 @@ export class MonthDays {
 
   /** Ends a turn, with the list where it was as that set off. */
   private _endTurn(): void {
-    for (const each of this._turn.parts) each.removeAttribute('data-turns');
+    for (const each of [...this._turn.parts]) this._letGo(each);
     this._turn.end();
+    this._stretches = [];
     this._turnsTo = null;
   }
 
@@ -478,9 +581,11 @@ export class MonthDays {
     );
     const last = sections[sections.length - 1];
     const { parts } = this._host;
+    // Where the list has it, whatever a turn makes of that.
+    const placeOf = (each: HTMLElement): number => each.offsetTop - (this._moved.get(each) ?? 0);
     const topOf = (section: HTMLElement): number =>
-      ((parts && section.querySelector<HTMLElement>(parts.top)) || section).offsetTop;
-    const endOf = (each: HTMLElement): number => each.offsetTop + each.offsetHeight;
+      placeOf((parts && section.querySelector<HTMLElement>(parts.top)) || section);
+    const endOf = (each: HTMLElement): number => placeOf(each) + each.offsetHeight;
     const tops = sections.map(topOf);
     const scale = drawnScale(box);
     const from = box.getBoundingClientRect().top - box.scrollTop * scale;
@@ -498,7 +603,7 @@ export class MonthDays {
       bodies: parts ? own.map((each) => each.offsetTop) : tops,
       rests: (parts ? own : sections).map(restOf),
       ends: own.map(endOf),
-      foot: parts ? (foot ? endOf(foot) : 0) : (last?.offsetTop ?? 0),
+      foot: parts ? (foot ? endOf(foot) : 0) : last ? placeOf(last) : 0,
       waits: new Set(sections.filter((each) => each.hasAttribute('data-waits')).map(dayOf)),
       // The tallest, as today's is where a to-do entry goes under its name.
       name: Math.max(
@@ -770,6 +875,7 @@ export class MonthDays {
    */
   private _keep(stood: number | null = null): void {
     this._keepPlace(stood);
+    this._hold();
     // Once the room above is what it takes: less under the days would have the browser scroll them.
     const { box, at } = this._place ?? {};
     if (!box || !this._laid || box.clientHeight === 0) return;

@@ -794,8 +794,11 @@ describe('weeks that scroll', () => {
   it('are there at once for who wants less motion', async () => {
     const arrived = recordArrivals(true);
     const card = await wide();
+    const drawn = card.shadowRoot!.querySelectorAll('.month-week').length;
     for (const to of ['next', 'next', 'home', 'previous'] as const) await turn(card, to, 0);
     expect(arrived()).toEqual([]);
+    // And none of the weeks it passed stay drawn.
+    expect(card.shadowRoot!.querySelectorAll('.month-week')).toHaveLength(drawn);
     expect(shown(card)).toEqual(['2026-10-19', '2026-11-15', 8]);
   });
 

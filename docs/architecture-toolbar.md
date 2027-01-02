@@ -139,7 +139,9 @@ the configuration.
   - **Where the month runs on** (`MonthController.turnTo`) the day it goes to is read at once, as after a scroll, and
     the page follows as it is over. The weeks between are drawn for as long as it takes (`MonthRun.keepTurn`, up to
     `FOLLOW.turns` weeks), or the weeks it leaves right beside those it goes to, where that is farther. The list
-    slides by the days in view, those it leaves and those it comes to right behind (`MonthDays.turnTo`).
+    slides by the days in view, those it leaves and those it comes to right behind (`MonthDays.turnTo`). Events that
+    come meanwhile make days taller: what is seen stays where it is on its way, and the days after it stay right
+    under it, moved by their boxes rather than by the slide (`_hold`).
   - **Where one page is drawn** (`page-turn.ts`) what goes is taken out of the card before the next page is drawn,
     the elements themselves, into an inert root beside them, and goes along on a layer of its own: Safari draws one for all
     of them anew once it is too tall, and shows nothing meanwhile. A week both pages hold is drawn once. At rest the pane and the sheet have no boxes (`display: contents`): whatever reads what an area lays out

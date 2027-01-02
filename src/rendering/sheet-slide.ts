@@ -72,7 +72,7 @@ export class SheetSlide {
     const part: Part = { off };
     this._parts.set(el, part);
     // Its layer is painted where it is before anything moves, or the first of the way would go unseen.
-    el.style.transform = this._at(part, this._legs.length > 0 ? this._to : 0);
+    el.style.transform = this._at(part, this._gone(0));
     el.style.willChange = 'transform';
     if (this._legs.length > 0) this._play(el, part);
   }
@@ -81,6 +81,7 @@ export class SheetSlide {
   drop(el: HTMLElement): void {
     this._parts.get(el)?.motion?.cancel();
     this._parts.delete(el);
+    letGo(el);
   }
 
   /**
@@ -113,8 +114,7 @@ export class SheetSlide {
     const time = performance.now() - this._began! + SCREEN_LAGS;
     const sets = speedAt(this._legs, time);
     this._legs = bent(this._legs, time, { to: this._to, ms, sets });
-    for (const [el, part] of this._parts) {
-      el.style.transform = this._at(part, this._to);
+    for (const part of this._parts.values()) {
       const effect = part.motion?.effect as KeyframeEffect | undefined;
       const { frames, duration } = this._frames(part);
       effect?.setKeyframes(frames);
@@ -130,9 +130,7 @@ export class SheetSlide {
     clearTimeout(this._over);
     for (const [el, { motion }] of this._parts) {
       motion?.cancel();
-      el.style.removeProperty('transform');
-      el.style.removeProperty('will-change');
-      if (!el.getAttribute('style')) el.removeAttribute('style');
+      letGo(el);
     }
     this._parts.clear();
     this._legs = [];
@@ -142,7 +140,17 @@ export class SheetSlide {
 
   /** How far it has gone for sure, as the screen is late to show it. */
   get seen(): number {
-    const time = performance.now() - this._began! - SCREEN_LAGS;
+    return this._gone(SCREEN_LAGS);
+  }
+
+  /** How far it will have gone by the next frames. */
+  get soon(): number {
+    return this._gone(-SCREEN_LAGS);
+  }
+
+  /** How far it had gone so long ago. */
+  private _gone(ago: number): number {
+    const time = performance.now() - this._began! - ago;
     return this._legs.length === 0 ? 0 : placeAt(this._legs, Math.max(0, time));
   }
 
@@ -156,12 +164,11 @@ export class SheetSlide {
 
   private _play(el: HTMLElement, part: Part): void {
     const { frames, duration } = this._frames(part);
-    part.motion = el.animate(frames, { duration });
+    // Held at either end: a frame may have a time from before it began, and show what the style says.
+    part.motion = el.animate(frames, { duration, fill: 'both' });
     // All by one clock, and from now on: left to the browser, each stands for one more frame of the page's.
     part.motion.startTime = this._began;
     part.motion.finished?.catch(() => undefined);
-    // Where it goes is what shows once the browser lets go of it.
-    el.style.transform = this._at(part, this._to);
   }
 
   /** Waits for its end, by the browser's word or the clock's. */
@@ -175,6 +182,12 @@ export class SheetSlide {
     this._over = setTimeout(over, lasts(legs) - (performance.now() - this._began!) + OVERDUE);
     if (motion) motion.onfinish = over;
   }
+}
+
+/** Leaves something where it is laid out. */
+function letGo(el: HTMLElement): void {
+  for (const name of ['transform', 'will-change']) el.style.removeProperty(name);
+  if (!el.getAttribute('style')) el.removeAttribute('style');
 }
 
 /**
