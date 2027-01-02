@@ -41,6 +41,12 @@ const LAID = 64;
 const SPARE = 1;
 const MORE = 3;
 
+/**
+ * How long the days stand, in milliseconds, before what lies farther beside them than they need is let go: a
+ * draw at once would be in the way of the next swipe.
+ */
+const TIDIES = 1000;
+
 /** What the run asks of the card. */
 export interface GridRunHost extends GridDaysHost {
   /** Makes a day the start of the card's page without another load (`PagesController.adoptPage`). */
@@ -181,6 +187,7 @@ export class GridRun {
   /** The days a page was turned to, whose events in view are drawn before the others. */
   private _turnedTo: Span = [0, 0];
   private _waits: (() => void) | null = null;
+  private _tidies?: ReturnType<typeof setTimeout>;
   private _watch: ResizeObserver | null = null;
   private _watched: Element[] = [];
   private _limits: { readonly of: Types.Config; readonly by: string; config: Types.Config } | null =
@@ -730,6 +737,19 @@ export class GridRun {
   /** Nothing moves the days any more. */
   private _stood(): void {
     this._isMoved = this._strip !== null;
+    clearTimeout(this._tidies);
+    this._tidies = setTimeout(() => this._tidy(), TIDIES);
+  }
+
+  /**
+   * Lets go of the days they left behind, where that is more than a screen of them, as after swipe upon
+   * swipe. What one turn leaves goes with the next draw: one for that alone would cost more than it does.
+   */
+  private _tidy(): void {
+    const { _drawn: drawn } = this;
+    if (!drawn || !this._strip || !this._isResting || this._waits || this._host.pressHeld()) return;
+    const [from, until] = this._toDraw();
+    if (drawn[1] - drawn[0] - (until - from) > this._count) this._host.requestUpdate();
   }
 
   //---------------------------------------------------------------------------
@@ -942,6 +962,7 @@ export class GridRun {
   rest(area: HTMLElement | null = null): void {
     this._waits?.();
     this._waits = null;
+    clearTimeout(this._tidies);
     if (area && this._track.isLaid) area.scrollLeft = 0;
     this._track.leave();
     this._hours.end();

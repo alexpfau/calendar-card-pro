@@ -597,7 +597,7 @@ export class GridTrack {
 
   /** A hand has the days so far on, in pixels, and where they are still on their way, off that by as much. */
   private _put(to: number): void {
-    // No farther than what is drawn goes: the rest of the way comes with the days there.
+    // No farther than what is drawn goes.
     const [first, last] = this._host.reach().map((day) => (day - this._base) * this._step);
     const px = Math.max(Math.min(first, this._px), Math.min(Math.max(last, this._px), to));
     const slide = this._slide;
@@ -698,6 +698,9 @@ export class GridTrack {
     if (px === this._px && this._parts.length > 0) return;
     this._hand = true;
     this._put(px);
+    // What is not drawn yet holds them, and they go on from there: kept, the way they were refused would come
+    // in one leap with the days it needs, and a finger that turns would first have to go back over it.
+    if (this._px !== px) stroke.from -= this._sign * (px - this._px) * stroke.scale;
     this._host.moved(this.at);
   }
 
