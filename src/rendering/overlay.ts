@@ -24,7 +24,6 @@ import { state } from 'lit/decorators.js';
 
 import { OVERLAY_TAG } from './dialog-names';
 import type { Notice } from './notice';
-import { type PickerParams, PickerShell } from './picker-shell';
 import * as Shell from './popover-shell';
 import type { ReadingRow } from './reading-place';
 import { layWindow } from './surface';
@@ -255,15 +254,6 @@ export class CardOverlay extends Shell.PopoverShell {
   /** One of the card's own, such as its calendar filter's. */
   protected override get _openMenu(): HTMLDialogElement | null | undefined {
     return this._card?.shadowRoot?.querySelector<HTMLDialogElement>('dialog[open]');
-  }
-
-  /** A picker beside a field of the card, such as a to-do's time, goes first: it is an element of its own. */
-  protected override _closeInside(): boolean {
-    const picker = [...(this._card?.shadowRoot?.children ?? [])].find(
-      (child): child is PickerShell<PickerParams> =>
-        child instanceof PickerShell && !child.isClosing,
-    );
-    return picker ? picker.closeDialog() : super._closeInside();
   }
 
   /** Closes the overlay, once, playing its way out. */
