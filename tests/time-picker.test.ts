@@ -58,6 +58,8 @@ const labels = (picker: TimePicker, name: 'Hour' | 'Minute') =>
 const touchScreen = () => vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5);
 
 afterEach(() => {
+  // Ends the guard a closing picker leaves for half a second, which would outlast the test's window.
+  window.dispatchEvent(new Event('blur'));
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
