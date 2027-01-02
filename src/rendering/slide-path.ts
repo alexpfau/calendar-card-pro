@@ -193,3 +193,13 @@ export function betweenFrames(count: number, run: () => void): () => void {
     clearTimeout(task);
   };
 }
+
+/** Does something in the frame so many on, and says how to call it off. */
+export function afterFrames(count: number, run: () => void): () => void {
+  let frame = requestAnimationFrame(function next() {
+    count -= 1;
+    if (count > 0) frame = requestAnimationFrame(next);
+    else run();
+  });
+  return () => cancelAnimationFrame(frame);
+}

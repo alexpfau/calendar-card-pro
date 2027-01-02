@@ -17,6 +17,7 @@ import { stripStart } from './grid';
 import { LANDING, type Way, landsOn } from './landing';
 import {
   type Leg,
+  afterFrames,
   bent,
   betweenFrames,
   framesOf,
@@ -888,14 +889,4 @@ export class GridTrack {
     this._caught = 0;
     this._step = 0;
   }
-}
-
-/** Does something in the frame so many on, and says how to call it off. */
-function afterFrames(count: number, run: () => void): () => void {
-  let frame = requestAnimationFrame(function next() {
-    count -= 1;
-    if (count > 0) frame = requestAnimationFrame(next);
-    else run();
-  });
-  return () => cancelAnimationFrame(frame);
 }
