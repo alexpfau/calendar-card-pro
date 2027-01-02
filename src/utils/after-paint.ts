@@ -26,13 +26,18 @@ export const inTurn =
   };
 
 /**
- * Does something once what was just drawn is on the screen.
+ * Does something once, when what was just drawn is on the screen.
  *
  * @param then - What
  * @returns Has it left undone
  */
 export function afterPaint(then: () => void): () => void {
-  let timer = setTimeout(then, NO_FRAME);
+  // A page held up for longer than that has both, this one first: the frame would run it once more, which
+  // whoever asked could call off no longer.
+  let timer = setTimeout(() => {
+    cancelAnimationFrame(frame);
+    then();
+  }, NO_FRAME);
   const frame = requestAnimationFrame(() => {
     clearTimeout(timer);
     timer = setTimeout(then, REST_FOLLOWS);
