@@ -851,8 +851,41 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
           time_grid: { overlap_layout, max_simultaneous_events: 1 },
         });
       expect(shares(await inLanes(true), 2)).toEqual(['Piano 0-50', 'Post 33-50']);
-      // A whole day has room for its title beside another, so there the cap counts it as ever.
-      expect(shares(await inLanes(false), 2)).toEqual(['+1 75-100', 'Post 0-75']);
+      // A whole day has room for its title beside a count, and the to-do is what is counted.
+      expect(shares(await inLanes(false), 2)).toEqual(['Piano 0-75', '+1 75-100']);
+    },
+  );
+
+  it.each(['cascade', 'columns'])(
+    'counts to-dos before an event where more are on than the limit, in a %s',
+    async (overlap_layout) => {
+      // Unmeasured, so no day is too narrow for a title.
+      moreEvents = [
+        timed(ANNA, 'Piano', '2026-06-19', '13:10', '15:00'),
+        timed(BEN, 'Choir', '2026-06-19', '13:10', '14:00'),
+      ];
+      const of = async (dues: string[], most: number) => {
+        lists = {
+          [CHORES]: dues.map((due, n) =>
+            pushed(`p${n}`, `Post ${n}`, { due: `2026-06-19T${due}:00Z` }),
+          ),
+          [SHOPPING]: [],
+        };
+        const card = await mount({ time_grid: { overlap_layout, max_simultaneous_events: most } });
+        const names = shares(card, 2).map((each) => each.replace(/ \d+-\d+$/, ''));
+        card.remove();
+        return names.sort();
+      };
+      expect(await of(['13:00', '13:00'], 3)).toEqual(['+1', 'Choir', 'Piano', 'Post 0']);
+      expect(await of(['13:00', '13:05'], 2)).toEqual(['+2', 'Choir', 'Piano']);
+      // Without a place for both events, the one counted is the one that would be without to-dos.
+      expect(await of(['13:00', '13:30'], 1)).toEqual(['+3', 'Piano']);
+      // Five minutes are drawn taller than they last, which a counted to-do leaves without weight.
+      moreEvents = [
+        timed(ANNA, 'Call', '2026-06-19', '13:00', '13:05'),
+        timed(ANNA, 'Chat', '2026-06-19', '13:10', '13:15'),
+      ];
+      expect(await of(['13:05'], 1)).toEqual(['+1', 'Call', 'Chat']);
     },
   );
 

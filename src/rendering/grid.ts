@@ -3489,6 +3489,14 @@ const wholeText = ({ x1Pct, endMin }: Grid.BlockSpan) => ({
 const TEXT_AROUND_PX = 12;
 const TITLE_PX = 40;
 
+/** The events among a day's items, as long as they last. */
+const eventsOf = (items: DayItem[]): DayItem[] =>
+  items.flatMap(({ event }) => (event ? [{ ...event, event }] : []));
+
+/** The events a layout only counts. */
+const countedEvents = ({ overflows }: DayLayout): Array<NonNullable<DayItem['event']>> =>
+  overflows.flatMap(({ hidden }) => hidden.flatMap(({ event }) => event ?? []));
+
 /** Whether two things are drawn at one time. */
 const meets = (a: Grid.LaneInput, b: Grid.LaneInput): boolean =>
   a.startMin < b.endMin && b.startMin < a.endMin;
@@ -3536,15 +3544,13 @@ function circledLayout(
     item.event && room(item) < TITLE_PX && tight.set(item.event, has);
   shared.placed.forEach((item) => note(item, room(item)));
   // What only a count is left of has no room at all, where its share would have been too narrow.
-  const counted = new Set(
-    shared.overflows.flatMap(({ hidden }) => hidden.map((each) => each.event)),
-  );
+  const counted = new Set<DayItem['event']>(countedEvents(shared));
   if (counted.size) {
     const all = share(Number.MAX_SAFE_INTEGER).placed;
     all.filter(({ event }) => counted.has(event)).forEach((item) => note(item, -Infinity));
   }
   if (!tight.size) return undefined;
-  const alone = read(members.flatMap(({ event }) => (event ? [{ ...event, event }] : [])));
+  const alone = read(eventsOf(members));
   if (!alone.placed.some((item) => room(item) > (tight.get(item.event) ?? Infinity) + 1)) {
     return undefined;
   }
@@ -3760,9 +3766,10 @@ function layoutDayBlocks(
     items: DayItem[],
     { stripPct, readable }: Partial<ReturnType<typeof widths>>,
     most = maxLanes,
+    leftOut?: ReadonlySet<DayItem>,
   ): DayLayout => {
     if (!cascade) {
-      const { placed, overflows } = Grid.layoutLanes(items, most, stripPct, readable);
+      const { placed, overflows } = Grid.layoutLanes(items, most, stripPct, readable, leftOut);
       return {
         placed: placed.map((item) => ({ ...item, ...wholeText(item), raised: false })),
         overflows,
@@ -3782,18 +3789,46 @@ function layoutDayBlocks(
       maxLanes: most,
       stripPct,
       readable,
+      leftOut,
     });
+  };
+  /**
+   * The same with the to-dos giving way to the events: as many are counted as leave each event drawn
+   * that would be without them.
+   */
+  const spared = (
+    items: DayItem[],
+    room: Partial<ReturnType<typeof widths>>,
+    most = maxLanes,
+  ): DayLayout => {
+    const layout = share(items, room, most);
+    if (!items.some(({ mark }) => mark) || !countedEvents(layout).length) return layout;
+    const own = new Set(countedEvents(share(eventsOf(items), room)));
+    const costs = (each: DayLayout) => countedEvents(each).some((event) => !own.has(event));
+    if (!costs(layout)) return layout;
+    const out = new Set(items.filter(({ mark }) => mark));
+    const without = [...eventsOf(items), ...out];
+    let best = share(without, room, maxLanes, out);
+    // Even the count may take the room a title needs: then the events are drawn narrower than that.
+    if (costs(best)) best = share(without, { stripPct: room.stripPct }, maxLanes, out);
+    for (const item of [...out]) {
+      out.delete(item);
+      const next = share(items, room, most, out);
+      if (costs(next)) out.add(item);
+      else best = next;
+    }
+    return best;
   };
   /** The same where a large ring is wider than its share: only as many as have room for theirs. */
   const fitted = (items: DayItem[], room: ReturnType<typeof widths>): DayLayout => {
-    const layout = share(items, room);
+    const layout = spared(items, room);
     const circle = Math.max(
       ...items.map((item) => (item.mark && room.readable?.lanePct(item)) || 0),
     );
     const isCut = ({ mark, x0Pct, x1Pct }: LaidItem) =>
       mark && (x1Pct - x0Pct) / circle < Overlaps.ringPx(mark) / Overlaps.circlePx(mark);
     return circle > 0 && layout.placed.some(isCut)
-      ? share(items, { stripPct: room.stripPct }, Math.min(maxLanes, Math.floor(100 / circle)))
+      ? spared(items, { stripPct: room.stripPct }, Math.min(maxLanes, Math.floor(100 / circle)))
       : layout;
   };
   /** Takes over what a layout placed, its shares moved by `at`. */
