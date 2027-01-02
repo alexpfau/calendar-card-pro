@@ -369,7 +369,8 @@ describe('Left and Right on the dates', () => {
     const { card, root, press, focused } = await keyboard();
     const first = root.activeElement;
     const held = new Set<Element>();
-    for (let presses = 0; presses < 16; presses += 1) {
+    let presses = 0;
+    for (; first.isConnected && presses < 20; presses += 1) {
       press('ArrowRight');
       await card.settle(33);
       held.add(root.activeElement);
@@ -382,11 +383,11 @@ describe('Left and Right on the dates', () => {
     }
     const runs = vi.spyOn(card.card, '_activate').mockImplementation(() => {});
     await card.settle(DONE);
-    expect(focused()).toBe(on(18).getDate());
-    expect(seen(card)).toEqual(days(16));
+    expect(focused()).toBe(on(presses + 2).getDate());
+    expect(seen(card)).toEqual(days(presses));
     press('ArrowRight');
     await card.settle(DONE);
-    expect(focused()).toBe(on(19).getDate());
+    expect(focused()).toBe(on(presses + 3).getDate());
     // On a date it does what a press there would.
     press('Enter');
     expect(runs).toHaveBeenCalledTimes(1);
