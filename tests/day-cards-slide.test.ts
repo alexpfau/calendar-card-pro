@@ -191,6 +191,20 @@ describe('Day Cards under a finger', () => {
     expect(drawn(card)).toEqual(expect.arrayContaining(days(0, 5)));
   });
 
+  it('go without the day line’s anchors, which would leave them to a busy page in Safari', async () => {
+    const card = await cards();
+    const [day] = columns(card);
+    day.insertAdjacentHTML('beforeend', '<div class="event todo-cell"></div>');
+    const without = () =>
+      columns(card).filter(({ style }) => style.getPropertyValue('--calendar-card-moving-anchor'));
+    const finger = new Finger(card);
+    await finger.goes(30);
+    expect(without()).toEqual([day]);
+    finger.lifts();
+    await card.settle(DONE);
+    expect(without()).toEqual([]);
+  });
+
   it('stay as far down as they were', async () => {
     const card = await cards({ card_height: '300px' });
     const tops: number[] = [];

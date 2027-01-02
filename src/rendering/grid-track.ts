@@ -30,6 +30,7 @@ import {
 } from './slide-path';
 import { swipeMs } from './swipe';
 import { prefersReducedMotion } from '../utils/media';
+import { dropAnchors, giveAnchors } from '../utils/moving';
 
 /** How far a finger goes, in pixels, before it moves the days or the page rather than touches them. */
 const SLOP = 8;
@@ -378,6 +379,7 @@ export class GridTrack {
       part.style.removeProperty('transform');
       part.style.removeProperty('opacity');
       part.style.removeProperty('will-change');
+      giveAnchors(part);
     }
     this._parts = [];
     if (!this._area || this._step === 0) return;
@@ -422,6 +424,7 @@ export class GridTrack {
       if (parts.includes(part)) continue;
       part.style.removeProperty('transform');
       part.style.removeProperty('will-change');
+      giveAnchors(part);
       slide?.motions.get(part)?.cancel();
       slide?.motions.delete(part);
     }
@@ -468,6 +471,8 @@ export class GridTrack {
       const seen = this._seenOf(part)?.(px);
       if (seen !== undefined) style.opacity = String(seen);
       style.transform = `translateX(${-this._sign * px}px)`;
+      // Day Cards' to-dos have anchors, and a part is asked for them once on its way.
+      if (!style.willChange) dropAnchors(part);
       style.willChange = 'transform';
     }
   }
