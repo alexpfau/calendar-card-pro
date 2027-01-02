@@ -81,6 +81,53 @@ describe('a card whose last finger never lifted', () => {
     expect(opens).toHaveBeenCalledTimes(1);
   });
 
+  it('calls no later second finger the first, though it has the number of one that was', async () => {
+    const card = await slid();
+    const event = card.card.shadowRoot.querySelector('.grid-event.event-interactive');
+    pointer(event, 'pointerdown', { pointerId: 1 });
+    finger(event, 'touchstart', 1, [1]);
+    finger(event, 'touchend', 1, [2]);
+    pointer(event, 'pointerdown', { pointerId: 2, isPrimary: false });
+    finger(event, 'touchstart', 2, [2]);
+    // Its end is lost as well, and a first finger comes and goes.
+    pointer(event, 'pointerdown', { pointerId: 3 });
+    pointer(event, 'pointerup', { pointerId: 3 });
+    pointer(event, 'pointerdown', { pointerId: 4 });
+    pointer(event, 'pointerdown', { pointerId: 2, isPrimary: false });
+    expect(card.card._activePointerId).toBe(4);
+  });
+
+  it('calls none the first that comes down beside the card', async () => {
+    const card = await slid();
+    const event = card.card.shadowRoot.querySelector('.grid-event.event-interactive');
+    const other = document.body.appendChild(document.createElement('button'));
+    const said: boolean[] = [];
+    for (const type of ['pointerdown', 'pointermove', 'pointerup'])
+      other.addEventListener(type, (ev) => said.push((ev as PointerEvent).isPrimary));
+    pointer(event, 'pointerdown', { pointerId: 1 });
+    finger(event, 'touchstart', 1, [1]);
+    finger(event, 'touchend', 1, [2]);
+    for (const type of ['pointerdown', 'pointermove', 'pointerup'])
+      pointer(other, type, { pointerId: 2, isPrimary: false });
+    other.remove();
+    expect(said).toEqual([false, false, false]);
+    expect(card.card._activePointerId).toBeNull();
+  });
+
+  it('says so of a finger it calls the first until that lifts', async () => {
+    const card = await slid();
+    const event = card.card.shadowRoot.querySelector('.grid-event.event-interactive');
+    const said: boolean[] = [];
+    for (const type of ['pointerdown', 'pointermove', 'pointerup'])
+      event.addEventListener(type, (ev: PointerEvent) => said.push(ev.isPrimary));
+    pointer(event, 'pointerdown', { pointerId: 1 });
+    finger(event, 'touchstart', 1, [1]);
+    finger(event, 'touchend', 1, [2]);
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointermove'])
+      pointer(event, type, { pointerId: 2, isPrimary: false });
+    expect(said).toEqual([true, true, true, true, false]);
+  });
+
   it('keeps the first of three fingers as another lifts, whose touch has its pointer’s number', async () => {
     const card = await slid();
     const event = card.card.shadowRoot.querySelector('.grid-event.event-interactive');
@@ -144,6 +191,8 @@ describe('what goes by the press', () => {
   it('has no finger left where the next comes down elsewhere', () => {
     const { card, on, elsewhere } = draw();
     const held: boolean[] = [];
+    const gone = vi.fn();
+    on.addEventListener('touchcancel', (ev) => gone((ev as TouchEvent).changedTouches.item(0)));
     watchFingers(card, new AbortController().signal, (down) => held.push(down));
     finger(on, 'touchstart', 7, [7]);
     // Beside another it is still there.
@@ -152,5 +201,6 @@ describe('what goes by the press', () => {
     on.remove();
     finger(elsewhere, 'touchstart', 9, [9]);
     expect(held).toEqual([true, false]);
+    expect(gone.mock.calls).toEqual([[{ identifier: 7, target: on }]]);
   });
 });

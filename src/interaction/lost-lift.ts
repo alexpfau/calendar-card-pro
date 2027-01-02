@@ -23,24 +23,33 @@ interface Down {
   readonly heard: AbortController;
   /** A touch's pointer, where the browser names both alike, as Safari does. */
   readonly pointer?: Down;
+  /** Whether a touch began since a pointer came down: the first to do so is its own. */
+  isTouched?: boolean;
 }
 
 const downs = new Set<Down>();
 
-/** The fingers' pointers down since the last touch began: the next is theirs. */
-let untouched: Down[] = [];
+/** The finger a lost one's end names as the only one there: the next to come down. */
+let next: number | null = null;
 
-/** The finger that is the first, whatever the browser calls it, and what calls it so. */
-let first: { readonly id: number; readonly told: AbortController } | null = null;
+/** Whether an event begins on the card or on what it opens. */
+const isOurs = (ev: Event): boolean =>
+  ev
+    .composedPath()
+    .some((on) => on instanceof Element && on.localName.startsWith('calendar-card-pro'));
 
-function note(kind: string | null, id: number, ev: Event, pointer?: Down): void {
+const callFirst = (ev: Event): void => void Object.defineProperty(ev, 'isPrimary', { value: true });
+
+function note(
+  kind: string | null,
+  id: number,
+  ev: Event,
+  { pointer, isFirst }: { pointer?: Down; isFirst?: boolean } = {},
+): void {
+  if (!isOurs(ev)) return;
   const path = ev.composedPath();
-  const isOurs = (on: EventTarget) =>
-    on instanceof Element && on.localName.startsWith('calendar-card-pro');
-  if (!path.some(isOurs)) return;
   const down: Down = { kind, id, path, heard: new AbortController(), pointer };
   downs.add(down);
-  if (kind === 'touch') untouched.push(down);
   const ended = (over: Event): void => {
     const isOwn =
       kind === null
@@ -54,13 +63,20 @@ function note(kind: string | null, id: number, ev: Event, pointer?: Down): void 
     if (!pointer || !downs.has(pointer)) return;
     end([pointer], pointerEnd);
     const { touches } = over as TouchEvent;
-    if (touches.length === 1) callFirst(touches[0].identifier);
+    next = touches.length === 1 ? touches[0].identifier : null;
   };
   const options = { capture: true, passive: true, signal: down.heard.signal };
   const types = kind === null ? ['touchend', 'touchcancel'] : ['pointerup', 'pointercancel'];
+  const told = (each: Event): void => {
+    if ((each as PointerEvent).pointerId === id) callFirst(each);
+  };
   // Gone from the page, what it came down on hears the end alone.
-  for (const on of [window, path[0]])
+  for (const on of [window, path[0]]) {
+    // Before its end is heard, which ends this too.
+    if (isFirst)
+      for (const type of ['pointermove', ...types]) on.addEventListener(type, told, options);
     for (const type of types) on.addEventListener(type, ended, options);
+  }
 }
 
 function forget(down: Down): void {
@@ -88,36 +104,24 @@ const pointerEnd = ({ id, kind }: Down): Event =>
     composed: true,
   });
 
-/** Has a finger's events say that it is the first, until it goes. */
-function callFirst(id: number): void {
-  first?.told.abort();
-  const told = new AbortController();
-  first = { id, told };
-  const tell = (ev: Event): void => {
-    if ((ev as PointerEvent).pointerId !== id) return;
-    Object.defineProperty(ev, 'isPrimary', { value: true });
-    if (ev.type === 'pointermove') return;
-    told.abort();
-    first = null;
-  };
-  const options = { capture: true, passive: true, signal: told.signal };
-  for (const type of ['pointermove', 'pointerup', 'pointercancel'])
-    window.addEventListener(type, tell, options);
-}
-
 function pressed(ev: PointerEvent): void {
   const { pointerId, pointerType } = ev;
-  if (pointerType === 'touch' && first) {
-    if (first.id === pointerId) Object.defineProperty(ev, 'isPrimary', { value: true });
-    else if (ev.isPrimary) first.told.abort();
+  let isFirst = false;
+  if (pointerType === 'touch') {
+    isFirst = !ev.isPrimary && pointerId === next && isOurs(ev);
+    next = null;
+    if (isFirst) callFirst(ev);
   }
   if (ev.isPrimary) {
     const before = [...downs].filter(({ kind }) => kind === pointerType);
     end(before, pointerEnd);
-    untouched = [];
   }
-  note(pointerType, pointerId, ev);
+  note(pointerType, pointerId, ev, { isFirst });
 }
+
+/** Touches as a browser lists them. */
+const listOf = (...touches: object[]) =>
+  Object.assign(touches, { item: (index: number) => touches[index] ?? null });
 
 function touched(ev: TouchEvent): void {
   const { touches, changedTouches } = ev;
@@ -129,15 +133,15 @@ function touched(ev: TouchEvent): void {
       // Not every browser lets a page make touches.
       Object.assign(new Event('touchcancel', { bubbles: true, composed: true }), {
         touches,
-        targetTouches: [],
-        changedTouches: [{ identifier: id, target: path[0] }],
+        targetTouches: listOf(),
+        changedTouches: listOf({ identifier: id, target: path[0] }),
       }),
   );
+  const fingers = [...downs].filter(({ kind, isTouched }) => kind === 'touch' && !isTouched);
   for (const { identifier } of Array.from(changedTouches)) {
-    const own = untouched.find(({ id }) => id === identifier);
-    note(null, identifier, ev, own);
+    note(null, identifier, ev, { pointer: fingers.find(({ id }) => id === identifier) });
   }
-  untouched = [];
+  for (const finger of fingers) finger.isTouched = true;
 }
 
 /** Watches the page's presses on the card and what it opens. */
