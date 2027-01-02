@@ -578,6 +578,16 @@ export function stopCardGesture(ev: Event): void {
 }
 
 /**
+ * Keeps a mouse's press on a button among the days from the card. A finger's may turn the page from there
+ * (`Activation.startsOnMore`).
+ *
+ * @param ev - The press
+ */
+export function keepsMouse(ev: PointerEvent): void {
+  if (ev.pointerType !== 'touch' && ev.pointerType !== 'pen') stopCardGesture(ev);
+}
+
+/**
  * Where a press on a button was and by what, or undefined for a key: a click a key made on a
  * button has no detail, while a pointer's counts its clicks.
  *

@@ -75,7 +75,7 @@ import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
 import { StepScroll, spansIn } from '../rendering/step-scroll';
 import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
-import { stopCardGesture } from '../rendering/toolbar';
+import { keepsMouse, stopCardGesture } from '../rendering/toolbar';
 import { graphemes } from '../todos/avatar';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import { getTranslations } from '../translations/localize';
@@ -109,6 +109,7 @@ const cardKit = () => ({
   formatLasts,
   getCalendarDayDiff,
   isAccentTextSentinel,
+  keepsMouse,
   keepWellFormedEvents,
   lineNames,
   profileAvatar,

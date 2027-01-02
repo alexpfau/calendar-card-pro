@@ -50,7 +50,7 @@ import * as PrivateLock from './private-lock';
 import { generateCustomPropertiesObject } from './styles';
 import * as TextScale from './text-scale';
 import { todoLeaves } from './todo-seam';
-import { stopCardGesture } from './toolbar';
+import { keepsMouse, stopCardGesture } from './toolbar';
 import type { WeeksView } from './weeks-run';
 import { DEFAULT_CONFIG, asksForToolbar } from '../config/config';
 import * as Constants from '../config/constants';
@@ -1510,7 +1510,7 @@ function renderMore(
     tabindex="-1"
     style=${short === 'ends' ? nothing : styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
     aria-label=${`${short && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${Leaves.dayName(date, language)}${over}`}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${keepsMouse}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
       more?.(date, ev.currentTarget as HTMLElement);
@@ -3090,7 +3090,7 @@ function renderListMore(
     class="month-day-list-more"
     type="button"
     aria-label=${`${text}${parts}, ${Leaves.dayName(day, language)}`}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${keepsMouse}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
       more?.(day, ev.currentTarget as HTMLElement);

@@ -155,7 +155,8 @@ export class StepScroll {
     const step = direction > 0 ? stepOn : stepBack;
     const to = step(read.days, view, fade + Math.min(RING, fade / 4), read.top) - read.top;
     const most = area.scrollHeight - area.clientHeight;
-    let at = Math.min(Math.max(0, to), most);
+    // In whole pixels, as Safari has it stand: a step from where it is to end leads where one from there does.
+    let at = Math.min(Math.max(0, Math.round(to)), most);
     // Not a last press for a line or two, where all that cuts off at the top has just been in view.
     const rest = most - at;
     const wasSeen = rest <= LITTLE && at + read.top + rest + fade <= view.to;

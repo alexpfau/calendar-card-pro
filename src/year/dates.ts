@@ -32,7 +32,7 @@ import {
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCardContent } from '../rendering/render';
 import { type StepDays, StepScroll, type Stepped, spansIn } from '../rendering/step-scroll';
-import { stopCardGesture } from '../rendering/toolbar';
+import { keepsMouse, stopCardGesture } from '../rendering/toolbar';
 import { getTranslations } from '../translations/localize';
 import type { Wait } from '../utils/after-paint';
 import { ownSize } from '../utils/content-box';
@@ -727,7 +727,7 @@ export class YearDates {
       .calendarCardYearOften=${monthKey(of.month)}
       aria-label=${sayHeld(spoken, separator)}
       aria-expanded=${this._unfolded.has(monthKey(of.month)) ? 'true' : 'false'}
-      @pointerdown=${stopCardGesture}
+      @pointerdown=${keepsMouse}
       @click=${(ev: MouseEvent) => this._toggleOften(of, ev.currentTarget as HTMLElement)}
     >
       ${icon(mdiChevronRight, 'year-often-mark')}<span class="year-often-things"
