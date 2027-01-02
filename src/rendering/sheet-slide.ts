@@ -20,6 +20,9 @@ const SCREEN_LAGS = 80;
 /** How much later than it should it is taken to be over, where the browser says nothing of it. */
 const OVERDUE = 200;
 
+/** After how long it is there on a page that shows nobody a frame, in milliseconds. */
+const UNSEEN = 2000;
+
 interface Part {
   /** How far from its own place it stands while nothing has gone yet. */
   readonly off: number;
@@ -98,10 +101,10 @@ export class SheetSlide {
       return;
     }
     if (this._legs.length === 0) {
-      this._next?.();
-      // On a page nobody sees no frame comes.
       clearTimeout(this._over);
-      this._over = setTimeout(() => this._rests(), ms + 2 * OVERDUE);
+      this._over = setTimeout(() => this._rests(), UNSEEN);
+      // Asked for again before it set off, it does so as soon all the same.
+      if (this._next) return;
       // Once its layers were painted, which the second frame comes after however long that takes.
       this._next = betweenFrames(2, () => {
         this._next = undefined;

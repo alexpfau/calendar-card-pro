@@ -223,9 +223,24 @@ describe('a slide of several things', () => {
     const slide = new SheetSlide(rested);
     slide.add(document.createElement('div'));
     slide.go(100);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2100);
     expect(rested).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();
+  });
+
+  it('sets off as soon where it is asked to go on before it did, and all the way then', async () => {
+    const slide = new SheetSlide(rested);
+    slide.add(document.body.appendChild(document.createElement('div')));
+    slide.go(100);
+    for (let more = 0; more < 4; more += 1) {
+      await vi.advanceTimersByTimeAsync(12);
+      slide.go(100);
+    }
+    await vi.advanceTimersByTimeAsync(12);
+    expect(played.map(({ frames }) => frames[frames.length - 1].transform)).toEqual([
+      'translateY(-500px)',
+    ]);
+    slide.end();
   });
 
   it('has what joins it later go by the same clock, from where it stands on the sheet', async () => {

@@ -280,6 +280,8 @@ export class MonthDays {
   /** How far down each day stands on the sheet that moves, and how far it was moved for that since it joined. */
   private _stands = new Map<HTMLElement, number>();
   private readonly _moved = new Map<HTMLElement, number>();
+  /** Whether a hand scrolled the list since a turn set off. */
+  private _isHeld = false;
 
   constructor(private readonly _host: MonthDaysHost) {}
 
@@ -341,9 +343,14 @@ export class MonthDays {
     const isOn = this._turn.runs;
     this._turnsTo = { day, from };
     if (!isOn) {
+      this._isHeld = false;
       this._stretches = [{ days: leaves }];
+      // Only what moves is seen: with the days left gone, others would stand where the list is scrolled to.
+      this._run(box)?.style.setProperty('visibility', 'hidden');
       for (const each of leaves) {
-        this._turn.add(each);
+        this._joins(each, 0);
+        // The name of the one at the top may hang there; no other is to take its day for one that is scrolled.
+        if (this._placeOfDay(each) > from - 1) each.setAttribute('data-turns', '');
         this._stands.set(each, this._placeOfDay(each) - from);
       }
     }
@@ -371,8 +378,9 @@ export class MonthDays {
    */
   private _hold(isNew = false): void {
     if (!this._turnsTo || !this._laid) return;
-    const { from, day } = this._turnsTo;
     const { box, sections, days } = this._laid;
+    if (!this._isHeld) this._turnsTo = { ...this._turnsTo, from: box.scrollTop };
+    const { from, day } = this._turnsTo;
     const goal = sections[days.indexOf(day)];
     if (!goal) return;
     const [stands, turn] = [this._stands, this._turn];
@@ -394,7 +402,9 @@ export class MonthDays {
         .filter((each) => sections.includes(each))
         .sort((one, other) => placeOf(one) - placeOf(other));
       // It is no longer than it has to be: without what grew out of the view it goes to before it was seen.
-      const isIdle = (each: HTMLElement) => !view.includes(each) && !isSeen(each);
+      // Nor does what has focus go, which would lose it unseen.
+      const isIdle = (each: HTMLElement) =>
+        !view.includes(each) && !isSeen(each) && !each.matches(':focus-within');
       while (top !== null && stretch.days.length > 1) {
         const [first, last] = [stretch.days[0], stretch.days[stretch.days.length - 1]];
         if (isIdle(last)) stretch.days.pop();
@@ -423,13 +433,22 @@ export class MonthDays {
       if (!turn.has(each)) {
         // Above what is in view its name would hang at its foot.
         each.setAttribute('data-turns', '');
-        turn.add(each, off);
+        this._joins(each, off);
       }
       this._moveOn(each, off - turn.offOf(each));
     }
     const more = stands.get(goal)! - turn.way;
     if (Math.abs(more) >= 1 || (isNew && turn.runs)) turn.go(more);
     else if (isNew) this._turned();
+  }
+
+  private _run(box: HTMLElement | null): HTMLElement | null {
+    return box?.querySelector<HTMLElement>(':scope > .month-days-run') ?? null;
+  }
+
+  private _joins(day: HTMLElement, off: number): void {
+    day.style.visibility = 'visible';
+    this._turn.add(day, off);
   }
 
   /** Moves a day by its box, as what it makes good moved it too: both are drawn in one. */
@@ -442,8 +461,7 @@ export class MonthDays {
   /** Leaves a day where the list has it. */
   private _letGo(day: HTMLElement): void {
     day.removeAttribute('data-turns');
-    day.style.removeProperty('position');
-    day.style.removeProperty('top');
+    for (const name of ['position', 'top', 'visibility']) day.style.removeProperty(name);
     this._turn.drop(day);
     this._stands.delete(day);
     this._moved.delete(day);
@@ -476,6 +494,9 @@ export class MonthDays {
   /** Ends a turn, with the list where it was as that set off. */
   private _endTurn(): void {
     for (const each of [...this._turn.parts]) this._letGo(each);
+    const run = this._run(this.box);
+    run?.style.removeProperty('visibility');
+    if (run?.getAttribute('style') === '') run.removeAttribute('style');
     this._turn.end();
     this._stretches = [];
     this._turnsTo = null;
@@ -485,7 +506,7 @@ export class MonthDays {
   private _turned(): void {
     const { box } = this;
     const { day, from } = this._turnsTo ?? {};
-    const by = box ? box.scrollTop - (from ?? 0) : 0;
+    const by = box && this._isHeld ? box.scrollTop - (from ?? 0) : 0;
     this._endTurn();
     if (!box || day === undefined || !this._laid) return;
     const index = this._laid.days.indexOf(day);
@@ -512,6 +533,7 @@ export class MonthDays {
 
   private readonly _byHand = (ev: Event): void => {
     this._leapsTo = null;
+    if (ev.type === 'wheel') this._isHeld = true;
     if (this._touched) return;
     const at = this.box?.scrollTop ?? 0;
     this._hearLater(at);
@@ -1769,7 +1791,12 @@ export class MonthDays {
   /** A scroll of the list: the day now at its top is the one being read. */
   readonly scrolled = (ev: Event): void => {
     const box = ev.currentTarget as HTMLElement;
-    if (this._turnsTo) return;
+    if (this._turnsTo) {
+      // A hand's goes on top of it; the browser's own, of a list left shorter, is made good.
+      if (this._touched && Math.abs(box.scrollTop - this._turnsTo.from) >= 1) this._isHeld = true;
+      this._hold();
+      return;
+    }
     // A list taken off the page is scrolled to its top by the browser, which says so afterward.
     if (box !== this._watched) return;
     this._pin(box);

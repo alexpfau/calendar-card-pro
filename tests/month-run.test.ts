@@ -1083,6 +1083,10 @@ describe('a turn of the month and its list', () => {
       .filter((_cell, at) => at % 7 === 0)
       .map(keyOf);
 
+  const cardDays = (card: CardUnderTest) => [
+    ...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-days-day'),
+  ];
+
   it('has the weeks of a month far off right under those it leaves, from before it sets off', async () => {
     const card = await mount();
     const pages = card._pages as unknown as { goToPickedDate(day: string): void };
@@ -1134,6 +1138,33 @@ describe('a turn of the month and its list', () => {
     await settle(card, 2 * REST);
     expect([seen(card)[1], first().getAttribute('style')]).toEqual(['2027-01-01', null]);
     expect(first().offsetTop).toBe(list(card).scrollTop);
+  });
+
+  it('shows nothing but the days that slide until it is over', async () => {
+    const card = await mount();
+    const hides = () =>
+      [...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-days-run, .month-days-day')]
+        .filter(({ style }) => style.visibility === 'hidden')
+        .map(({ className }) => className);
+    await turn(card, 'next', 60);
+    expect(hides()).toEqual(['month-days-run']);
+    const sliding = cardDays(card).filter(({ style }) => style.visibility === 'visible');
+    expect(sliding.length).toBeGreaterThan(0);
+    expect(sliding.every(({ style }) => style.transform !== '')).toBe(true);
+    await settle(card, 2 * REST);
+    expect(hides()).toEqual([]);
+    expect(cardDays(card).some(({ style }) => style.visibility !== '')).toBe(false);
+  });
+
+  it('ends at its day where the list was moved up on the way, as a shorter one is', async () => {
+    const card = await mount();
+    for (let turns = 0; turns < 2; turns += 1) await turn(card, 'next', 90);
+    // By the browser, as days under it were left out.
+    list(card).scrollTop -= 300;
+    list(card).dispatchEvent(new Event('scroll'));
+    await settle(card, 3 * REST);
+    expect(seen(card)[1]).toBe('2027-01-01');
+    expect(list(card).scrollTop).toBe(dayOf(card, '2027-01-01').offsetTop);
   });
 
   it('is off as the card is edited before it set off', async () => {

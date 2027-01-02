@@ -570,7 +570,11 @@ export class MonthController {
     // What is at hand of it and not drawn yet is there from the first frame on.
     const waits = this._days.waitsFor(FormatUtils.getLocalDateKey(day));
     const comes = this._run.readAhead(day);
-    if ((comes && waits) || !this._setsOut()) host.requestUpdate();
+    if ((comes && waits) || !this._setsOut()) {
+      // A slide not seen to set off yet would stand for as long as that draw takes.
+      if (this._drawsOn) host.nameMonth();
+      else host.requestUpdate();
+    }
     return true;
   }
 
@@ -589,7 +593,8 @@ export class MonthController {
     // What another turn on top goes to is drawn once the browser plays the slide: a draw holds up what it hasn't shown.
     this._drawsOn?.();
     this._drawsOn = betweenFrames(SEEN_TO_TURN, () => {
-      if (this._days.turns) this._host.requestUpdate();
+      this._drawsOn = undefined;
+      if (this._days.turns || this._turnsTo) this._host.requestUpdate();
     });
     return true;
   }
@@ -2655,6 +2660,7 @@ export class MonthController {
   stopMonthDays(): void {
     clearTimeout(this._taking);
     this._drawsOn?.();
+    this._drawsOn = undefined;
     this._trace.end();
     this.endTurn();
     this._turnsTo = this._turnsThen = null;
@@ -2672,8 +2678,8 @@ export class MonthController {
    * @returns Whether it was another day
    */
   private _readDay(day: string): boolean {
-    // The list still stands where it did before a press: that day is no reading.
-    if (this._trace.presses) return false;
+    // The list still stands where it did before a press, or a turn that waits: that day is no reading.
+    if (this._trace.presses || this._turnsTo) return false;
     const before = this.monthSelectedDay();
     this._reading = { page: this._host.pageShown(), day };
     this.monthSelection = this._reading;

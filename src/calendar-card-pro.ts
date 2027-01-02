@@ -10424,6 +10424,8 @@ class CalendarCardPro extends LitElement {
     ) {
       return;
     }
+    // The one before never ended here, as where what it was on went with the month it turned.
+    if (ev.pointerId === this._activePointerId) this._endGesture();
     if (ev.isPrimary === false || this._activePointerId !== null) {
       return;
     }

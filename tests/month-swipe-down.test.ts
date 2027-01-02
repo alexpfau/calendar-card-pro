@@ -201,6 +201,17 @@ describe('Full Month on a card that scrolls on its own', () => {
     expect(await slides(card)).toBe('down');
   });
 
+  it('hears the next finger where the last one’s end was not heard, its day gone with the month', async () => {
+    const card = await mount();
+    pointer(weeks(card), 'pointerdown', 400, 300);
+    pointer(weeks(card), 'pointermove', 330, 300);
+    await settle(card);
+    expect(card._pages.pageRequested).toBe('2026-12-01');
+    await vi.advanceTimersByTimeAsync(600);
+    await swipe(card, weeks(card), [120, -6]);
+    expect(card._pages.pageRequested).toBeNull();
+  });
+
   it('loads the next month once a stroke goes its way, and for none that scrolls the page', async () => {
     // Months no other test has loaded.
     vi.setSystemTime(new Date('2028-03-15T10:00:00Z'));
