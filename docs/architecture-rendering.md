@@ -1026,12 +1026,21 @@ state on the card and nowhere else.
   So the same motion gets new keyframes: another swipe, an arrow or a key has it go on from where it is by the clock,
   as fast as it is. A finger that comes down doesn't slow it either. The days come to where they were going, and it moves
   them on top of that, from its first pixel on (`Slide.by`). What slowed them would be seen late as well, and so as a jump.
+- **A bend waits for the page** (`GridTrack._lag`). It reaches the screen once the page is through with what it draws, and
+  the days would leap to where they should be by then. So they go on as they went for as long as the page took to show the
+  slide before, or left a finger unheard.
+- **A finger is as fast as its own times say** (`finger-pace.ts`), not as the page hears of it. After a silence it stood
+  as long as the page drew in time with nothing heard. A late frame says nothing: a move waits to be heard over as many as
+  three of them in a row. Where the page was too busy, the points the browser kept of the way tell
+  (`getCoalescedEvents`), and without any the finger went all along, which is the slower of the two: a day too few is better
+  than one too many.
 - **However fast the days go, all in view is drawn.** From where they are to where they come to (`GridTrack.span`) is drawn
   in one, and only what the page has by now counts (`GridRun._there`), not what the card was asked to draw. A hand takes
   them no farther than that (`reach`). Once more days are there, they go on from where the last one drawn held them, and
   not from where the finger is by then. ‹, › and a swipe wait for the days on the way, and a page far away is set beside
-  the one in view in the draw that has it (`_leads`). A way that would leave the columns has the strip laid anew while
-  they slide (`rebase`), which moves the keyframes by as much and so nothing in the picture. What a series of swipes
+  the one in view in the draw that has it (`_leads`). Only a way that would leave the columns has the strip laid anew while
+  they slide (`rebase`), which moves the keyframes by as much: Safari before 27 has the new layout on the screen a frame of
+  the page's before them, and the days stand elsewhere for that long. What a series of swipes
   leaves drawn, more than a screen too many, goes in one draw once the days stood for a second (`_tidy`). Where such
   a series takes them so far that the day they last rested on is no longer drawn, those in view count by where they are
   (`_firstIn`).

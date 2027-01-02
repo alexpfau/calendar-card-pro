@@ -26,6 +26,7 @@ import {
 import { wholeDayCard } from './helpers/whole-day-card';
 import { GridTrack, type GridTrackHost } from '../src/rendering/grid-track';
 import { LANDING } from '../src/rendering/landing';
+import { placeAt } from '../src/rendering/slide-path';
 import { SWIPE, swipeMs, swipeTo } from '../src/rendering/swipe';
 import { getLocalDateKey as localKey } from '../src/utils/dates';
 
@@ -173,8 +174,9 @@ describe('a finger that comes down while they are on their way', () => {
     await card.settle(6 * FRAME);
     const { _track: track } = card.card._gridRun;
     expect(track.glides).toBe(true);
-    expect(track.span[0]).toBeGreaterThan(0.3);
-    expect(track.span[0]).toBeLessThan(1);
+    const at = track._base + track._shift / track._step;
+    expect(at).toBeGreaterThan(0.35);
+    expect(at).toBeLessThan(1);
     return { card, body, track };
   };
 
@@ -234,6 +236,74 @@ describe('a finger that comes down while they are on their way', () => {
     expect(plays).not.toHaveBeenCalled();
     await card.settle(DONE);
     expect(seen(card)).toEqual([name(4)]);
+  });
+
+  it('leaves the strip where it is laid for as long as they slide, whatever is drawn', async () => {
+    const { card, track } = await onTheirWay();
+    const grid = card.card.shadowRoot.querySelector('.grid-container') as HTMLElement;
+    const laid = (): string => grid.style.getPropertyValue('margin-inline-start');
+    const was = laid();
+    const draws = vi.spyOn(card.card, 'render');
+    for (let swipes = 0; swipes < 4; swipes += 1) {
+      const finger = new Finger(card);
+      await finger.goes(90, 3);
+      finger.lifts();
+      for (let frame = 0; frame < 4; frame += 1) {
+        await card.settle(FRAME);
+        expect(track._slide).not.toBeNull();
+        expect(laid()).toBe(was);
+      }
+    }
+    expect(draws).toHaveBeenCalled();
+    await card.settle(DONE);
+    expect(laid()).not.toBe(was);
+    expect(seen(card)).toEqual([name(5)]);
+  });
+
+  it('bends their way no sooner than the page is heard to show it, and goes on the old one until then', async () => {
+    const { card, track } = await onTheirWay();
+    const again = async () => {
+      const finger = new Finger(card);
+      await finger.goes(60, 3);
+      const { legs, by } = track._slide;
+      const now = performance.now() - track._slide.began;
+      finger.lifts();
+      return { legs, by, now };
+    };
+    // On a page that draws every frame, within one.
+    const quiet = await again();
+    expect(track._slide.legs.at(-1).at - quiet.now).toBeLessThan(FRAME);
+    await card.settle(3 * FRAME);
+    expect(track._lag).toBeLessThan(FRAME);
+
+    // A frame held up for 90 ms.
+    track._lag = 90;
+    const { legs, by, now } = await again();
+    expect(track._slide.legs.at(-1).at).toBeCloseTo(now + 90, 0);
+    for (const ms of [0, 30, 60, 89]) {
+      expect(placeAt(track._slide.legs, now + ms)).toBeCloseTo(placeAt(legs, now + ms) + by, 3);
+    }
+    await card.settle(DONE);
+    expect(seen(card)).toEqual([name(3)]);
+  });
+
+  it('hears how long a busy page takes to show a slide, and a finger of it', async () => {
+    const { card, track } = await onTheirWay();
+    const waits: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (then: FrameRequestCallback) => waits.push(then));
+    touch(card.area(), 'touchstart', [200, 300]);
+    touch(card.area(), 'touchmove', [180, 300]);
+    // All along, of which the page heard nothing for 80 ms.
+    await vi.advanceTimersByTimeAsync(80);
+    touch(card.area(), 'touchmove', [60, 300]);
+    expect(track._lag).toBeCloseTo(80 - FRAME, 0);
+    touch(card.area(), 'touchend', [60, 300]);
+    for (let frame = 0; frame < 6; frame += 1) {
+      await vi.advanceTimersByTimeAsync(45);
+      for (const then of waits.splice(0)) then(performance.now());
+    }
+    expect(track._lag).toBeCloseTo(90 - 2 * FRAME, 0);
+    vi.unstubAllGlobals();
   });
 
   it('goes on from where › had them go meanwhile', async () => {
@@ -517,6 +587,24 @@ describe('how fast a finger went', () => {
       expect(Math.sign(speeds[0])).toBe(isRtl ? -1 : 1);
     },
   );
+
+  it.each([
+    ['it went all along where the page drew nothing', true, 6 * FRAME],
+    ['it stood until then where the page drew on', false, FRAME],
+  ])('after a silence: %s', async (_name, isBusy, took) => {
+    const { speeds, finger } = onTrack();
+    if (isBusy) vi.stubGlobal('requestAnimationFrame', () => 0);
+    finger('touchstart', 300);
+    await vi.advanceTimersByTimeAsync(FRAME);
+    finger('touchmove', 280);
+    // Of which only where it came to is heard.
+    await vi.advanceTimersByTimeAsync(6 * FRAME);
+    finger('touchmove', 130);
+    finger('touchend', 130);
+    vi.unstubAllGlobals();
+    // To within half a frame, as those come when they do.
+    expect(Math.abs(150 / speeds[0] - took)).toBeLessThan(FRAME / 2);
+  });
 
   it('is none for one that stood before it lifted', async () => {
     const { speeds, finger } = onTrack();

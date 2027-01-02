@@ -539,6 +539,7 @@ describe('what measures a card later than in its draw', () => {
       'rendering/day-panel.ts',
       'rendering/edge-scroll.ts',
       'rendering/filter-controller.ts',
+      'rendering/finger-pace.ts',
       'rendering/glide.ts',
       'rendering/grid-controller.ts',
       'rendering/grid-run.ts',
