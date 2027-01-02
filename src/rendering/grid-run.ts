@@ -23,6 +23,7 @@ import * as ViewConfig from '../config/view';
 import { afterPaint } from '../utils/after-paint';
 import { computedPx, ownSize } from '../utils/content-box';
 import { addDays, getCalendarDayDiff } from '../utils/dates';
+import { prefersReducedMotion } from '../utils/media';
 import * as Paging from '../utils/paging';
 import { watchSizes } from '../utils/rests';
 import * as StartDate from '../utils/start-date';
@@ -852,7 +853,9 @@ export class GridRun {
   private _stretch(): void {
     const area = this._area;
     if (!this._isCards || !this._strip || !area) return;
-    const inView = placesOf(this._rests, this._rests + this._count - 1);
+    // Those they go on to, where they were drawn that far only: it is one swipe.
+    const first = this._track.glides ? (this._due ?? this._rests) : this._rests;
+    const inView = placesOf(first, first + this._count - 1);
     const stands = this._isResting && !this._track.glides;
     this._tall = new Set(stands ? inView : [...this._tall, ...inView]);
     const [from] = this._drawn!;
@@ -970,6 +973,12 @@ export class GridRun {
   private _cameTo(day: number): void {
     if (!this._strip) return;
     this._heard = this._rests = day;
+    if (this._due !== null && this._isCards) {
+      // As far as they were drawn: with the rest of the way comes what stands beside them there.
+      const { _due: due, _count: count } = this;
+      this._drawn = joined(this._drawn!, [due - CARDS_BESIDE, due + count + CARDS_BESIDE]);
+      this._host.requestUpdate();
+    }
     if (this._due !== null || this._goesOn) return;
     if (this._kept.size > 0) {
       const side = Math.sign(this._track.at - day) || (this._kept.has(day - 1) ? -1 : 1);
@@ -1165,15 +1174,24 @@ export class GridRun {
     this._waits?.();
     this._waits = null;
     this._isUsed = true;
-    // Day Cards a hand sets off have some to come drawn, and the rest once they are on their way (`_cameTo`).
-    const way = slide && this._isCards ? this._wayTo(Math.round(this._track.at)) : this._wayTo(day);
-    if (this._hasDrawn(way)) {
+    if (this._hasDrawn(this._wayTo(day))) {
       this._due = null;
       this._set(day, slide);
       return;
     }
     this._due = day;
     this._dueSlide = slide;
+    // Day Cards a hand sets off have some to come drawn: they go as far as those, and the rest is drawn once
+    // they are on their way (`_cameTo`), where the slide bends on.
+    if (slide && this._isCards && !prefersReducedMotion()) {
+      const [first, last] = this._reach;
+      const near = Math.max(first, Math.min(last, day));
+      if (this._hasDrawn(this._wayTo(near))) {
+        this._dueSlide = { ms: slide.ms, speed: 0 };
+        this._set(near, slide);
+        return;
+      }
+    }
     this._host.requestUpdate();
   }
 

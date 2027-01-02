@@ -133,6 +133,25 @@ const tall = (card: Cards) =>
     .map(says);
 
 describe('Day Cards at rest', () => {
+  it('keep their focus as they come to slide, just after they were first drawn', async () => {
+    const card = await cards();
+    // As before that: a page whose days don't slide yet.
+    const run = card.card._gridRun;
+    const waits = vi.spyOn(run, 'may', 'get').mockReturnValue(false);
+    card.card.requestUpdate();
+    await card.settle(DONE);
+    expect(grid(card).classList.contains('slides')).toBe(false);
+    const [day] = columns(card);
+    day.tabIndex = 0;
+    day.focus();
+    waits.mockRestore();
+    card.card.requestUpdate();
+    await card.settle(DONE);
+    expect(grid(card).classList.contains('slides')).toBe(true);
+    expect(columns(card)).toContain(day);
+    expect(card.card.shadowRoot.activeElement).toBe(day);
+  });
+
   it('draw the days in view alone, until a finger touches them', async () => {
     const card = await cards();
     expect(drawn(card)).toEqual(days(0));
@@ -193,6 +212,32 @@ describe('Day Cards under a finger', () => {
     expect(top).toBe(80);
     expect(tops).toEqual([]);
   });
+
+  it.each(['from the first touch on', 'once it lifts'])(
+    'never leave their place empty on a card that is slow to draw: %s',
+    async (since) => {
+      const card = await cards();
+      const begins = drawn(card).indexOf(days(0)[0]);
+      const slow = () => vi.spyOn(card.card, 'requestUpdate').mockImplementation(() => undefined);
+      let draws = since.startsWith('from') ? slow() : null;
+      const finger = new Finger(card);
+      await finger.goes(70, 3);
+      draws ??= slow();
+      finger.lifts();
+      const at = () => drawn(card).indexOf(days(0)[0]) - shiftOf(columns(card)[0]) / DAY;
+      for (let frame = 0; frame < 40; frame += 1) {
+        await card.settle(FRAME);
+        expect(at() + 3).toBeLessThanOrEqual(columns(card).length + 0.001);
+      }
+      expect(begins).toBe(0);
+      // And go on to where they were sent once it has drawn.
+      draws.mockRestore();
+      card.card.requestUpdate();
+      await card.settle(DONE);
+      expect(read(card)).toEqual(days(3));
+      expect(card.card._pages.pageRequested).toBe(localKey(on(3)));
+    },
+  );
 
   it('have more drawn before it gets to them', async () => {
     const card = await cards();
