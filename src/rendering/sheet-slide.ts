@@ -6,7 +6,7 @@
  * meanwhile does that on top of it, and another turn bends the same slide on (`slide-path.ts`).
  */
 
-import { type Leg, bent, framesOf, lasts, placeAt, speedAt } from './slide-path';
+import { type Leg, bent, betweenFrames, framesOf, lasts, placeAt, speedAt } from './slide-path';
 
 /** How long a turn takes, in milliseconds, and how fast it sets off, by its average speed (`carried`). */
 export const TURN = { ms: 320, pace: 0.6 } as const;
@@ -102,7 +102,8 @@ export class SheetSlide {
       // On a page nobody sees no frame comes.
       clearTimeout(this._over);
       this._over = setTimeout(() => this._rests(), ms + 2 * OVERDUE);
-      this._next = onceShown(() => {
+      // Once its layers were painted, which the second frame comes after however long that takes.
+      this._next = betweenFrames(2, () => {
         this._next = undefined;
         this._legs = [{ at: 0, ms, from: 0, to: this._to, sets: (pace * this._to) / ms, ends: 0 }];
         this._began = performance.now();
@@ -188,13 +189,4 @@ export class SheetSlide {
 function letGo(el: HTMLElement): void {
   for (const name of ['transform', 'will-change']) el.style.removeProperty(name);
   if (!el.getAttribute('style')) el.removeAttribute('style');
-}
-
-/**
- * Runs something once a frame was shown, and says how to call it off: the second frame a busy browser gets
- * to comes after the first one was, however long that took.
- */
-function onceShown(run: () => void): () => void {
-  let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(run)));
-  return () => cancelAnimationFrame(frame);
 }

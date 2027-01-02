@@ -16,6 +16,7 @@ import { MonthRun, daysNear } from './month-run';
 import { gatherPage, joinPage } from './months-held';
 import type * as Overlay from './overlay';
 import { DAY_PANE, PageTurn, WEEKS_PANE } from './page-turn';
+import { betweenFrames } from './slide-path';
 import type { Arrival } from './swipe-controller';
 import { TileTrace } from './tile-trace';
 import { todoLeaves } from './todo-seam';
@@ -71,6 +72,9 @@ const FOLD_ROOM = '--calendar-card-month-fold-room';
  */
 const UNDER_WEEK = { px: 20, day: 1.75 } as const;
 const UNDER_NAMES = { px: 4, weekday: 1.2 } as const;
+
+/** How many frames pass before a turn is on screen: two until it sets off (`sheet-slide.ts`), and two that show it. */
+const SEEN_TO_TURN = 4;
 
 /** What the card writes for its own height (`_roomCarries`). */
 const CARD_SIZE = ['height', 'min-height', 'max-height'] as const;
@@ -582,15 +586,15 @@ export class MonthController {
     this._mark(day, day);
     if (!this.monthStartsAtWeek) this._dim(day);
     if (!this._host.nameMonth()) this._host.requestUpdate();
-    // The browser plays the slide by now: what another turn on top goes to is drawn meanwhile.
-    clearTimeout(this._drawsOn);
-    this._drawsOn = setTimeout(() => {
+    // What another turn on top goes to is drawn once the browser plays the slide: a draw holds up what it hasn't shown.
+    this._drawsOn?.();
+    this._drawsOn = betweenFrames(SEEN_TO_TURN, () => {
       if (this._days.turns) this._host.requestUpdate();
-    }, TIMING.TURN_UNDER_WAY);
+    });
     return true;
   }
 
-  private _drawsOn?: ReturnType<typeof setTimeout>;
+  private _drawsOn?: () => void;
 
   /**
    * Has the page a turn leads to at hand, as a finger or a press may be about to ask for it, and the one
@@ -2639,7 +2643,7 @@ export class MonthController {
   /** Lets go of the list beside the weeks, as the card leaves the page. */
   stopMonthDays(): void {
     clearTimeout(this._taking);
-    clearTimeout(this._drawsOn);
+    this._drawsOn?.();
     this._trace.end();
     this.endTurn();
     this._turnsTo = this._turnsThen = null;
