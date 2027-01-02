@@ -35,6 +35,9 @@ const SLOP = 8;
 /** How long a frame takes, in milliseconds. */
 const FRAME = 16;
 
+/** How fast a finger that stood is at most within its first frame, in pixels a millisecond. */
+const SETS_OFF = 3;
+
 /**
  * For how many frames a slide has the page to itself before the card draws what it comes to: a browser takes
  * a motion over once it has painted it.
@@ -159,6 +162,9 @@ export class GridTrack {
   private _heldAt: number | null = null;
   /** Calls off the word that the days are as good as there (`comes`), until that is out. */
   private _follows: (() => void) | undefined;
+  /** How long the page took last to show a slide, in milliseconds, and calls off hearing of it. */
+  private _lag = 0;
+  private _lags: (() => void) | undefined;
   /** Whether a hand moved the days, until it leaves them for a day. */
   private _hand = false;
   /** Whether they are to go to `_goal` once the days on the way are drawn, which the host says. */
@@ -368,6 +374,7 @@ export class GridTrack {
 
   private _stop(): void {
     this._halt();
+    this._lags?.();
     this._waits = this._hand = false;
     clearTimeout(this._quiet);
   }
@@ -494,18 +501,20 @@ export class GridTrack {
       this._tells(day);
       return;
     }
-    const at = this._shift;
-    const sets = speed + speedAt(slide.legs, this._time);
+    const time = this._time + this._lag;
+    const at = placeAt(slide.legs, time) + slide.by;
+    const sets = speed + speedAt(slide.legs, time);
     const isOn = sets * (to - at) > 0;
     // Close to it, it takes less: slower at once than it was, it would fall back from where it is seen.
     const most = isOn ? Math.max(FRAME, (3 * (to - at)) / sets) : ms;
-    this._bend(slide, { to, ms: Math.min(ms, most), sets });
+    this._bend(slide, time, { to, ms: Math.min(ms, most), sets });
+    this._hearsLag();
     this._tells(day);
   }
 
-  /** Has the slide go on another way from now on. */
-  private _bend(slide: Slide, next: { to: number; ms: number; sets: number }): void {
-    slide.legs = bent(slide.legs, this._time, next, slide.by);
+  /** Has the slide go on another way from some time on. */
+  private _bend(slide: Slide, time: number, next: { to: number; ms: number; sets: number }): void {
+    slide.legs = bent(slide.legs, time, next, slide.by);
     slide.by = 0;
     this._px = next.to;
     clearTimeout(slide.over);
@@ -572,6 +581,20 @@ export class GridTrack {
       return;
     }
     this._tells(day);
+    this._hearsLag();
+  }
+
+  /**
+   * Hears how long the page takes to have a slide on the screen. A bend is as late, and the days would leap
+   * there from where they are seen by then, so the next one begins that much later: until then they go on as
+   * they went, which is what is seen anyway. A page at rest has it there with the next frame.
+   */
+  private _hearsLag(): void {
+    const began = performance.now();
+    this._lags?.();
+    this._lags = afterFrames(2, () => {
+      this._lag = Math.max(0, Math.min(LAGS, performance.now() - began - 2 * FRAME));
+    });
   }
 
   /** Tells the host that the days are as good as at a day, once they are seen to go there. */
@@ -743,8 +766,13 @@ export class GridTrack {
     }
     const now = performance.now();
     const last = stroke.seen[stroke.seen.length - 1];
-    // A finger that stood a while set off no sooner than a frame before it is heard to move again.
-    if (now - last.time > LANDING.look) stroke.seen = [{ time: now - FRAME, x: last.x }];
+    // A finger that stood a while set off no sooner than a frame before it is heard to move again. One that
+    // is farther on by then went all along, and the page was too busy to hear it.
+    if (now - last.time > LANDING.look) {
+      if (Math.abs(x - last.x) <= SETS_OFF * FRAME) {
+        stroke.seen = [{ time: now - FRAME, x: last.x }];
+      } else this._lag = Math.min(LAGS, now - last.time - FRAME);
+    }
     stroke.seen.push({ time: now, x });
     while (stroke.seen.length > 2 && now - stroke.seen[1].time > LANDING.look) stroke.seen.shift();
     if (stroke.axis !== 'x') return;
@@ -855,4 +883,14 @@ export class GridTrack {
     this._caught = 0;
     this._step = 0;
   }
+}
+
+/** Does something in the frame so many on, and says how to call it off. */
+function afterFrames(count: number, run: () => void): () => void {
+  let frame = requestAnimationFrame(function next() {
+    count -= 1;
+    if (count > 0) frame = requestAnimationFrame(next);
+    else run();
+  });
+  return () => cancelAnimationFrame(frame);
 }

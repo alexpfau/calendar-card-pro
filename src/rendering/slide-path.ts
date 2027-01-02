@@ -82,7 +82,11 @@ export const bent = (
     .map((leg): Leg => {
       return leg.at + leg.ms <= time ? leg : cut(leg, leg.at, time);
     });
-  return [...moved(was, by), { at: time, ends: 0, from: placeAt(legs, time) + by, ...next }];
+  const at = placeAt(legs, time);
+  // Where it was over by then it stands until it goes on: a browser would take all of that time for its way.
+  const over = lasts(legs);
+  if (over < time) was.push({ at: over, ms: time - over, from: at, to: at, sets: 0, ends: 0 });
+  return [...moved(was, by), { at: time, ends: 0, from: at + by, ...next }];
 };
 
 /** The same way, so many pixels on. */
