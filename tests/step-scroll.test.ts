@@ -297,3 +297,73 @@ it.each([
     }
   },
 );
+
+it('ends what a finger left the list with as a step takes it somewhere, and only then', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const area = document.body.appendChild(document.createElement('div'));
+  Object.defineProperties(area, { clientHeight: { value: 200 }, scrollHeight: { value: 4000 } });
+  const days = each(40, 100).map((height, day) => ({
+    key: `${day}`,
+    from: day * height,
+    to: (day + 1) * height,
+    rows: () => [],
+  }));
+  const scroll = new StepScroll(
+    () => ({ days, top: 0 }),
+    () => undefined,
+    () => undefined,
+  );
+  const touch = (type: string) => {
+    const ev = new Event(type, { bubbles: true });
+    Object.assign(ev, { changedTouches: [{ identifier: 1, target: area }] });
+    area.dispatchEvent(ev);
+  };
+  const run = async (px: number, frames: number) => {
+    for (let frame = 0; frame < frames; frame += 1) {
+      await vi.advanceTimersByTimeAsync(16);
+      area.scrollTop += px;
+      area.dispatchEvent(new Event('scroll'));
+    }
+  };
+  /** Whether scrolling was taken from the list since this was last asked. */
+  const made: string[] = [];
+  new MutationObserver(() => made.push(area.style.overflow)).observe(area, {
+    attributeFilter: ['style'],
+  });
+  scroll.watch(area);
+  scroll.step(area, 1);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(made).toEqual([]);
+
+  touch('touchstart');
+  await run(20, 4);
+  touch('touchend');
+  await run(5, 10);
+  const at = area.scrollTop;
+  scroll.step(area, 1);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(made.length).toBeGreaterThan(0);
+  expect(area.style.overflow).toBe('');
+  expect(area.scrollTop).toBeGreaterThan(at);
+
+  // So it does where something else comes in the list, as another page.
+  for (const end of [() => scroll.sent(), () => scroll.leave()]) {
+    scroll.watch(area);
+    touch('touchstart');
+    await run(20, 4);
+    touch('touchend');
+    await run(5, 10);
+    made.length = 0;
+    end();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(made.length).toBeGreaterThan(0);
+    expect(area.style.overflow).toBe('');
+    await vi.advanceTimersByTimeAsync(1000);
+    made.length = 0;
+    end();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(made).toEqual([]);
+  }
+  area.remove();
+});

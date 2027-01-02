@@ -324,6 +324,8 @@ export class MonthDays {
   turnTo(day: string, within = 0): boolean {
     const { box } = this;
     if (!box?.clientHeight) return false;
+    // Before the list is read: it would run on meanwhile.
+    this._stopLanding();
     if (this._turn.runs && !this._laid) return false;
     // First what a draw just made moved.
     this._keep(this._stood);
@@ -342,7 +344,6 @@ export class MonthDays {
       away > 0
         ? this._placeOfDay(leaves[leaves.length - 1], true) - at
         : this._placeOfDay(comes[comes.length - 1], true) - goal + at - this._placeOfDay(leaves[0]);
-    this._stopLanding();
     this._slides = null;
     this._isUnheard = false;
     if (!this._turn.runs) {
@@ -547,9 +548,9 @@ export class MonthDays {
     this._settle();
   }
 
-  /** Whatever was heard of a hand's scroll counts no more. */
+  /** The card sends the list somewhere: whatever a hand left it with counts no more. */
   private _stopLanding(): void {
-    this._landing.stop();
+    this._landing.sent();
   }
 
   private readonly _byHand = (ev: Event): void => {

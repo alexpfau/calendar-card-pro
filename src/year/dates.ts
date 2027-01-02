@@ -905,8 +905,10 @@ export class YearDates {
       const opens = this._opens;
       const was = this._position;
       const stepped = opens && this._area && this._steps.open(this._area, opens < 0);
-      if (!stepped) this._bring(list, reveal, settled);
-      else if (settled) {
+      if (!stepped) {
+        this._steps.sent();
+        this._bring(list, reveal, settled);
+      } else if (settled) {
         this._isRead = opens < 0;
         this._sayRows(stepped);
         this._host.requestUpdate();

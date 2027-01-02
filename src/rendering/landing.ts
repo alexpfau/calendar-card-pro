@@ -240,11 +240,21 @@ export class Landing {
     if (this._owes) this._wait();
   }
 
-  /** Lets go of the box, as it leaves the page. */
+  /** Lets go of the box, as it leaves the page or something else comes in it, which no fling is to move. */
   leave(): void {
+    this._endFling();
     this._release?.();
     this.stop();
     this._isTouched = false;
+  }
+
+  /**
+   * The card sends the box somewhere, for a press: what a finger left it with ends first, which would carry
+   * it on from wherever it is put. Nothing is done to a box that none moves.
+   */
+  sent(): void {
+    this._endFling();
+    this.stop();
   }
 
   /** Whatever was heard so far counts no more: it stands, or was put somewhere. */
@@ -353,6 +363,16 @@ export class Landing {
       if (box.scrollLeft !== left) box.scrollLeft = left;
       if (box.scrollTop !== top) box.scrollTop = top;
     };
+  }
+
+  /**
+   * Ends a fling at once, for a box that goes on being scrolled: Safari on a phone lets go of one for good that
+   * can't be for a moment, and of none for being put anywhere.
+   */
+  private _endFling(): void {
+    if (!this._isFlung) return;
+    this._brake();
+    this._release?.();
   }
 
   /**

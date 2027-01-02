@@ -259,12 +259,17 @@ export class StepScroll {
     keepNotch(area, ev, last, 'scrollTop', this._listens.signal);
   }
 
+  /** The list is sent somewhere by something else than a step, which a hand's fling is not to go on from. */
+  sent(): void {
+    this._landing.sent();
+  }
+
   /** Lets go of the list. */
   leave(): void {
     clearTimeout(this._settling);
     this._settling = undefined;
     this.letGo();
-    this._stop();
+    this._halt();
     this._landing.leave();
     this._rests = this._byHand = this._wrote = false;
     if (!this._area) return;
@@ -423,7 +428,8 @@ export class StepScroll {
   private _go(area: HTMLElement, read: StepDays, at: number, ms: number, atEnd = false): void {
     this.watch(area);
     this.letGo();
-    this._stop();
+    this._halt();
+    this._landing.sent();
     this._byHand = this._wrote = false;
     this._goal = atEnd ? { keys: [], within: { px: 0, part: 0 } } : this._goalAt(read, at);
     this._put = this._aimed = this._stood = at;
