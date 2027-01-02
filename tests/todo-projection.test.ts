@@ -304,6 +304,9 @@ afterEach(() => {
   document.body.replaceChildren();
   recorder.uninstall();
   vi.restoreAllMocks();
+  // The card keeps its formatters, and one made under fake timers keeps their clock, with every
+  // timer left on it and the test's card with them.
+  vi.clearAllTimers();
   vi.useRealTimers();
 });
 

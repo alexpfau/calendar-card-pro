@@ -347,6 +347,8 @@ export class Recorder {
       this.restores.push(() => {
         scope[name] = Real;
         if (name === 'ResizeObserver') resizeObservers = [];
+        // One that outlives its test, as one a module keeps, would keep all its elements and their cards.
+        for (const each of Recording.instances.splice(0)) each.observed.length = 0;
       });
     }
   }
