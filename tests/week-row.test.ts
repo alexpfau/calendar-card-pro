@@ -651,11 +651,11 @@ describe('the way back out of Month', () => {
       new Date(2027, 0, 5),
       new Date(2027, 2, 30),
     ];
-    it.each<[string, Array<Date | 'home' | 'week'>]>([
+    it.each<[string, Array<Date | 'home' | 'day'>]>([
       ['as it was opened', []],
       ['turned into the next month', [near]],
       ['turned far off', [far]],
-      ['turned a week by a swipe', ['week']],
+      ['turned a day by a swipe', ['day']],
       ['turned far off and home', [far, 'home']],
       ['turned far off and back', [far, opened]],
     ])('%s', async (_how, turns) => {
@@ -667,7 +667,7 @@ describe('the way back out of Month', () => {
       await card.settle();
       for (const to of turns) {
         if (to === 'home') await card.click('.date-navigation-segment:nth-child(2)');
-        else if (to === 'week') day.turnDay(1, 7);
+        else if (to === 'day') day.turnTo(1);
         else day.slideToDay(to);
         await card.settle();
       }

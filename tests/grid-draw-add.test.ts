@@ -1360,6 +1360,7 @@ describe('the new event while the popover adds it', () => {
     expect(dialogs[0].dialogParams.anchor?.pointerType).toBe('touch');
 
     const ev = new Event('touchend', { bubbles: true, composed: true, cancelable: true });
+    Object.assign(ev, { touches: [] });
     plane(card, 0).dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(false);
   });

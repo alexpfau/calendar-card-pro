@@ -53,7 +53,7 @@ interface Card extends HTMLElement {
   readonly _day: {
     readonly dayIsOpen: boolean;
     openDay(day: Date): void;
-    turnDay(direction: -1 | 1): boolean;
+    turnTo(direction: -1 | 1): void;
     leaveDay(): void;
   };
   readonly _reading: { _given: object | null; settle(): void };
@@ -688,7 +688,7 @@ describe('where the card goes, and who may say so', () => {
     card._day.openDay(new Date(year, month - 1, date));
     await settle(card, 20);
     expect(card._day.dayIsOpen).toBe(true);
-    for (let turn = 0; turn < Math.abs(turns); turn += 1) card._day.turnDay(turns < 0 ? -1 : 1);
+    for (let turn = 0; turn < Math.abs(turns); turn += 1) card._day.turnTo(turns < 0 ? -1 : 1);
     await settle(card, 20);
     card._day.leaveDay();
     await settle(card, SETTLED);
