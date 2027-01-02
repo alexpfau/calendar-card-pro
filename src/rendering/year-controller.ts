@@ -477,7 +477,6 @@ export class YearController {
     this._host.setSwipeArrival({
       page: this._host.pageRequested(),
       from: by > 0 !== (!down && this._host.cardRightToLeft()) ? 1 : -1,
-      step: true,
       down,
     });
   }

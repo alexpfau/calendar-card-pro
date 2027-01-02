@@ -18,7 +18,7 @@ agenda:
 
 ## 🗂️ List, Column List, Day Cards & Summary
 
-The four show the same events, and differ in how much of each they show. On a card with a height, all but Day Cards [scroll on](/features/layout-appearance#scrolling-on) past `days_to_show`, and a Column List always has one.
+The four show the same events, and differ in how much of each they show. All of them [scroll on](/features/layout-appearance#scrolling-on) past `days_to_show`: a List and a Summary on a card with a height, a Column List and Day Cards on any.
 
 | Mode                                 | `mode`        | Good for                                                               |
 | ------------------------------------ | ------------- | ---------------------------------------------------------------------- |

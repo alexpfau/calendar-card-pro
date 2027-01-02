@@ -1646,7 +1646,6 @@
   "scope.column_grid_list_only.days_to_show": "Se aplica a todos los diseños salvo al mes, que siempre muestra seis semanas completas.",
   "scope.column_grid_list_only.show_empty_days": "Se aplica a todos los diseños salvo al mes, que siempre dibuja todos los días de sus semanas.",
   "scope.grid_month_only": "Se aplica a los diseños de rejilla horaria y mes.",
-  "scope.grid_list_month_only": "Se aplica a todos los diseños salvo Tarjetas por día.",
   "scope.month_year_only": "Se aplica a los diseños de mes y año.",
   "scope.grid_list_only": "Se aplica a los diseños de lista y rejilla horaria.",
   "scope.list_only": "Se aplica al diseño de lista, que esta tarjeta también usa en pantallas estrechas.",

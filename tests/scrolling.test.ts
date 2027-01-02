@@ -49,6 +49,7 @@ describe('scroll', () => {
   const READERS = [
     'agenda.list',
     'agenda.column_list',
+    'agenda.day_cards',
     'agenda.summary',
     // Its hours, not its days.
     'time_grid.day',
@@ -86,7 +87,7 @@ describe('scroll', () => {
     },
   );
 
-  it('is no answer for Day Cards and Grid, which never go on', () => {
+  it('is no answer for any other mode of Agenda and Grid', () => {
     for (const layout of ['agenda', 'time_grid'] as const) {
       for (const mode of modesOf(layout)) {
         const place = { layout, mode };

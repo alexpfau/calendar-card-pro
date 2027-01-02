@@ -217,17 +217,18 @@ export const dayPressStyles: CSSResult = css`
     --calendar-card-day-wash-above: calc(0.75 * var(--calendar-card-day-spacing));
   }
 
-  /* The same where the days scroll on, each in a part of its own with what stands over it. */
-  .days-part:has(+ .days-part > .lane-day:first-child) > .lane-day,
-  .days-part:has(+ .days-part > .week-row-table) > .lane-day {
+  /* The same where the days scroll on, each in a part of its own with what stands over it. The card
+     notes on each what the next one begins with (days-run.ts): asked with :has(), every day is styled
+     anew as one comes or goes. */
+  .days-part[data-under='near'] > .lane-day {
     --calendar-card-day-wash-below: calc(0.5 * var(--calendar-card-day-spacing));
   }
 
-  .days-part:has(+ .days-part > .week-separator) > .lane-day {
+  .days-part[data-under='week'] > .lane-day {
     --calendar-card-day-wash-below: calc(2 * var(--calendar-card-day-spacing));
   }
 
-  .days-part:has(+ .days-part > .month-separator) > .lane-day {
+  .days-part[data-under='month'] > .lane-day {
     --calendar-card-day-wash-below: calc(2.5 * var(--calendar-card-day-spacing));
   }
 

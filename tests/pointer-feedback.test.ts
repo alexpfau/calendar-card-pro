@@ -232,6 +232,8 @@ describe('the rewrite', () => {
       // A list's words that read against the dashboard, for their cut (backlog item 1041).
       'data-reads',
       'data-rests',
+      // A day of Day Cards beside those in view, while it moves (styles/grid-slide.ts).
+      'style',
       // What a Grid marker gives up for a title that scrolls (todos/marker-fit.ts).
       'data-yields',
       'data-gives-way',

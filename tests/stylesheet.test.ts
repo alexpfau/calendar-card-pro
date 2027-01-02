@@ -91,7 +91,10 @@ function scanRules(): { selectors: string[]; body: string }[] {
         // Skip at-rules: their prelude is not a selector list.
         if (!prelude.startsWith('@')) {
           out.push({
-            selectors: prelude.split(',').map((s) => s.replace(/\s+/g, ' ').trim()),
+            // What `:is()` lists stays with its selector.
+            selectors: prelude
+              .split(/,(?![^()]*(?:\([^()]*\)[^()]*)*\))/)
+              .map((s) => s.replace(/\s+/g, ' ').trim()),
             body: CSS.slice(start, i),
           });
         }
@@ -2171,6 +2174,7 @@ describe('card stylesheet', () => {
         '.month-day-list-heading',
         '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]',
         'ha-card.days-scroll .column-grid.with-lanes:not(.names-over) > .lane-header',
+        'ha-card.days-slide .column-grid.with-lanes:not(.names-over) > .lane-header',
         '.column-grid.with-lanes > .lane-corner',
         '.lane-matrix-scrolls > .lane-day > .date-column',
         '.lane-matrix-scrolls > .lane-heads > .lane-corner',
@@ -2184,6 +2188,9 @@ describe('card stylesheet', () => {
         '.slides > .grid-axis',
         '.slides > .grid-head::before',
         '.slides > .grid-allday-row::before',
+        // A day of Day Cards on its way, whose date can't use the band's.
+        '.content-container[data-scrolled-under] > .column-grid.slides.with-lanes[data-pinned] ' +
+          "> .day-column[style*='will-change'] .column-day-header::before",
         '.month-foot.away',
         '.month-fold::after',
       ]);
@@ -2262,6 +2269,8 @@ describe('card stylesheet', () => {
         '.column-grid[data-pinned] > .day-column .column-day-header::before',
         '.column-grid.with-lanes[data-pinned] > .lane-band',
         '.lane-matrix > .lane-heads[data-pinned]',
+        '.content-container[data-scrolled-under] > .column-grid.slides.with-lanes[data-pinned] ' +
+          "> .day-column[style*='will-change'] .column-day-header::before",
       ]);
       // Every month in Dates has a name, and only the one at the edge has a fade under it: there a
       // strip of its own stays, so no other covers the focus ring of the row right under it.
@@ -2669,8 +2678,8 @@ describe('card stylesheet', () => {
       // margin, or its own focus would scroll the area back to the top.
       const margin = `var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px)`;
       expect(declared('.grid-day-body *', 'scroll-margin-top')).toBe(margin);
-      expect(declared('.grid-allday-row:not([data-pinned]) *', 'scroll-margin-top')).toBe(margin);
-      expect(declared('.grid-allday-row *', 'scroll-margin-top')).toBe('');
+      expect(declared('.grid-allday-row *', 'scroll-margin-top')).toBe(margin);
+      expect(declared('.grid-allday-row[data-pinned]', PINNED_HEAD_HEIGHT_PROPERTY)).toBe('0px');
 
       // The week numbers moved into the head with their row.
       expect(declared('.grid-head > .column-week-number', 'margin-bottom')).toBe('2px');
@@ -2740,9 +2749,8 @@ describe('card stylesheet', () => {
       expect(declared('.month-weekdays[data-pinned]', 'position')).toBe('');
 
       const margin = `var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px)`;
-      expect(declared('.column-grid[data-pinned] .column-events *', 'scroll-margin-top')).toBe(
-        margin,
-      );
+      expect(declared('.column-grid .column-events *', 'scroll-margin-top')).toBe(margin);
+      expect(declared('.lane-matrix .lane-cell *', 'scroll-margin-top')).toBe(margin);
       expect(declared('.month-week *', 'scroll-margin-top')).toBe(margin);
     });
 
@@ -2901,7 +2909,6 @@ describe('card stylesheet', () => {
       ).toEqual([
         '.lane-matrix > .lane-heads[data-pinned] + .lane-week-number',
         '.lane-matrix > .lane-heads[data-pinned]',
-        '.lane-matrix:has(> .lane-heads[data-pinned]) .lane-cell *',
       ]);
     });
 

@@ -1580,7 +1580,6 @@
   "scope.column_grid_list_only.days_to_show": "Gäller alla layouter utom månaden, som alltid visar sex hela veckor.",
   "scope.column_grid_list_only.show_empty_days": "Gäller alla layouter utom månaden, som alltid ritar varje dag i sina veckor.",
   "scope.grid_month_only": "Gäller tidsrutnätet och månadslayouten.",
-  "scope.grid_list_month_only": "Gäller alla layouter utom ”Dagkort”.",
   "scope.month_year_only": "Gäller månads- och årslayouten.",
   "scope.grid_list_only": "Gäller listlayouten och tidsrutnätet.",
   "scope.list_only": "Gäller listlayouten, som det här kortet också använder på smala skärmar.",

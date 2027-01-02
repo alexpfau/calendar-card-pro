@@ -279,7 +279,9 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(387_000);
+    expect(saved).toBeLessThan(389_000);
+    // Those on Day Cards that slide (the same item) move it to 389,000.
+    // The notes on what has a browser style whole days anew (backlog item 1172) move it to 388,000.
     // The notes on what a press in Grid holds and on an event's text beside a to-do's circle (backlog items 1161
     // and 1160) move it to 387,000.
     // The notes on lanes whose days scroll on (backlog item 1137) move it to 386,000.

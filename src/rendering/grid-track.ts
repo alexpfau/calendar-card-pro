@@ -1,5 +1,5 @@
 /**
- * Grid's days as they move sideways: where they stand, what a finger, a wheel or the card does with them,
+ * Grid's days, and Day Cards, as they move sideways: where they stand, what a finger, a wheel or the card does with them,
  * and the slide that takes them to a day.
  *
  * At rest the days stand by the grid's own layout: the strip begins as many days before the area's start as
@@ -30,6 +30,7 @@ import {
 } from './slide-path';
 import { swipeMs } from './swipe';
 import { prefersReducedMotion } from '../utils/media';
+import { dropAnchors, giveAnchors } from '../utils/moving';
 
 /** How far a finger goes, in pixels, before it moves the days or the page rather than touches them. */
 const SLOP = 8;
@@ -63,6 +64,11 @@ const STAYS = [
   '.grid-boundary',
   '.grid-now-rail',
   '.grid-now-pill-track',
+  '.lane-header',
+  '.lane-band',
+  '.lane-corner',
+  '.lane-rule',
+  '.lane-rail',
 ].join();
 const DAYS = `.slides > :not(${STAYS}), .grid-head > *, .grid-allday-row > :not(.grid-allday-band, .grid-boundary), .grid-allday-band > *`;
 
@@ -106,9 +112,10 @@ export interface GridTrackHost {
    * @param at - Where they are, by the number of the first in view
    * @param speed - How fast they moved, in pixels a millisecond, onward above 0
    * @param way - Which way they went last
+   * @param ahead - How far the day they were on their way to was from where they could go by then
    * @returns The day to rest on first in view
    */
-  swiped(from: number, down: number, at: number, speed: number, way: Way): number;
+  swiped(from: number, down: number, at: number, speed: number, way: Way, ahead: number): number;
   /**
    * Has them go to a day a hand left them for, once the days on the way there are drawn: then with
    * `goTo`, taking so long and setting off so fast.
@@ -180,6 +187,8 @@ export class GridTrack {
   private _from = 0;
   private _took = 0;
   private _down = 0;
+  /** How far that day was from where they could go by then, in days: the rest of the way was still to be drawn. */
+  private _ahead = 0;
   /** Whether the fingers on the days are a press's, which holds an event, until the last one lifts. */
   private _isPressed = false;
   private _quiet?: ReturnType<typeof setTimeout>;
@@ -282,8 +291,10 @@ export class GridTrack {
    * @param area - The events area
    * @param step - How wide a day is, with the room before it
    * @param isRtl - Whether the days go from right to left
+   * @param isDue - Whether they are to set off once this is painted: each piece has its layer with that, or the
+   *   slide would be under way before the browser is through with them
    */
-  lay(area: HTMLElement, step: number, isRtl = false): void {
+  lay(area: HTMLElement, step: number, isRtl = false, isDue = false): void {
     const sign = isRtl ? -1 : 1;
     const isNew = area !== this._area;
     if (isNew) this._bind(area);
@@ -293,7 +304,7 @@ export class GridTrack {
     if (isNew) this._settle(this._goal);
     this.keep();
     // What was drawn since goes along with the rest.
-    if (this._slide || this._px !== 0 || this._parts.length > 0) this._carry();
+    if (this._slide || this._px !== 0 || this._parts.length > 0 || isDue) this._carry();
   }
 
   /** Has the days stand, or go on, at another width or the other way round, each as far on its way as it was. */
@@ -348,10 +359,13 @@ export class GridTrack {
    * Has a day stand first at once.
    *
    * @param day - Its number
+   * @param goal - The day they go on to from there, once what is on the way is drawn
+   * @param isLeft - Whether a hand left them for it, so that what touches them meanwhile sends them on again
    */
-  put(day: number): void {
+  put(day: number, goal = day, isLeft = false): void {
     this._stop();
-    this._goal = day;
+    this._goal = goal;
+    this._waits = isLeft;
     this._settle(day);
   }
 
@@ -365,6 +379,7 @@ export class GridTrack {
       part.style.removeProperty('transform');
       part.style.removeProperty('opacity');
       part.style.removeProperty('will-change');
+      giveAnchors(part);
     }
     this._parts = [];
     if (!this._area || this._step === 0) return;
@@ -372,7 +387,7 @@ export class GridTrack {
       this._host.stands(day);
       return;
     }
-    const grid = this._area.querySelector<HTMLElement>('.grid-container.slides');
+    const grid = this._area.querySelector<HTMLElement>('.slides');
     grid?.style.setProperty('margin-inline-start', stripStart(this._host.startOf(day)));
   }
 
@@ -409,6 +424,7 @@ export class GridTrack {
       if (parts.includes(part)) continue;
       part.style.removeProperty('transform');
       part.style.removeProperty('will-change');
+      giveAnchors(part);
       slide?.motions.get(part)?.cancel();
       slide?.motions.delete(part);
     }
@@ -455,6 +471,8 @@ export class GridTrack {
       const seen = this._seenOf(part)?.(px);
       if (seen !== undefined) style.opacity = String(seen);
       style.transform = `translateX(${-this._sign * px}px)`;
+      // Day Cards' to-dos have anchors, and a part is asked for them once on its way.
+      if (!style.willChange) dropAnchors(part);
       style.willChange = 'transform';
     }
   }
@@ -486,16 +504,18 @@ export class GridTrack {
    * @param day - Its number
    * @param ms - How long that takes
    * @param speed - How fast they move as it begins, for a hand's movement it carries on
+   * @param upTo - How far they can go on the way there by now, where the rest is still to be drawn: they wait
+   *   there to be sent on, and are on their way to the day for whatever touches them
    */
-  goTo(day: number, ms: number = LANDING.slide, speed?: number): void {
+  goTo(day: number, ms: number = LANDING.slide, speed?: number, upTo = day): void {
     this._waits = this._hand = false;
     clearTimeout(this._quiet);
     if (this._stroke) this._strokeFrom(day);
     if (this._isOver()) this._arrives(this._slide!);
-    if (this._slide && !prefersReducedMotion()) this._goesOn(day, ms, speed);
+    if (this._slide && !prefersReducedMotion()) this._goesOn(day, upTo, ms, speed);
     else {
       this._halt();
-      this._go(day, ms, speed);
+      this._go(day, upTo, ms, speed);
     }
   }
 
@@ -512,11 +532,11 @@ export class GridTrack {
   }
 
   /** Bends the slide under way to another day, from where it is by now and as fast as it is. */
-  private _goesOn(day: number, ms: number, speed = 0): void {
+  private _goesOn(day: number, upTo: number, ms: number, speed = 0): void {
     const slide = this._slide!;
     this._follows?.();
     this._goal = day;
-    const to = (day - this._base) * this._step;
+    const to = (upTo - this._base) * this._step;
     // As the hand leaves them, or that alone: they are going there.
     if (Math.abs(to - this._px) < 1 && slide.by === 0) {
       this._tells(day);
@@ -574,11 +594,11 @@ export class GridTrack {
 
   private readonly _heldBy = (px: number): number => this._sign * (px - this._heldAt!);
 
-  private _go(day: number, ms: number, speed?: number): void {
+  private _go(day: number, upTo: number, ms: number, speed?: number): void {
     this._goal = day;
     if (!this._area || this._step === 0) return;
     const from = this._px;
-    const to = (day - this._base) * this._step;
+    const to = (upTo - this._base) * this._step;
     if (Math.abs(to - from) < 1 || prefersReducedMotion()) {
       this._settle(day);
       this._host.rests();
@@ -660,6 +680,7 @@ export class GridTrack {
     if (this._hand || isElsewhere) {
       // A hand moved them since, and has them from here, or the day it left them for is still to be drawn.
       this._ends(slide);
+      this._waits = !this._hand;
       return;
     }
     const isDue = this._follows !== undefined;
@@ -748,6 +769,7 @@ export class GridTrack {
       // A wheel it comes down on leaves them for the day it would have by itself.
       this._from = this.lands;
       this._down = this._step > 0 ? this._base + this._px / this._step : this._goal;
+      this._ahead = this._hand ? 0 : this._from - this._down;
     }
     const { signal } = this._listens;
     for (const { identifier, target } of touches) {
@@ -853,7 +875,7 @@ export class GridTrack {
       const pace = stroke.axis === null ? 0 : stroke.pace.speed(ev);
       speed = pace === 0 ? 0 : (-this._sign * pace) / stroke.scale;
       const way = (Math.sign(speed) || Math.sign(at - this._down) || this._caught) as Way;
-      day = this._host.swiped(this._from, this._down, at, speed, way);
+      day = this._host.swiped(this._from, this._down, at, speed, way, this._ahead);
     }
     this._handOff(day, swipeMs(day - at), speed);
   }
