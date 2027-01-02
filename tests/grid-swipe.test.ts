@@ -588,11 +588,17 @@ describe('how fast a finger went', () => {
     },
   );
 
+  // A frame drawn up to half a frame before the finger is heard may be the one that hears it, so the one before
+  // that tells. Each start is set by the page's frames, on either side of that.
   it.each([
-    ['it went all along where the page drew nothing', true, 6 * FRAME],
-    ['it stood until then where the page drew on', false, FRAME],
-  ])('after a silence: %s', async (_name, isBusy, took) => {
+    ['it went all along where the page drew nothing', true, 0, 6 * FRAME],
+    ['it stood until then where the page drew on', false, 0, FRAME],
+    ['and until the frame before, half a frame after one', false, FRAME / 2, 1.5 * FRAME],
+    ['and until then, more than half a frame after one', false, FRAME / 2 + 1, FRAME],
+  ])('after a silence: %s', async (_name, isBusy, after, took) => {
     const { speeds, finger } = onTrack();
+    await vi.advanceTimersToNextFrame();
+    await vi.advanceTimersByTimeAsync(after);
     if (isBusy) vi.stubGlobal('requestAnimationFrame', () => 0);
     finger('touchstart', 300);
     await vi.advanceTimersByTimeAsync(FRAME);
@@ -602,8 +608,7 @@ describe('how fast a finger went', () => {
     finger('touchmove', 130);
     finger('touchend', 130);
     vi.unstubAllGlobals();
-    // To within half a frame, as those come when they do.
-    expect(Math.abs(150 / speeds[0] - took)).toBeLessThan(FRAME / 2);
+    expect(150 / speeds[0]).toBeCloseTo(took);
   });
 
   it('is none for one that stood before it lifted', async () => {
