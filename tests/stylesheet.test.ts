@@ -1,3 +1,4 @@
+import { css } from 'lit';
 import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
@@ -11,6 +12,7 @@ import {
   darkStrengths,
   generateCustomPropertiesObject,
 } from '../src/rendering/styles';
+import { todoStyles } from '../src/todos/styles';
 import {
   PINNED_HEAD_HEIGHT_PROPERTY,
   PINNED_WEEK_ROW_HEIGHT_PROPERTY,
@@ -2310,6 +2312,18 @@ describe('card stylesheet', () => {
         "'· ' var(--calendar-card-grid-carried-time)",
       );
       expect(declared('.grid-new-event[data-lifted] .grid-carried::after', 'flex')).toBe('none');
+    });
+
+    it('keeps the title a Grid to-do has no room for in its line, which its ring stands on', () => {
+      // Without it the ring stands on its own bottom edge, 3 px too high beside the time a drag says.
+      const sheet = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+      const hiding = [...sheet.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(
+        ([, selector, body]) =>
+          selector.includes('.todo-grid-marker') &&
+          selector.includes('.todo-grid-title') &&
+          /display:\s*none/.test(body),
+      );
+      expect(hiding.map(([, selector]) => selector.trim())).toEqual([]);
     });
 
     it('draws none of the now indicator under the pinned rows, whatever their ground', () => {
