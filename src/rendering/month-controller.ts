@@ -2338,7 +2338,8 @@ export class MonthController {
 
   /**
    * Notes as a draw begins what has focus in the weeks or the list beside them, which the draw may take
-   * away, and where the list is: a browser that lays it out as focus goes scrolls it up with it. And
+   * away, and where the list is: nobody scrolls it during one, but the browser does where it is shorter for
+   * a moment, as with the months let go of above it or as focus goes. And
    * decides a cold month's fold over a list under its weeks (`_foldBeforeDraw`).
    */
   beforeDraw(): void {
@@ -2352,8 +2353,8 @@ export class MonthController {
       this.monthFocusPending && held?.matches('.month-day') ? held : null;
     this._takePaged();
     if (!drawn) return;
-    if (!held?.closest('.month-track, .month-days')) return;
     this._days.beforeDraw();
+    if (!held?.closest('.month-track, .month-days')) return;
     this._focused = held;
     this._focusedDay.day = this._dayOf(held);
     const first = this._firstDrawn.day;

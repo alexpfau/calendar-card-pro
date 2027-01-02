@@ -198,6 +198,68 @@ describe('what changes in it meanwhile', () => {
   });
 });
 
+describe('a list that is shorter for a moment', () => {
+  /**
+   * Has a list end where its days and the room under them do. As it is next laid out after a draw that
+   * left it shorter, a browser moves it up by as much, and says so later as of any scroll.
+   */
+  function ends(card: CardUnderTest): () => number {
+    const box = list(card);
+    let moved = 0;
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this !== box) return 0;
+        const last = days(card).slice(-1)[0];
+        const room = parseFloat(box.style.getPropertyValue('--calendar-card-month-days-room'));
+        return last.offsetTop + last.offsetHeight + (room || 0);
+      },
+    });
+    const month = card._month as unknown as { syncMonthDays(): void };
+    const sync = month.syncMonthDays.bind(month);
+    month.syncMonthDays = () => {
+      lab.laid = null;
+      const most = box.scrollHeight - box.clientHeight;
+      if (box.scrollTop > most) {
+        box.scrollTop = most;
+        moved += 1;
+        setTimeout(() => box.dispatchEvent(new Event('scroll')), 20);
+      }
+      sync();
+    };
+    return () => moved;
+  }
+
+  it('stays at the month turned to in a few quick turns, as those left behind are let go of', async () => {
+    const card = await mount();
+    const moved = ends(card);
+    // Days grow as their events come, which for the months further on is while they slide by.
+    const waits = (day: string) => dayOf(card, day)?.hasAttribute('data-waits');
+    lab.dayPx = (day) => (waits(day) ? 20 : day < '2027' ? 300 : 100);
+    let come = () => {};
+    lab.gate = new Promise((resolve) => (come = resolve));
+    for (let turns = 0; turns < 3; turns += 1) await turn(card, 'next', 90);
+    come();
+    await settle(card, 4 * REST);
+    expect(moved()).toBeGreaterThan(0);
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('February 2027');
+    expect(under(card, '2027-02-01')).toBe(0);
+  });
+
+  it('is a reader’s again as soon as the draw is over', async () => {
+    const card = await mount();
+    const month = card._month as unknown as { beforeDraw(): void; syncMonthDays(): void };
+    const box = list(card);
+    month.beforeDraw();
+    await Promise.resolve();
+    // Momentum, which the browser is still to say so of.
+    box.scrollTop += 130;
+    const at = box.scrollTop;
+    month.syncMonthDays();
+    expect(box.scrollTop).toBe(at);
+  });
+});
+
 describe('another month read', () => {
   afterEach(() => vi.restoreAllMocks());
 
