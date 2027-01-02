@@ -14,7 +14,9 @@
  * - **Anything else that brings it near**, such as a card above that got shorter, is heard from the browser
  *   (`IntersectionObserver`), at the same distance.
  * - **A draw** wakes its card first, so nothing is measured without boxes, and its height is the one its
- *   content has. It rests again after.
+ *   content has. It rests again after. One the passing time alone asks for, a clock or an event's end, is
+ *   put off (`FarCard.putsOff`), as all of them at each full minute had Safari's page stand for 200 ms:
+ *   until nobody scrolls, one card after the other, or until the card wakes before that. Another day isn't.
  * - **A window of another height** has each measured again, one after the other, as a card's height may go
  *   by it. A font that loads wakes them all.
  * - **Tab, or a search in the page,** wakes them all for a while: both go through what has boxes.
@@ -74,6 +76,13 @@ const ONE_BY_ONE = 60;
 const LEFT_BEHIND = 2;
 const WHILE_SCROLLING = 120;
 const SLOWLY = 2;
+
+/**
+ * While nobody scrolls, one card at rest at a time draws what the time changed on it: how far apart two of them
+ * are, and how long the page has to have stood still. Each takes Safari some 60 ms, a third of that to wake.
+ */
+const CATCHES_UP = 1500;
+const STOOD_STILL = 1000;
 
 /** How long they all keep their boxes for somebody who goes through the page other than by hand. */
 const LOOKED_THROUGH = 5 * 60_000;
@@ -138,6 +147,10 @@ export class FarCard {
   /** Where its top was when last asked, and when that was, which tells how fast a scroll goes. */
   private _top?: number;
   private _asked = 0;
+  /** The draws the passing time asked for since it came to rest. */
+  private readonly _owed = new Set<() => void>();
+  /** The minute of the first of them. */
+  since = 0;
   /** When it was last drawn. */
   private _drawn = -Infinity;
   /** Its name at its end, for a screen reader to come to. */
@@ -183,6 +196,38 @@ export class FarCard {
   /** It draws, and what that has measured comes in the frames after. */
   draws(): void {
     this._drawn = performance.now();
+    this._owed.clear();
+  }
+
+  /**
+   * Puts off a draw the passing time alone asks for, where its body has no boxes.
+   *
+   * @param draw - Asks for it, once however often the same function is put off
+   * @returns Whether it does
+   */
+  putsOff(draw: () => void): boolean {
+    if (!this.rests) return false;
+    if (this._owed.size === 0) this.since = Math.floor(Date.now() / 60_000);
+    this._owed.add(draw);
+    page.putOff();
+    return true;
+  }
+
+  /** Whether it is at rest and the time changed something on it. */
+  get isBehind(): boolean {
+    return this.rests && this._owed.size > 0;
+  }
+
+  /** Whether it has its boxes and not yet what the time changed on it. */
+  get owes(): boolean {
+    return !this.rests && this._owed.size > 0;
+  }
+
+  /** Draws what was put off. */
+  catchUp(): void {
+    const owed = [...this._owed];
+    this._owed.clear();
+    for (const draw of owed) draw();
   }
 
   /** It is done with an update, which may have drawn nothing, and may rest again. */
@@ -245,6 +290,7 @@ export class FarCard {
     const frame = this._host.frame();
     if (frame && typeOf(frame) !== this._type) frame.setAttribute(ANEW, '');
     frame?.dispatchEvent(new Event(BOXED));
+    if (this.owes) page.catchUp();
   }
 
   /** Gives them up, where nothing keeps it from that. */
@@ -321,6 +367,7 @@ class Page {
   private readonly _cards = new Set<FarCard>();
   private _listens: AbortController | null = null;
   private _heard = new WeakSet<Node>();
+  private readonly _followed = new WeakSet<Node>();
   private _near: IntersectionObserver | null = null;
   private _timer?: ReturnType<typeof setTimeout>;
   /** Until when somebody goes through the page: by key, and with a screen reader. */
@@ -328,6 +375,8 @@ class Page {
   private _readUntil = 0;
   private _restedAt = 0;
   private _paused?: ReturnType<typeof setTimeout>;
+  private _idle?: ReturnType<typeof setTimeout>;
+  private _movedAt = -Infinity;
   private _isPrinted = false;
   /** Whether a finger or a button is down, and until when a scroll is a hand's. */
   private _isTouched = false;
@@ -340,6 +389,8 @@ class Page {
   size = 0;
 
   add(card: FarCard): void {
+    // What was put off as it left the page.
+    card.catchUp();
     this._cards.add(card);
     if (this._cards.size < 2) return;
     if (!this._listens) {
@@ -373,7 +424,10 @@ class Page {
     card.wake();
     this._cards.delete(card);
     if (this._cards.size > 1 || !this._listens) return;
-    for (const each of this._cards) each.wake();
+    for (const each of this._cards) {
+      each.wake();
+      each.catchUp();
+    }
     this._listens.abort();
     this._listens = null;
     this._near?.disconnect();
@@ -381,14 +435,51 @@ class Page {
     clearTimeout(this._timer);
     clearTimeout(this._alone);
     clearTimeout(this._paused);
-    this._timer = this._paused = undefined;
+    clearTimeout(this._idle);
+    this._timer = this._paused = this._idle = undefined;
     this._lookedThrough = this._readUntil = this._handUntil = this._inARow = 0;
     this._isPrinted = this._isTouched = this._isPressed = false;
+    this._movedAt = -Infinity;
   }
 
   get isSeveral(): boolean {
     return this._listens !== null;
   }
+
+  /** Has those awake draw what the time changed on them, unless a scroll goes on, which does in its pause. */
+  catchUp(): void {
+    if (this._listens) this._paused ??= setTimeout(this._wakeOn, 0, 0);
+  }
+
+  /** One at rest has put a draw off: it is made while nobody scrolls. */
+  putOff(): void {
+    this._idle ??= setTimeout(this._catchUpIdle, CATCHES_UP);
+  }
+
+  /** Whether a finger is on the page, or anything in the window was scrolled less than this long ago. */
+  private _isBusy(still: number): boolean {
+    return this._isTouched || this._isPressed || performance.now() - this._movedAt < still;
+  }
+
+  /**
+   * Wakes the next one the time has changed something on, if the page stands still, and has it draw a moment
+   * later, so that nothing takes the page for long. It rests again as after any draw. The nearest goes first,
+   * but for those left over from the minute before: on a page of many a minute isn't enough for all of them.
+   */
+  private readonly _catchUpIdle = (): void => {
+    this._idle = undefined;
+    const [next] = [...this._cards]
+      .filter((card) => card.isBehind || card.owes)
+      .map((card) => ({ card, ...card.away() }))
+      .sort((one, other) => one.card.since - other.card.since || one.now - other.now);
+    // In a tab nobody sees the clocks stand still, and set out again with it.
+    if (!next || document.hidden) return;
+    if (!this._isBusy(STOOD_STILL) && this._paused === undefined) {
+      this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, 0);
+      next.card.wake();
+    }
+    this.putOff();
+  };
 
   /** Looks the page over once it has settled. */
   look(after = SETTLED): void {
@@ -421,7 +512,7 @@ class Page {
   }
 
   private readonly _scrolled = (): void => {
-    const now = performance.now();
+    const now = (this._movedAt = performance.now());
     const isHeld = this._isTouched || this._isPressed || now < this._handUntil;
     const speed = this._wakeNear(false, !isHeld);
     clearTimeout(this._alone);
@@ -441,25 +532,45 @@ class Page {
   };
 
   /**
-   * Wakes the next one on the side the page went to, and then the one after. None rests until the last of them
-   * is awake, or the two would go on and on with the same cards.
+   * Wakes the next one on the side the page went to, and then the one after, each once those awake have drawn
+   * what the time changed on them, all in view at once. None rests until the last of them is done, or the two
+   * would go on and on with the same cards. Under a finger, or while a list is scrolled, those out of view are
+   * left for when the page stands still.
    */
   private readonly _wakeOn = (side: number): void => {
-    const [next] = [...this._cards]
-      .filter((card) => card.rests)
+    const cards = [...this._cards]
       .map((card) => ({ card, ...card.away() }))
-      .filter((each) => each.side === side && each.now < WAITING)
       .sort((one, other) => one.now - other.now);
-    if (next) {
-      next.card.wake();
+    const isBusy = this._isBusy(ONE_BY_ONE);
+    const owing = cards.filter(({ card }) => card.owes);
+    const due = owing.filter(({ now }, index) => now === 0 || (index === 0 && !isBusy));
+    const next = cards.find((each) => each.card.rests && each.side === side && each.now < WAITING);
+    for (const { card } of due) card.catchUp();
+    if (due.length === 0) next?.card.wake();
+    if (due.length > 0 || next) {
       this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, side);
       return;
     }
     this._paused = undefined;
-    clearTimeout(this._timer);
-    this._timer = undefined;
+    // After a scroll only once that is a while ago. Else it goes on as it was about to.
+    if (side !== 0) {
+      clearTimeout(this._timer);
+      this._timer = undefined;
+    }
     this.look(SCROLLED);
   };
+
+  /**
+   * In a scroll, has what is in view by the next step draw what the time changed on it, and else the next one
+   * to come there, in a step no card woke in, so that no frame has the work of both.
+   */
+  private _catchUpAhead(cards: ReadonlyArray<Away & { card: FarCard }>, hasWoken: boolean): void {
+    const owing = cards
+      .filter(({ card }) => card.owes)
+      .sort((one, other) => one.soon - other.soon || one.now - other.now);
+    const due = owing.filter(({ next }) => next < MAY_WAIT);
+    for (const { card } of due.length > 0 || hasWoken ? due : owing.slice(0, 1)) card.catchUp();
+  }
 
   private readonly _wasAlone = (): void => {
     const isRead = this._inARow <= AT_MOST;
@@ -484,10 +595,11 @@ class Page {
     const near = cards
       .filter(({ card, soon }) => card.rests && soon < WAKES_WITHIN)
       .sort((one, other) => one.now - other.now);
-    near
+    const waking = near
       .filter(({ next }, index) => all || index === 0 || next < MAY_WAIT)
-      .filter(({ card, now }) => card.rises(isRead && now === 0))
-      .forEach(({ card }) => card.restore());
+      .filter(({ card, now }) => card.rises(isRead && now === 0));
+    for (const { card } of waking) card.restore();
+    if (!all && speed) this._catchUpAhead(cards, waking.length > 0);
     return speed;
   }
 
@@ -548,24 +660,42 @@ class Page {
     this._wakeAll();
   };
 
-  private readonly _hand = (): void => {
-    this._handUntil = performance.now() + BY_HAND;
+  private readonly _hand = (event: Event): void => {
+    const now = performance.now();
+    this._handUntil = now + BY_HAND;
+    // A key may be Tab, which has them all drawn at once.
+    if (event.type !== 'keydown') this._movedAt = now;
+    for (const root of event.composedPath()) {
+      if (!(root instanceof ShadowRoot) || this._followed.has(root)) continue;
+      this._followed.add(root);
+      // Without the signal, which would keep what a dialog was in: it hears nothing once the cards are gone.
+      root.addEventListener('scroll', this._stirred, { capture: true, passive: true });
+    }
   };
 
-  private readonly _pointer = ({ type, buttons }: PointerEvent): void => {
+  /** Something was scrolled that may move no card, as a list in one. One out of view only comes back to its place. */
+  private readonly _stirred = ({ target }: Event): void => {
+    if (!this._listens) return;
+    const box = target instanceof Element && target.getBoundingClientRect();
+    if (box && box.bottom > 0 && box.top < window.innerHeight) this._movedAt = performance.now();
+  };
+
+  private readonly _pointer = (event: PointerEvent): void => {
+    const { type, buttons } = event;
     if (type === 'pointermove' && (!this._isPressed || buttons > 0)) return;
     this._isPressed = type === 'pointerdown';
-    this._hand();
+    this._hand(event);
   };
 
-  private readonly _finger = ({ touches }: TouchEvent): void => {
-    this._isTouched = touches.length > 0;
-    this._hand();
+  private readonly _finger = (event: TouchEvent): void => {
+    this._isTouched = event.touches.length > 0;
+    this._hand(event);
   };
 
   private readonly _printed = ({ type }: Event): void => {
     this._isPrinted = type === 'beforeprint';
     this._wakeAll();
+    if (this._isPrinted) for (const card of this._cards) card.catchUp();
   };
 
   private readonly _wakeAll = (): void => {
