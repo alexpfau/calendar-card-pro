@@ -15342,9 +15342,10 @@ class CalendarCardPro extends LitElement {
   private _nameMonth(): boolean {
     if (!this._sharedMonthTitle() || this._day.dayIsOpen) return false;
     const date = this._titleDate(this._pages.pageRange(this._pages.pageRequested, new Date()));
-    this._titleWords.say?.(
-      Paging.monthHeadingParts(date, this.effectiveLanguage, this._sharedTitleStep().month),
-    );
+    const language = this.effectiveLanguage;
+    const { month } = this._sharedTitleStep();
+    this._titleWords.say?.(Paging.monthHeadingParts(date, language, month));
+    this._titleWords.spoken?.say?.(Paging.monthHeading(date, language, 'long'));
     return true;
   }
 

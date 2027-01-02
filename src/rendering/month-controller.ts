@@ -2422,6 +2422,9 @@ export class MonthController {
     const selection = chosen !== null && chosen === this._reading ? READ : chosen;
     const day = this.monthSelectedDay();
     this._mark(day, this.monthTabStop(this.monthRowsStart(this._host.pageShown())));
+    // What changed them since is unknown to the draw, which leaves each cell it finds as it drew it.
+    const standsOut = this._run.standsOut;
+    if (standsOut) this._dim(standsOut);
     if (this.monthSelection === null) this._tells = false;
     if (this._turnsTo && !this._setsOut()) {
       // Nothing there to go through after all: it is there at once.

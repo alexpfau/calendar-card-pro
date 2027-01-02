@@ -356,6 +356,11 @@ export class MonthRun {
     return monthInView(first, this._part - past, this._rows, new Date(this._named));
   }
 
+  /** The month whose days stood out as the weeks were last drawn, or null where none stood back. */
+  get standsOut(): Date | null {
+    return this._start || this._from === null ? null : new Date(this._named);
+  }
+
   private _browseTo(at: number, rests: boolean): void {
     const week = Math.round(at);
     const day = this._weekStart(week);

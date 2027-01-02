@@ -317,4 +317,64 @@ describe('another month read', () => {
     expect(draws).toHaveBeenCalled();
     expect(name()).toBe('December 2026');
   });
+
+  it.each([
+    ['a day pressed', (card: CardUnderTest) => press(card, '2026-11-26')],
+    ['Home', (card: CardUnderTest) => turn(card, 'home')],
+    [
+      'a scroll',
+      async (card: CardUnderTest) => {
+        scroll(card, '2026-11-24');
+        await settle(card, 100);
+      },
+    ],
+  ])('has its days stand back again as %s leads back to the one before', async (_by, back) => {
+    const card = await mount();
+    const cells = () => [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-track .month-day'),
+    ];
+    const standsOut = () => [
+      ...new Set(
+        cells()
+          .filter((cell) => !cell.classList.contains('other-month'))
+          .map((cell) => cell.querySelector<HTMLElement>('[data-day]')!.dataset.day!.slice(0, 7)),
+      ),
+    ];
+    // December is there and drawn by the time it is come to.
+    scroll(card, '2026-11-20');
+    await settle(card, REST);
+    const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
+    scroll(card, '2026-12-01');
+    await settle(card, 100);
+    expect(draws).not.toHaveBeenCalled();
+    expect(standsOut()).toEqual(['2026-12']);
+    await back(card);
+    await settle(card, 2 * REST);
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('November 2026');
+    expect(standsOut()).toEqual(['2026-11']);
+    // And it draws on from there.
+    scroll(card, '2026-12-02');
+    await settle(card, 2 * REST);
+    expect(standsOut()).toEqual(['2026-12']);
+  });
+
+  it('is called by its full name too where the title has a shorter one', async () => {
+    const card = await mount();
+    const step = { month: 'short', mode: 'full', budget: undefined, tight: false };
+    Object.assign(card, { _sharedTitleStep: () => step });
+    // Draws once as it rests, and has December by the time it is come to.
+    scroll(card, '2026-11-20');
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card, REST);
+    const title = () =>
+      ['.toolbar-month-text', '.toolbar-month-label .label-name'].map((each) =>
+        words(card.shadowRoot!.querySelector(each)),
+      );
+    expect(title()).toEqual(['Nov 2026', 'November 2026']);
+    const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
+    scroll(card, '2026-12-01');
+    await settle(card, 100);
+    expect(draws).not.toHaveBeenCalled();
+    expect(title()).toEqual(['Dec 2026', 'December 2026']);
+  });
 });

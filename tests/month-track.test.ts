@@ -319,6 +319,35 @@ describe('seen on the way', () => {
     },
   );
 
+  it.each([20, 40, 90])(
+    'go on all the while as weeks go by every %i ms, and never further at once than without a wait',
+    async (ms) => {
+      /** Where they are seen in each picture of a second in which so many weeks go by. */
+      const pictures = async (send: (top: number) => void) => {
+        const places: number[] = [];
+        for (let at = 0; at < 1000; at += 1) {
+          if (at % ms === 0) send(11 + at / ms);
+          if (at % 16 === 0) places.push(seen());
+          await vi.advanceTimersByTimeAsync(1);
+        }
+        return places;
+      };
+      const most = (places: number[]) =>
+        Math.max(...places.slice(1).map((place, index) => place - places[index]));
+      const base = await pictures((top) => track.moveTo(top));
+      track.leaveTrack();
+      playing = undefined;
+      track.syncTrack(10);
+      await vi.advanceTimersByTimeAsync(1000);
+      const places = await pictures(follow);
+      expect(most(places)).toBeLessThan(most(base) + 100);
+      // Three frames until they set out, and none in which they stand from there.
+      const stands = places.slice(5).filter((place, index) => place - places[index + 4] < 0.5);
+      expect(stands).toEqual([]);
+      expect(places[places.length - 1]).toBeGreaterThan(base[base.length - 1] - 400);
+    },
+  );
+
   it('set out at once for a key or a press, and go on from where they are seen', async () => {
     track.moveTo(11);
     const places = await film(33);

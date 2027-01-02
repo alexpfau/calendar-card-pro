@@ -592,7 +592,7 @@ export class MonthTrack {
       this._later = setTimeout(() => this.moveTo(top, ms, pace), wait);
       return;
     }
-    const ahead = follows ? Math.max(LATE, this._late.ms) : 0;
+    const ahead = follows ? this._waitsFor() : 0;
     const now = this._offset();
     const then = this._offset(ahead);
     const from = this._line.at(this._box) - then;
@@ -604,6 +604,16 @@ export class MonthTrack {
       ms: ahead,
       px: now - then,
     });
+  }
+
+  /**
+   * In how long a slide that follows a scroll sets out. Where the last one has not yet, that is when it was
+   * to: each new wait would hold weeks still that go by faster than it lasts.
+   */
+  private _waitsFor(): number {
+    const slide = this._slide;
+    const left = slide?.playState === 'running' ? this._waits - Number(slide.currentTime) : 0;
+    return left > 0 ? left : Math.max(LATE, this._late.ms);
   }
 
   /**
