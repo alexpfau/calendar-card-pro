@@ -103,8 +103,8 @@ function placeAt(places: ReadonlyArray<Place>, at: number): Place {
   if (next <= 0) return { ...(next < 0 ? endOf(places) : places[0]), at };
   const [from, to] = [places[next - 1], places[next]];
   const share = (at - from.at) / (to.at - from.at);
-  const mix = (a: number, b: number): number => a + (b - a) * share;
-  return { at, size: mix(from.size, to.size), ink: mix(from.ink, to.ink) };
+  const blend = (a: number, b: number): number => a + (b - a) * share;
+  return { at, size: blend(from.size, to.size), ink: blend(from.ink, to.ink) };
 }
 
 /** What a tile does from a time on, by where it is then and where its course has it after that. */
