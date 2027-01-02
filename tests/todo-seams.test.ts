@@ -2304,6 +2304,7 @@ describe('the renderers’ and the popover’s seams', () => {
   const mark = (layout: string, todos: unknown) =>
     html`<span class="todo-day" data-layout=${layout} data-todos=${String(todos)}><b></b></span>`;
   const leaves: TodoLeaves = {
+    gridMarks: () => ({ days: [], minutesPerPx: 1, rulePx: 1 }),
     // Each day's to-dos after Grid's own parts, never in their place.
     grid: (input) => ({
       bandRows: 0,

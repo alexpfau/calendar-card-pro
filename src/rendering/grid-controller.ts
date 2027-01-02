@@ -499,6 +499,7 @@ export class GridController {
     // Every pass starts with the gap in, so the title is measured the same way whatever the
     // last pass decided. The hand-back below would correct the outcome anyway, not the reads.
     for (const block of pending) {
+      block.removeAttribute('data-untimed');
       delete block.dataset.gridTitleGap;
       delete block.dataset.gridTitleAlone;
     }
@@ -657,6 +658,7 @@ export class GridController {
       const resumed = GridTitleFit.gridTitlesToRemeasure(titles);
       if (resumed.length) this._host.measureTitleScroll(resumed);
       this._host.titleMotion()?.refresh();
+      GridTitleFit.markUntimed(pending);
     } finally {
       this._host.fitted();
       // Two frames: layout from the class toggle, then the RO notifications that follow it.

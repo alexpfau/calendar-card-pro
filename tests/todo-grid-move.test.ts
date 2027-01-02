@@ -139,6 +139,11 @@ const all = (selector: string) => [...card.shadowRoot!.querySelectorAll<HTMLElem
 const text = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 /** The to-do a drag draws, if any. */
 const carried = () => all('.grid-new-event .todo-cal')[0];
+/** What the stylesheet draws after the title of what a drag carries: when it would be due. */
+const says = () =>
+  all('.grid-new-event[data-lifted]')[0]?.style.getPropertyValue(
+    '--calendar-card-grid-carried-time',
+  );
 /** A to-do's own pill or marker, never the one a drag draws. */
 const own = (title: string) =>
   all('.todo-grid-pill, .todo-grid-marker').find(
@@ -216,7 +221,8 @@ describe('a to-do with a time', () => {
   it('is carried by quarter hours and days, saved where it is let go, and put back by Undo', async () => {
     await mount();
     await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(15, 2)]);
-    expect(text(carried())).toBe('Pick up the parcel · 14:55');
+    expect(text(carried())).toBe('Pick up the parcel');
+    expect(says()).toBe('"14:55"');
     expect(all('.grid-day-plane').findIndex((plane) => plane.contains(carried()))).toBe(2);
     expect(own('parcel').getAttribute('data-move-origin')).toBe('lifted');
     expect(sent()).toEqual([]);
@@ -258,11 +264,11 @@ describe('a to-do with a time', () => {
   it('stays in the hours drawn, wherever in it the finger took it', async () => {
     await mount();
     await lift('parcel', [X(1), Y(14, 30)], [X(1), Y(7)]);
-    expect(text(carried())).toContain('· 7:10');
+    expect(says()).toBe('"7:10"');
     point(haCard(), 'pointermove', [X(1), Y(14, 30)]);
     await letGo([X(1), Y(14, 30)]);
     await lift('parcel', [X(1), Y(14)], [X(1), Y(21, 59)]);
-    expect(text(carried())).toContain('· 21:55');
+    expect(says()).toBe('\"21:55\"');
     await letGo([X(1), Y(21, 59)]);
     expect(sent()).toEqual([{ item: 'parcel', due_datetime: '2026-06-18T21:55:00+00:00' }]);
   });
@@ -272,7 +278,8 @@ describe('a to-do with a time', () => {
     await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(14, 15)]);
     fake.push(CHORES, []);
     await play();
-    expect(text(carried())).toBe('Pick up the parcel · 14:10');
+    expect(text(carried())).toBe('Pick up the parcel');
+    expect(says()).toBe('"14:10"');
   });
 
   it('is dragged by a mouse at once, but not by its ring, which checks it off', async () => {
@@ -290,7 +297,7 @@ describe('a to-do with a time', () => {
     point(own('parcel'), 'pointerdown', [X(1), Y(14, 15)], 'mouse');
     point(haCard(), 'pointermove', [X(1), Y(16, 15)], 'mouse');
     await settle([card]);
-    expect(text(carried())).toContain('16:10');
+    expect(says()).toBe('"16:10"');
     await letGo([X(1), Y(16, 15)]);
     expect(sent()).toEqual([{ item: 'parcel', due_datetime: '2026-06-18T16:10:00+00:00' }]);
   });
@@ -499,14 +506,14 @@ describe('among lanes', () => {
     ]);
     expect(own('stamps').matches('.todo-grid-pill')).toBe(true);
     await lift('stamps', [X(0), 80], [X(0), 90]);
-    expect(text(carried())).toContain('Buy stamps · 12:10');
+    expect([text(carried()).includes('Buy stamps'), says()]).toEqual([true, '"12:10"']);
     expect(carried().closest('.todo-grid-across')).not.toBeNull();
     point(haCard(), 'pointermove', [X(0), Y(17)]);
     await settle([card]);
-    expect(text(carried())).toContain('Buy stamps · 16:55');
+    expect(says()).toBe('"16:55"');
     point(haCard(), 'pointermove', [X(0), 90]);
     await settle([card]);
-    expect(text(carried())).toContain('Buy stamps · 12:10');
+    expect([text(carried()).includes('Buy stamps'), says()]).toEqual([true, '"12:10"']);
     await letGo([X(0), 90]);
     expect([dialogs, sent()]).toEqual([0, []]);
     // Nor does one that never left the band open its details, unless it stayed put.
@@ -520,7 +527,11 @@ describe('among lanes', () => {
     }
   });
 
-  it('lies under an event drawn over it in any of them', async () => {
+  it.each([
+    ['over', 12.5, 1],
+    ['clear of', 11, 0],
+  ])('lies under an event moved %s it in any of them', async (_where, hour, over) => {
+    const at = Y(hour);
     await lanes([
       {
         summary: 'Piano',
@@ -533,12 +544,16 @@ describe('among lanes', () => {
     const piano = all('.grid-event').find((each) => text(each).includes('Piano'))!;
     point(piano, 'pointerdown', [X(0), Y(9, 30)]);
     await play(Constants.TIMING.HOLD_THRESHOLD + 50);
+    // While it is held, whatever is under it; once it is let go, over the to-do alone.
     point(haCard(), 'pointermove', [X(0), Y(11)]);
     await settle([card]);
-    expect([all('.grid-new-event').length, raised()]).toEqual([1, 0]);
-    point(haCard(), 'pointermove', [X(0), Y(12, 30)]);
+    expect([all('.grid-new-event').length, raised()]).toEqual([1, 1]);
+    point(haCard(), 'pointermove', [X(0), at]);
+    card.hass!.callWS = (() => new Promise(() => {})) as never;
+    await letGo([X(0), at]);
+    card.requestUpdate();
     await settle([card]);
-    expect(raised()).toBe(1);
+    expect([all('.grid-new-event').length, raised()]).toEqual([1, over]);
   });
 });
 
@@ -566,6 +581,15 @@ it('takes its Undo back once the card may not change it any more', async () => {
   expect(sent()).toHaveLength(2);
 });
 
+it('drags one that shares its time with another, which stays', async () => {
+  await mount({ more: [pushed('stamps', 'Buy stamps', { due: '2026-06-18T14:15:00+00:00' })] });
+  await lift('parcel', [X(1), Y(14, 15)], [X(2), Y(16)]);
+  expect(carried()).toBeDefined();
+  await letGo([X(2), Y(16)]);
+  expect(sent()).toHaveLength(1);
+  expect(sent()[0]).toMatchObject({ item: 'parcel' });
+});
+
 describe('a to-do that stays put', () => {
   const cases: Array<[why: string, title: string, setup: Setup]> = [
     ['its list takes no changes', 'parcel', { features: 127 & ~4 }],
@@ -577,11 +601,6 @@ describe('a to-do that stays put', () => {
       'it is the overdue entry',
       '1 overdue',
       { more: [pushed('books', 'Return the books', { due: '2026-06-15' })] },
-    ],
-    [
-      'it stands for several',
-      '+1 more',
-      { more: [pushed('stamps', 'Buy stamps', { due: '2026-06-18T14:15:00+00:00' })] },
     ],
   ];
   it.each(cases)('where %s', async (_why, title, setup) => {

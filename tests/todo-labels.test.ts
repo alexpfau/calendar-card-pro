@@ -638,11 +638,11 @@ describe('a labeled list’s to-dos on calendar days', () => {
         ).toContain(text(item).includes(chore) ? 'Chores' : 'Shopping');
       }
       if (view === 'grid') {
-        const group = $$(root, '.todo-grid-group').find((item) =>
+        const marker = $$(root, '.todo-grid-marker').find((item) =>
           text(item).includes('Feed the cat'),
         )!;
-        expect(group).toBeDefined();
-        expect(lead(group)).toEqual([]);
+        expect(marker).toBeDefined();
+        expect(lead(marker)).toEqual([]);
       }
     },
   );
@@ -652,13 +652,11 @@ describe('a labeled list’s to-dos on calendar days', () => {
     for (const show of [true, false]) {
       const card = await mount({
         view: 'grid',
-        time_grid: { show_labels: !show },
+        // From noon: the cat's 10:30 is counted in the day's "+N more", which opens the panel.
+        time_grid: { show_labels: !show, start_time: '12:00' },
         month: { show_labels: show },
       });
-      const group = $$(card.shadowRoot!, '.todo-grid-group').find((item) =>
-        text(item).includes('Feed the cat'),
-      )!;
-      group.click();
+      $(card.shadowRoot!, '.grid-more')!.click();
       await play(card);
       const panel = document.body.querySelector(DAY_PANEL_TAG)!;
       const title = titleOf(panel.shadowRoot!, 'Feed the cat');
@@ -737,7 +735,7 @@ describe('a labeled list’s to-dos on calendar days', () => {
     expect($(line('1 overdue'), '.month-line-label')).toBeNull();
   });
 
-  it('lead a Grid pill and marker, and a collapsed marker only of one list', async () => {
+  it('lead a Grid pill and marker of a list that has one', async () => {
     unlayOut = layOutGrid();
     lists = {
       [CHORES]: CHORE_ITEMS,
@@ -751,12 +749,11 @@ describe('a labeled list’s to-dos on calendar days', () => {
     expect(parts($(pill, '.todo-grid-label'))).toEqual([`img:${ANNA_PICTURE}`]);
     const stamps = $$(root, '.todo-grid-pill').find((each) => text(each).includes('Buy stamps'))!;
     expect($(stamps, '.todo-grid-label')).toBeNull();
-    // 10:30 and 10:40 are both Chores': the collapsed marker keeps the label.
-    const same = $$(root, '.todo-grid-group').find((each) => text(each).includes('Feed the cat'))!;
-    expect(parts($(same, '.todo-grid-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-    // 14:00 is Chores', 14:05 Shopping's: a collapsed marker of two lists names neither.
-    const mixed = $$(root, '.todo-grid-group').find((each) => text(each).includes('Pick up'))!;
-    expect($(mixed, '.todo-grid-label')).toBeNull();
+    // 14:00 is Chores', 14:05 Shopping's: side by side, each as its own list draws it.
+    const marker = (title: string) =>
+      $$(root, '.todo-grid-marker').find((each) => text(each).includes(title))!;
+    expect(parts($(marker('Pick up'), '.todo-grid-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect($(marker('Buy milk'), '.todo-grid-label')).toBeNull();
   });
 
   it('set a text label in a Grid pill in an event label’s weight, its title in the title’s', async () => {

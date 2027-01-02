@@ -7,6 +7,7 @@
 import * as Activation from './activation';
 import { entryAvatar } from './avatar';
 import * as TextScale from './text-scale';
+import type { TodoGridMark } from './todo-seam';
 import * as Types from '../config/types';
 import * as EventUtils from '../utils/events';
 import * as Grid from '../utils/grid';
@@ -32,6 +33,15 @@ interface LaneShown {
   readonly avatar?: { readonly profile?: string };
   readonly labels: ReadonlyArray<{ readonly value: string }>;
 }
+
+/** What a day's width is shared among: an event, or a timed to-do in its marker. */
+export interface OverlapItem extends Grid.LaneInput {
+  readonly event?: Types.CalendarEventData & Grid.LaneInput;
+  readonly mark?: TodoGridMark;
+}
+
+/** A to-do's ring with the gap after it, before its title, in its font size. */
+const RING_EM = 1.3;
 
 /** What an avatar takes before a title with the gap after it, and each one more overlapping it. */
 const AVATAR_EM = { first: 1.22, more: 0.7 } as const;
@@ -104,22 +114,22 @@ export function overlapWidths(
   lane?: LaneShown,
 ): {
   stripPct: number;
-  readable?: Grid.ReadableWidths<Types.CalendarEventData & Grid.LaneInput>;
+  readable?: Grid.ReadableWidths<OverlapItem>;
 } {
   if (!scale) return { stripPct: Infinity };
   const share = (px: number) => (px / scale.dayPx) * 100 * lanes;
   return {
     stripPct: overflowStripPct(scale) * lanes,
     readable: {
-      lanePct: (event) =>
-        share(
-          titleWidthPx(
-            scale.titlePx * TextScale.textScaleOf(event, config),
-            (Math.min(event.endMin, band.endMin) - Math.max(event.startMin, band.startMin)) *
-              scale.minutePx,
-            leadEm(event, config, lane),
-          ),
-        ),
+      lanePct: ({ event, mark }) => {
+        if (event) {
+          const minutes =
+            Math.min(event.endMin, band.endMin) - Math.max(event.startMin, band.startMin);
+          const font = scale.titlePx * TextScale.textScaleOf(event, config);
+          return share(titleWidthPx(font, minutes * scale.minutePx, leadEm(event, config, lane)));
+        }
+        return mark ? share(titleWidthPx(scale.titlePx * mark.scale, mark.height, RING_EM)) : 0;
+      },
       stripPct: (count) => share(countWidthPx(scale, count)),
     },
   };
@@ -289,7 +299,8 @@ export class OverlapFocus {
 /** The events a part of a column stands for: its own, or those a count holds. */
 function keysOn(part: Element): string[] | null {
   const hidden = (part as CountButton).calendarCardHidden;
-  if (hidden) return hidden.map(keyOf);
+  // One of to-dos alone is theirs to hand on (`todos/calendar.ts`).
+  if (hidden) return hidden.length > 0 ? hidden.map(keyOf) : null;
   const own = part.matches('.grid-event') ? Activation.tapTargetOn(part)?.event : undefined;
   return own ? [keyOf(own)] : null;
 }

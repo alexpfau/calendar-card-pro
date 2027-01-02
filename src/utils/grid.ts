@@ -856,6 +856,13 @@ export interface CascadeOptions<T extends LaneInput = LaneInput> {
    */
   hostThresholdMin?: (host: T) => number | undefined;
 
+  /**
+   * Whether an item is drawn over every block, in a layer after them: a timed to-do's marker. It
+   * hosts nothing, and ends where the first later block beside it starts rather than running on
+   * beneath it.
+   */
+  onTop?: (item: T) => boolean;
+
   /** Inline offset of one nesting level, as a percentage of the day column. */
   indentPct: number;
 
@@ -1130,6 +1137,7 @@ function runCascade<T extends LaneInput>(
       const nests =
         !other.hidden &&
         !barred.has(other.order) &&
+        !options.onTop?.(other.event) &&
         other.depth < options.maxDepth &&
         top - other.top >= (options.hostThresholdMin?.(other.event) ?? options.thresholdMin);
       const candidate = nests ? other : other.host;
@@ -1245,17 +1253,8 @@ function runCascade<T extends LaneInput>(
         continue;
       }
 
-      if (isHostOf(earlier, node)) {
-        node.raised = true;
-        continue;
-      }
-
-      if (earlier.x0 > node.x0 + CASCADE_EPSILON) {
+      if (!isHostOf(earlier, node) && earlier.x0 > node.x0 + CASCADE_EPSILON) {
         node.x1 = Math.min(node.x1, earlier.x0);
-      }
-
-      if (earlier.x0 < node.x1 - CASCADE_EPSILON && node.x0 < earlier.x1 - CASCADE_EPSILON) {
-        node.raised = true;
       }
     }
   }
@@ -1289,6 +1288,20 @@ function runCascade<T extends LaneInput>(
         node.contentX1 = Math.min(node.contentX1, cover.x0);
       }
     }
+
+    if (options.onTop?.(node.event)) node.x1 = node.contentX1;
+  }
+
+  // Last, once every block has its end: what is painted over part of an earlier one.
+  for (const node of nodes) {
+    node.raised = nodes
+      .slice(0, node.order)
+      .some(
+        (earlier) =>
+          isRunningAt(earlier, node) &&
+          (isHostOf(earlier, node) ||
+            (earlier.x0 < node.x1 - CASCADE_EPSILON && node.x0 < earlier.x1 - CASCADE_EPSILON)),
+      );
   }
 
   return nodes;

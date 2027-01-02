@@ -3102,11 +3102,75 @@ export const gridStyles: CSSResult = css`
     z-index: 3;
   }
 
-  /* An event a drag moves floats over the line until it is dropped, coming after it in the day.
-     The card marks what it draws it into (GridEditsController._paintNewBlocks). */
+  /* What a press in the hours holds, an event it draws or moves or a to-do it moves, floats over the
+     line until it is let go, coming after it in the day, ringed in its own color. The card marks
+     what it draws it into (GridEditsController._paintWanted). A to-do's marker or pill comes as .grid-carried. */
   .grid-new-event[data-lifted] > .grid-event,
   .grid-new-event[data-lifted] > .grid-event-backdrop {
     z-index: 3;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event {
+    --calendar-card-state-color: var(--calendar-card-event-accent-bar-color);
+  }
+
+  .grid-new-event[data-lifted] > :is(.grid-event, .grid-banner),
+  .grid-new-event[data-lifted] .grid-carried {
+    box-shadow: 0 0 0 1px var(--calendar-card-state-color);
+  }
+
+  /* When it starts, after the title, where it has no time row to say so: a block its fit left none
+     (markUntimed in grid-title-fit.ts), and a to-do's marker. The time is never cut; the title gives way to it on the
+     one line they share. In the color of the event's own times, a to-do's in the secondary ink. */
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .summary-row::after,
+  .grid-new-event[data-lifted] .grid-carried::after {
+    content: '· ' var(--calendar-card-grid-carried-time);
+    flex: none;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .summary-row::after {
+    margin-inline-start: 0.3em;
+    font-size: var(--calendar-card-font-size-event);
+    line-height: inherit;
+    color: var(--calendar-card-color-time);
+    zoom: var(--calendar-card-grid-carried-scale, 1);
+  }
+
+  /* Too narrow for both, as a lane of a phone's day: the time alone. */
+  .grid-new-event[data-lifted] > .grid-event[data-untimed='alone'] .summary {
+    display: none !important;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed='alone'] .summary-row::after {
+    margin-inline-start: 0;
+    content: var(--calendar-card-grid-carried-time);
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .summary-row {
+    display: flex;
+    justify-content: flex-start;
+    align-items: baseline;
+    visibility: visible;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .summary {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .event-title {
+    display: block;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .title-word {
+    display: inline;
+    max-width: none;
   }
 
   /* Under the pinned rows none of it is drawn, whatever their ground: a transparent card's hides

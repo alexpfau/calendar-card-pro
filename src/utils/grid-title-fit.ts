@@ -1465,3 +1465,35 @@ export function fitCompactGridTitles(targets: GridTitleTarget[]): void {
   still.forEach(resetGridTitle);
   fitOneLineTitles(still);
 }
+
+/**
+ * Marks the blocks a press holds whose fit left them no time row, for the stylesheet to draw when
+ * they start after their titles. Once they are fitted, so the title was given the whole line; it
+ * gives way to the time then, cut with its ellipsis.
+ *
+ * @param blocks - The blocks just fitted
+ */
+export function markUntimed(blocks: Iterable<HTMLElement>): void {
+  const held = [...blocks].filter((block) => block.parentElement?.matches('[data-lifted]'));
+  const untimed = held.map(
+    (block) => !block.querySelector('.time-actual')?.getClientRects().length,
+  );
+  const late = held.filter((_, index) => untimed[index]);
+  for (const block of late) {
+    // The time takes the size the title was fitted at.
+    const title = block.querySelector<HTMLElement>('.summary');
+    block.style.setProperty(
+      '--calendar-card-grid-carried-scale',
+      title?.style.getPropertyValue('--calendar-card-grid-title-scale') || '1',
+    );
+    block.dataset.untimed = '';
+  }
+  // A title left no room for a letter and its ellipsis gives way whole.
+  const alone = late.filter((block) => {
+    const title = block.querySelector<HTMLElement>('.event-title');
+    if (!title) return false;
+    const room = title.clientWidth;
+    return title.scrollWidth > room && room < 1.5 * parseFloat(getComputedStyle(title).fontSize);
+  });
+  for (const block of alone) block.dataset.untimed = 'alone';
+}

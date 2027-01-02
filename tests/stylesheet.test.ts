@@ -2512,6 +2512,23 @@ describe('card stylesheet', () => {
       }
     });
 
+    it('rings whatever a press in Grid holds in its own color, and says its time one way', () => {
+      // An event, a banner, and a to-do's marker or pill, which comes as .grid-carried: one rule.
+      const ring = cardStyles.cssText.match(
+        /\.grid-new-event\[data-lifted\] > :is\(\.grid-event, \.grid-banner\),\s*\.grid-new-event\[data-lifted\] \.grid-carried \{\s*box-shadow: 0 0 0 1px var\(--calendar-card-state-color\);/,
+      );
+      expect(ring).not.toBeNull();
+      expect(
+        declared('.grid-new-event[data-lifted] > .grid-event', '--calendar-card-state-color'),
+      ).toBe('var(--calendar-card-event-accent-bar-color)');
+      const after = '.grid-new-event[data-lifted] > .grid-event[data-untimed] .summary-row::after';
+      expect(declared(after, 'color')).toBe('var(--calendar-card-color-time)');
+      expect(declared('.grid-new-event[data-lifted] .grid-carried::after', 'content')).toBe(
+        "'· ' var(--calendar-card-grid-carried-time)",
+      );
+      expect(declared('.grid-new-event[data-lifted] .grid-carried::after', 'flex')).toBe('none');
+    });
+
     it('draws none of the now indicator under the pinned rows, whatever their ground', () => {
       // A transparent card's pinned rows hide nothing. The line's own place in the scrolling area
       // times every part, so none is left behind.

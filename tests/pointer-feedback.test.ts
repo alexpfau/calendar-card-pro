@@ -304,6 +304,7 @@ describe('the rewrite', () => {
       // Keeps text unselected while a finger holds a row to lift it.
       'data-press',
       'data-probe',
+      'data-raised',
       // Full size drawn edge to edge, as on a phone (`overlay: { size: screen }`).
       'data-screen',
       // A to-do's title on a line under its label, avatar and faces (utils/grid-title-fit.ts).
@@ -318,7 +319,6 @@ describe('the rewrite', () => {
       'data-sheet-drag',
       'data-shown',
       'data-stacked',
-      'data-stale',
       // A list of a profile shown alone in the sidebar (backlog item 912).
       'data-tile',
       // A month that shades its ranges' days.
@@ -332,6 +332,7 @@ describe('the rewrite', () => {
       'data-turns',
       'data-under',
       'data-unlaid',
+      'data-untimed',
       'data-week',
       'dir',
       'disabled',

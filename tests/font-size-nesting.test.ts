@@ -788,6 +788,19 @@ const RUNTIME_STATES: Array<{
     },
   },
   {
+    name: 'grid block held by a press, without a time row',
+    applies: (view) => view === 'grid',
+    apply: (root) => {
+      for (const plane of root.querySelectorAll('.grid-day-plane')) {
+        plane.classList.add('grid-new-event');
+        plane.setAttribute('data-lifted', '');
+      }
+      for (const block of root.querySelectorAll<HTMLElement>('.grid-event')) {
+        block.dataset.untimed = '';
+      }
+    },
+  },
+  {
     name: 'titles scrolling',
     applies: (_view, variant) => variant === 'scrolling titles',
     apply: (root) => {
