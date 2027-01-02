@@ -435,6 +435,23 @@ describe('a press while a flung list runs out', () => {
     expect(under(card, day)).toBe(0);
   });
 
+  it('ends it all the same once the card kept the place as a day above grew', async () => {
+    const card = await mount({}, 900, { toolbar: { show: true, navigation: false } });
+    scroll(card, '2026-11-10');
+    await settle(card, REST);
+    const made = scrolling(card);
+    await fling(card, 300);
+    const was = list(card).scrollTop;
+    lab.dayPx = (day) => (day === '2026-11-02' ? 1100 : 100);
+    card.requestUpdate();
+    await settle(card);
+    expect([list(card).scrollTop - was, made]).toEqual([1000, []]);
+    await press(card, '2026-11-25');
+    await settle(card, REST);
+    expect(made).toEqual(['hidden', '']);
+    expect(under(card, '2026-11-25')).toBe(0);
+  });
+
   it('takes nothing from a list at rest, or one a finger has only touched', async () => {
     const card = await mount();
     const made = scrolling(card);

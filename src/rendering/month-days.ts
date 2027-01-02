@@ -1787,16 +1787,14 @@ export class MonthDays {
 
   /** Has a turn under way count the list as moved along with its days, which is none of a hand's way. */
   private _alongBy(px: number): void {
+    this._landing.moved(px);
     if (this._turnsTo) this._turnsTo = { ...this._turnsTo, from: this._turnsTo.from + px };
   }
 
   private _scrollTo(box: HTMLElement, top: number): void {
     this._fill(box, top);
-    const isThere = Math.abs(box.scrollTop - top) < 1;
-    if (!isThere) box.scrollTop = top;
+    if (Math.abs(box.scrollTop - top) >= 1) box.scrollTop = top;
     this._put = this._isUnheard ? null : box.scrollTop;
-    // One that stays where it is goes on with what a hand left it with.
-    if (!isThere) this._landing.stop();
     this._note(box);
     this._pin(box);
   }

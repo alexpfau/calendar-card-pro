@@ -481,3 +481,65 @@ it('ends what a finger left the list with as a step takes it somewhere, and only
   next.remove();
   area.remove();
 });
+
+it.each([
+  ['the card puts it back', false],
+  ['the browser kept it there', true],
+])('reckons a step under a fling by that alone, as a row above grew and %s', async (_by, kept) => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const area = document.body.appendChild(document.createElement('div'));
+  Object.defineProperties(area, { clientHeight: { value: 200 }, scrollHeight: { value: 9000 } });
+  let grown = 0;
+  const scroll = new StepScroll(
+    () => ({
+      days: each(60, 100).map((height, day) => ({
+        key: `${day}`,
+        from: day * height + (day > 0 ? grown : 0),
+        to: (day + 1) * height + grown,
+        rows: () => [],
+      })),
+      top: 0,
+    }),
+    () => undefined,
+    () => undefined,
+  );
+  const touch = (type: string) => {
+    const ev = new Event(type, { bubbles: true });
+    Object.assign(ev, { changedTouches: [{ identifier: 1, target: area }] });
+    area.dispatchEvent(ev);
+  };
+  const run = async (frames: number) => {
+    for (let frame = 0; frame < frames; frame += 1) {
+      await vi.advanceTimersByTimeAsync(16);
+      area.scrollTop += 5;
+      area.dispatchEvent(new Event('scroll'));
+    }
+  };
+  /** Where a step leads to, told by the day, whatever grew above. */
+  const fling = async (by: number) => {
+    grown = 0;
+    scroll.watch(area);
+    area.scrollTop = 500;
+    touch('touchstart');
+    touch('touchmove');
+    await run(4);
+    touch('touchend');
+    await run(6);
+    grown = by;
+    if (kept) area.scrollTop += by;
+    scroll.keep();
+    area.dispatchEvent(new Event('scroll'));
+    await run(2);
+    const was = area.scrollTop;
+    scroll.sent();
+    const ahead = area.scrollTop - was;
+    await vi.advanceTimersByTimeAsync(1000);
+    scroll.leave();
+    return [was - by, ahead];
+  };
+  const still = await fling(0);
+  expect(still[1]).toBeGreaterThan(0);
+  for (const by of [1000, 100, -80]) expect(await fling(by)).toEqual(still);
+  area.remove();
+});

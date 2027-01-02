@@ -33,6 +33,8 @@ export const LANDING = {
   unseen: 1000,
   /** How long a movement is looked back on for how far on the screen is with it. */
   trail: 160,
+  /** How fast a fling goes at the most, in pixels a millisecond: what is faster is none. */
+  fastest: 10,
   /** How much later than asked for a timer comes on a page too busy to have said what was scrolled. */
   late: 32,
   /** How much of the way to the next one has to be behind it for a scroll that stands to go on there. */
@@ -253,6 +255,20 @@ export class Landing {
     if (this._owes) this._wait();
   }
 
+  /**
+   * What is in the box moved by so much, and where it is scrolled with it, as where days come in above or
+   * grow: that is no movement of a hand's, and ends none.
+   *
+   * @param by - How far down, in pixels
+   */
+  moved(by: number): void {
+    const along = <T extends { readonly at: number }>(each: T): T => ({ ...each, at: each.at + by });
+    this._seen = this._seen.map(along);
+    this._trail = this._trail.map(along);
+    this._stood += by;
+    if (this._cameAt !== undefined) this._cameAt += by;
+  }
+
   /** Lets go of the box, as it leaves the page or something else comes in it, which no fling is to move. */
   leave(): void {
     // One let go of and taken up again at once stays held: it gives itself back.
@@ -392,8 +408,11 @@ export class Landing {
     if (!box || box.style.overflow) return;
     // An iPhone and an iPad may put a box that can't be scrolled back at its start: it stays where it was.
     const { scrollLeft: left, scrollTop: top } = box;
+    const { clientWidth } = box;
     box.style.overflow = 'hidden';
     heldBoxes.add(box);
+    // A scrollbar that takes room leaves it empty meanwhile, or everything in the box would wrap anew.
+    if (box.clientWidth !== clientWidth) box.style.setProperty('scrollbar-gutter', 'stable');
     if (box.scrollLeft !== left) box.scrollLeft = left;
     if (box.scrollTop !== top) box.scrollTop = top;
     const release = () => {
@@ -402,6 +421,7 @@ export class Landing {
       clearTimeout(until);
       const [left, top] = [box.scrollLeft, box.scrollTop];
       box.style.removeProperty('overflow');
+      box.style.removeProperty('scrollbar-gutter');
       heldBoxes.delete(box);
       // Nor does it put the box back anywhere as it may be scrolled again.
       if (box.scrollLeft !== left) box.scrollLeft = left;
@@ -442,9 +462,12 @@ export class Landing {
   private _note(now: number): void {
     const at = this._host.at();
     const [first, last] = [this._trail[0], this._trail[this._trail.length - 1]];
-    // What it did before it turned, or stood, says nothing of how fast it goes.
-    if (last && (at - last.at) * (last.at - first.at) < 0) this._trail = [last];
-    else if (last && now - last.time > LANDING.quiet) this._trail = [];
+    // What it did before it turned, or stood, says nothing of how fast it goes, nor what no finger does:
+    // a phone that goes on with a fling undoes what the card corrected.
+    const by = last ? at - last.at : 0;
+    const took = last ? now - last.time : 0;
+    const isOther = Math.abs(by) > LANDING.fastest * Math.max(FRAME, took);
+    if (isOther || took > LANDING.quiet || (last && by * (last.at - first.at) < 0)) this._trail = [];
     this._trail.push({ time: now, at });
     while (this._trail.length > 2 && now - this._trail[1].time > LANDING.trail) this._trail.shift();
   }

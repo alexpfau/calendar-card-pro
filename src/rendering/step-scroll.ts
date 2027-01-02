@@ -312,9 +312,12 @@ export class StepScroll {
     else if (this._byHand) {
       // The browser carries it on from what moved above it, which only a write can take back: once, as
       // that ends WebKit's momentum, and from there on the hand's way goes from wherever that is.
-      if (hasMoved && isThere) this._note(area);
-      else if (hasMoved && !this._wrote) {
+      if (hasMoved && isThere) {
+        this._landing.moved(at - this._aimed);
+        this._note(area);
+      } else if (hasMoved && !this._wrote) {
         this._wrote = true;
+        this._landing.moved(at - this._aimed);
         this._set(area, at);
       } else if (hasMoved) this._note(area);
       this._watchSizes(area);
