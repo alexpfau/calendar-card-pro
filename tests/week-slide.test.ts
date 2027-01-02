@@ -387,7 +387,8 @@ describe('a day that goes over the week’s edge', () => {
 describe('the day while the next week is pulled already', () => {
   const drawn = (card: Mounted) => rootOf(card).querySelector('.content-container')!.textContent!;
   const gridTrack = ({ card }: Mounted) =>
-    (card._gridRun as unknown as { _track: { glides: boolean; at: number } })._track;
+    (card._gridRun as unknown as { _track: { glides: boolean; at: number; seenAt: number } })
+      ._track;
 
   it('waits for the finger and goes to the last one alone', async () => {
     const card = await slid(ONE);
@@ -402,6 +403,97 @@ describe('the day while the next week is pulled already', () => {
     expect(drawn(card)).not.toContain(name(7));
     await card.settle(DONE);
     expect([open(card), seen(card), pages(card)]).toEqual(['2026-06-30', [name(14)], []]);
+  });
+
+  it.each([
+    ['on', 0.4, 0.4, '2026-06-16', 0],
+    ['on', 0.4, 0.6, '2026-06-22', 6],
+    ['on', 0.4, 0.95, '2026-06-22', 6],
+    ['back', -0.4, 0.4, '2026-06-16', 0],
+    ['back', -0.4, 0.6, '2026-06-10', -6],
+    ['back', -0.4, 0.95, '2026-06-10', -6],
+  ])(
+    'pulled the other way after a week %s (%f) goes by what is mostly in view at %f of its way',
+    async (_, by, part, day, nth) => {
+      const card = await slid(ONE);
+      const { _step: step } = card.card._gridRun as unknown as { _step: number };
+      await pull(card, by);
+      while (Math.abs(gridTrack(card).at) < part) await card.settle(4);
+      const finger = new Finger(card);
+      await finger.goes(-Math.sign(by) * 0.6 * step, 6);
+      finger.lifts();
+      await card.settle(DONE);
+      expect([open(card), seen(card), pages(card)]).toEqual([day, [name(nth)], []]);
+    },
+  );
+
+  it('goes by what was in view as the finger came down, however late it is heard of', async () => {
+    const card = await slid(ONE);
+    const { _step: step } = card.card._gridRun as unknown as { _step: number };
+    await pull(card, 0.4);
+    while (gridTrack(card).at < 0.4) await card.settle(4);
+    const down = performance.now();
+    while (gridTrack(card).at < 0.7) await card.settle(4);
+    const isLate = (ev: Event): void => {
+      Object.defineProperty(ev, 'timeStamp', { value: down });
+    };
+    rootOf(card).addEventListener('touchstart', isLate, { capture: true, once: true });
+    const finger = new Finger(card);
+    await finger.goes(-0.6 * step, 6);
+    finger.lifts();
+    await card.settle(DONE);
+    expect([open(card), seen(card)]).toEqual(['2026-06-16', [name(0)]]);
+  });
+
+  it('goes by what is in view where a finger comes down on days a wheel has', async () => {
+    const card = await slid(ONE);
+    const { _step: step } = card.card._gridRun as unknown as { _step: number };
+    await pull(card, 0.4);
+    while (gridTrack(card).at < 0.4) await card.settle(4);
+    const init = { deltaX: -0.4 * step, bubbles: true, cancelable: true };
+    card.area().dispatchEvent(new WheelEvent('wheel', init));
+    const finger = new Finger(card);
+    await finger.goes(-0.4 * step, 6);
+    finger.lifts();
+    await card.settle(DONE);
+    expect([open(card), seen(card)]).toEqual(['2026-06-16', [name(0)]]);
+  });
+
+  it.each([
+    [1.3, '2026-06-23', 7],
+    [1.7, '2026-06-29', 13],
+  ])('goes by the day the second of two weeks leaves, at %f', async (part, day, nth) => {
+    const card = await slid(ONE);
+    const { _step: step } = card.card._gridRun as unknown as { _step: number };
+    await pull(card, 0.4);
+    while (gridTrack(card).at < 0.5) await card.settle(4);
+    await pull(card, 0.4, { frames: 2 });
+    while (gridTrack(card).at < part) await card.settle(4);
+    const finger = new Finger(card);
+    await finger.goes(-0.6 * step, 6);
+    finger.lifts();
+    await card.settle(DONE);
+    expect([open(card), seen(card)]).toEqual([day, [name(nth)]]);
+  });
+
+  it('changes no day in view under a finger that pulls it back', async () => {
+    const card = await slid(ONE);
+    const { _step: step } = card.card._gridRun as unknown as { _step: number };
+    await pull(card, 0.4);
+    while (gridTrack(card).at < 0.55) await card.settle(4);
+    const finger = new Finger(card);
+    let changed = 0;
+    for (let frame = 0; frame < 20; frame += 1) {
+      const { seenAt } = gridTrack(card);
+      await finger.goes(-0.04 * step, 1);
+      if (changed === 0 && drawn(card).includes(name(6))) changed = seenAt;
+    }
+    // By then the day the week was turned from is out of view, and the finger has the other one.
+    expect(changed).toBeGreaterThan(0.85);
+    expect(seen(card, 200)).toEqual([name(6)]);
+    finger.lifts();
+    await card.settle(DONE);
+    expect([open(card), seen(card)]).toEqual(['2026-06-22', [name(6)]]);
   });
 
   it('gives its place to the next one until it sets off, drawn or not', async () => {
@@ -524,7 +616,7 @@ describe('another hand, or none, while it is on its way', () => {
 
   it.each([
     ['on', 0.6, '2026-06-24', 8],
-    ['back', -0.6, '2026-06-22', 6],
+    ['back', -0.6, '2026-06-16', 0],
     ['nowhere', 0.1, '2026-06-23', 7],
   ])('goes %s from the week turned to, whose day has yet to set off', async (_, by, day, nth) => {
     const card = await slid(ONE);

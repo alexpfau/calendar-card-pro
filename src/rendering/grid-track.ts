@@ -172,6 +172,7 @@ export class GridTrack {
   private _stroke: Stroke | null = null;
   /** Where the days were as the first finger came down, and the day they were for. */
   private _from = 0;
+  private _took = 0;
   private _down = 0;
   /** Whether the fingers on the days are a press's, which holds an event, until the last one lifts. */
   private _isPressed = false;
@@ -210,6 +211,22 @@ export class GridTrack {
     const was = slide && placeAt(slide.legs, Math.max(0, this._time - LAGS)) + slide.by;
     const all = [this._shift, this._px, was ?? this._px].map((px) => this._base + px / this._step);
     return [Math.min(...all), Math.max(...all)];
+  }
+
+  /** Where they are seen by now, which a hand may be ahead of. */
+  get seenAt(): number {
+    return this._seenAt(performance.now());
+  }
+
+  /** Where they were seen as a hand took them. */
+  get took(): number {
+    return this._took;
+  }
+
+  private _seenAt(time: number): number {
+    const slide = this._slide;
+    const px = slide ? placeAt(slide.legs, Math.max(0, time - slide.began)) + slide.by : this._px;
+    return this._step > 0 ? this._base + px / this._step : this._goal;
   }
 
   /** The day the strip is laid out for. */
@@ -700,6 +717,8 @@ export class GridTrack {
     if (isFirst) {
       this._isPressed = false;
       this._host.touches?.();
+      // A busy page hears of a finger long after it came down, on what was in view then.
+      this._took = this._seenAt(Math.min(ev.timeStamp, performance.now()));
       this._catch();
       clearTimeout(this._quiet);
       // A wheel it comes down on leaves them for the day it would have by itself.
@@ -833,6 +852,7 @@ export class GridTrack {
     if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
     ev.preventDefault();
     this._host.wheels?.();
+    if (!this._hand) this._took = this.seenAt;
     this._catch();
     this._hand = true;
     this._put(this._px + by);

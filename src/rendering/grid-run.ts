@@ -48,6 +48,11 @@ const LAID = 64;
 const SPARE = 1;
 const MORE = 3;
 
+/** From how much of it in view on a day that a week's turn leaves is the one a finger pulls back to. */
+const MOSTLY = 0.5;
+/** Up to how much of it in view that day is as good as out. */
+const EDGE = 0.1;
+
 /**
  * How long the days stand, in milliseconds, before what lies farther beside them than they need is let go: a
  * draw at once would be in the way of the next swipe.
@@ -179,9 +184,12 @@ export class GridRun {
         { from, down, at, speed, way, step: this._step, count: this._count },
         (start, direction) => this._turnedFrom(start, direction),
       );
+      if (this._isLeft) this._unkeep(from);
       if (!this._isWeekDue) return day;
-      // From the day of the week turned to, which has yet to set off.
-      return day === from ? this._due! : this._turnedFrom(this._due!, day < from ? -1 : 1);
+      // From the day of the week turned to, which has yet to set off; or back to the one in view.
+      if (day === from) return this._due!;
+      const turn = day < from ? -1 : 1;
+      return turn === Math.sign(this._due! - from) ? this._turnedFrom(this._due!, turn) : from;
     },
     slide: (day, ms, speed) => this._goTo(day, { ms, speed }),
   });
@@ -584,7 +592,10 @@ export class GridRun {
   /** The days that may come first in view with what is drawn. */
   private get _reach(): Span {
     const [from, until] = this._there ?? [this._rests, this._rests + this._count];
-    return [from, Math.max(from, until - this._count)];
+    const last = Math.max(from, until - this._count);
+    if (!this._isLeft) return [from, last];
+    const { goal } = this._track;
+    return this._side < 0 ? [Math.max(from, goal), last] : [from, Math.min(last, goal)];
   }
 
   /**
@@ -839,9 +850,29 @@ export class GridRun {
     return [rests - beside, rests + count + beside];
   }
 
+  /** On which side of the day they go to the one is that a week's turn leaves. */
+  private get _side(): -1 | 0 | 1 {
+    const { goal } = this._track;
+    if (this._kept.has(goal - 1)) return -1;
+    return this._kept.has(goal + 1) ? 1 : 0;
+  }
+
+  /**
+   * Whether a hand took the days with little of that one in view. It goes to the day the calendar has on that
+   * side then, which takes the place once the other is out. Until then it goes no farther that way: nothing
+   * changes under it.
+   */
+  private get _isLeft(): boolean {
+    const { _side: side } = this;
+    if (side === 0 || this._isWeekDue) return false;
+    return 1 - Math.abs(this._track.goal + side - this._track.took) < MOSTLY;
+  }
+
   /** Hears where a hand has the days. */
   private _moved(at: number): void {
     if (!this._strip) return;
+    const { goal, seenAt } = this._track;
+    if (this._isLeft && (seenAt - goal) * this._side <= EDGE) this._unkeep(goal);
     if (at !== this._heard) this._onward = at < this._heard ? -1 : 1;
     this._heard = at;
     // The week is where it was turned to already, where that is ahead of them.
