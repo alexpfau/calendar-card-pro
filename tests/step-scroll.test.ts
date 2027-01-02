@@ -357,13 +357,33 @@ it('ends what a finger left the list with as a step takes it somewhere, and only
     made.length = 0;
     end();
     await vi.advanceTimersByTimeAsync(20);
-    expect(made.length).toBeGreaterThan(0);
-    expect(area.style.overflow).toBe('');
+    expect(area.style.overflow).toBe('hidden');
     await vi.advanceTimersByTimeAsync(1000);
+    expect(area.style.overflow).toBe('');
     made.length = 0;
     end();
     await vi.advanceTimersByTimeAsync(1000);
     expect(made).toEqual([]);
   }
+
+  // A page too busy to hear of the finger before it is gone hears of what it left the list with all the same.
+  scroll.watch(area);
+  touch('touchstart');
+  touch('touchend');
+  await run(5, 10);
+  scroll.step(area, 1);
+  expect(area.style.overflow).toBe('hidden');
+  await vi.advanceTimersByTimeAsync(1000);
+
+  // A list let go of in the middle of that can be scrolled again, whatever list comes after it.
+  touch('touchstart');
+  await run(20, 4);
+  touch('touchend');
+  scroll.leave();
+  const next = document.body.appendChild(document.createElement('div'));
+  scroll.watch(next);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(area.style.overflow).toBe('');
+  next.remove();
   area.remove();
 });

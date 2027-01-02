@@ -135,6 +135,8 @@ export class Landing {
   private _owes = false;
   /** Whether a finger is on the box, and whether what moves is what one left it with. */
   private _isTouched = false;
+  /** Whether a finger was on it since the card last let go of it. */
+  private _wasTouched = false;
   /** Where the last reading of a fling's speed would have had it rest. */
   private _leads: number | undefined;
   /** Which way it moved last. */
@@ -200,6 +202,7 @@ export class Landing {
       if (moved) this._sample(performance.now());
     }
     this._isTouched = isDown;
+    this._wasTouched = true;
     // A movement read as it lifts counts as one heard of before, whichever the browser tells of first.
     this._isFlung = !isDown && (this._heard || moved);
     if (isDown) {
@@ -242,18 +245,18 @@ export class Landing {
 
   /** Lets go of the box, as it leaves the page or something else comes in it, which no fling is to move. */
   leave(): void {
-    this._endFling();
-    this._release?.();
+    if (this._runsOn) this._brake();
+    else this._release?.();
     this.stop();
-    this._isTouched = false;
+    this._isTouched = this._wasTouched = false;
   }
 
   /**
-   * The card sends the box somewhere, for a press: what a finger left it with ends first, which would carry
-   * it on from wherever it is put. Nothing is done to a box that none moves.
+   * The card sends the box somewhere, for a press: what a finger left it with ends first, which Safari on a
+   * phone goes on with from wherever it is put. Nothing is done to a box that stands.
    */
   sent(): void {
-    this._endFling();
+    if (this._runsOn) this._brake();
     this.stop();
   }
 
@@ -353,9 +356,8 @@ export class Landing {
     box.style.overflow = 'hidden';
     if (box.scrollLeft !== left) box.scrollLeft = left;
     if (box.scrollTop !== top) box.scrollTop = top;
-    const until = setTimeout(() => this._release?.(), LANDING.brake);
-    this._release = () => {
-      this._release = null;
+    const release = () => {
+      if (this._release === release) this._release = null;
       clearTimeout(until);
       const [left, top] = [box.scrollLeft, box.scrollTop];
       box.style.removeProperty('overflow');
@@ -363,16 +365,16 @@ export class Landing {
       if (box.scrollLeft !== left) box.scrollLeft = left;
       if (box.scrollTop !== top) box.scrollTop = top;
     };
+    const until = setTimeout(release, LANDING.brake);
+    this._release = release;
   }
 
   /**
-   * Ends a fling at once, for a box that goes on being scrolled: Safari on a phone lets go of one for good that
-   * can't be for a moment, and of none for being put anywhere.
+   * Whether what a finger left the box with may still move it. A page too busy to tell of a movement until
+   * the finger was gone never took it for a fling, so one still heard of counts as well.
    */
-  private _endFling(): void {
-    if (!this._isFlung) return;
-    this._brake();
-    this._release?.();
+  private get _runsOn(): boolean {
+    return !this._isTouched && (this._isFlung || (this._wasTouched && this._owes));
   }
 
   /**
