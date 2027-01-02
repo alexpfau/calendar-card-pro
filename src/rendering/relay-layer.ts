@@ -159,30 +159,32 @@ const isScrolled = (el: HTMLElement): boolean =>
 
 const childrenOf = (el: Element) => [...(el.children as HTMLCollectionOf<HTMLElement>)];
 
-/** The tracks an element has of the grid around it, in pixels, from the one it starts in. */
+/** The tracks an element has of a grid around it, in pixels, from the one it starts in. */
 function tracksOf(el: HTMLElement): Partial<CSSStyleDeclaration> | undefined {
-  const own = getComputedStyle(el);
   const isShared = (tracks: string) => /^subgrid\b/.test(tracks);
-  const [columns, rows] = [own.gridTemplateColumns, own.gridTemplateRows].map(isShared);
-  if (!columns && !rows) return undefined;
-  const grid = getComputedStyle(el.parentElement!);
-  const from = (tracks: string, start: string) =>
-    tracks
+  const along = (
+    template: 'gridTemplateColumns' | 'gridTemplateRows',
+    begins: 'gridColumnStart' | 'gridRowStart',
+    gap: 'columnGap' | 'rowGap',
+  ): Partial<CSSStyleDeclaration> | undefined => {
+    let grid = getComputedStyle(el);
+    if (!isShared(grid[template])) return undefined;
+    let start = 0;
+    // The grid right around it may share its own, as a day among those that scroll on does.
+    for (let at = el; isShared(grid[template]) && at.parentElement; at = at.parentElement) {
+      start += Math.max(1, Number(grid[begins]) || 1) - 1;
+      grid = getComputedStyle(at.parentElement);
+    }
+    const tracks = grid[template]
       .replace(/\[[^\]]*\]/g, '')
       .trim()
       .split(/\s+/)
-      .slice(Math.max(1, Number(start) || 1) - 1)
-      .join(' ');
-  return {
-    ...(columns && {
-      gridTemplateColumns: from(grid.gridTemplateColumns, own.gridColumnStart),
-      columnGap: grid.columnGap,
-    }),
-    ...(rows && {
-      gridTemplateRows: from(grid.gridTemplateRows, own.gridRowStart),
-      rowGap: grid.rowGap,
-    }),
+      .slice(start);
+    return { [template]: tracks.join(' '), [gap]: grid[gap] };
   };
+  const columns = along('gridTemplateColumns', 'gridColumnStart', 'columnGap');
+  const rows = along('gridTemplateRows', 'gridRowStart', 'rowGap');
+  return columns || rows ? { ...columns, ...rows } : undefined;
 }
 
 /** What of an element shows, with what of it cuts off the rest. */

@@ -159,9 +159,9 @@ agenda:
 ::: details What It Does in Each Layout
 
 - **List, Column List and Summary** go on through the days. With `event_order: latest_first`, `skip_first_events` or a
-  compact limit, the card's or a calendar's and however high, they keep pages, as these count from a page's first day. So do a List with
-  [lanes](/features/lanes) and a Column List without the toolbar's
-  [date navigation](/features/header-toolbar#paging-through-dates).
+  compact limit, the card's or a calendar's and however high, they keep pages, as these count from a page's first day. So does a Column
+  List without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates). A List with
+  [lanes](/features/lanes) goes on as one without.
 - **[Month](/features/month-view)**: Weeks go on through the weeks, and the Day List through the days. Full Month turns by month.
 - **[Year](/features/year-view#all-twelve-months-at-once)**: the Planner goes on through the months; `off` shows one year at a
   time. Month Columns and Dates don't use it.

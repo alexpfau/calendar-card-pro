@@ -14029,7 +14029,9 @@ class CalendarCardPro extends LitElement {
       this._daysHidden
         ? undefined
         : daysRun
-          ? 'summary'
+          ? daysRun.hasLanes
+            ? 'lanes'
+            : 'summary'
           : this._gridRun.slides
             ? 'slide'
             : this._listColumns?.runs
@@ -14109,7 +14111,10 @@ class CalendarCardPro extends LitElement {
     });
     const onlyMoved = this._onlyMoved;
     this._onlyMoved = true;
+    const lanes = this._lanes.lanesInList();
+    const laned = lanes && { ...lanes, heads: this._lanes.tellFailures(lanes.heads) };
     if (this._daysRun?.runs) {
+      const areLines = ViewConfig.summaryLines(this.config) !== undefined;
       return this._daysRun.draw((drawn) => this._ringDays(drawn), {
         config: this.effectiveConfig,
         language: this.effectiveLanguage,
@@ -14117,9 +14122,9 @@ class CalendarCardPro extends LitElement {
         eventsTappable: this._eventsActivatable,
         dayAdd,
         headingMonth: headingMonth(),
-        ...(ViewConfig.summaryLines(this.config) === undefined
-          ? { weather: this.weatherForecasts }
-          : { summary: this._summaryItems }),
+        ...(areLines
+          ? { summary: this._summaryItems }
+          : { weather: this.weatherForecasts, lanes: laned }),
         failed,
         onlyMoved,
       });
@@ -14150,7 +14155,6 @@ class CalendarCardPro extends LitElement {
         failed,
       });
     }
-    const lanes = this._lanes.lanesInList();
     return Render.renderGroupedEvents(
       days,
       this.effectiveConfig,
@@ -14160,7 +14164,7 @@ class CalendarCardPro extends LitElement {
       this._eventsActivatable,
       dayAdd,
       headingMonth(),
-      lanes && { ...lanes, heads: this._lanes.tellFailures(lanes.heads) },
+      laned,
       this._summaryDays(days),
     );
   }

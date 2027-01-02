@@ -2143,6 +2143,8 @@ describe('card stylesheet', () => {
         `${under}.column-grid[data-pinned] > .lane-band`,
         `${under}.column-grid[data-pinned] > .lane-corner`,
         `${under}.lane-heads[data-pinned]`,
+        // And while a turn takes the days of a List through under them.
+        '.days-run[data-turns] > .lane-heads',
         `${under}.month-container:not(.month-narrow) > .month-weekdays[data-pinned]`,
         '.month-days-day[data-pinned] .month-day-list-heading',
         `${beside}.grid-axis`,
