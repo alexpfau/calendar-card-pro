@@ -1336,7 +1336,11 @@ arrives, takes the renderer's own path, untouched.
   meeting it, and stepping back 5px from a ring with keyboard focus. No measuring: the ring is the
   segments' CSS anchor (`--todo-day-ring`), so the line meets it alike above and below whatever the
   font's metrics, `--day-line-ring-gap` its gap, and where anchors are not read the ring's em box
-  stands in; every other length is the bar's inset and width. The leaves hand each event row where it starts
+  stands in; every other length is the bar's inset and width. WebKit leaves it to the page to move what
+  holds an anchor, and a busy page lets it stand and then jump, so what slides, a page that arrives and
+  one that springs back go without the anchors for as long as they move (`utils/moving.ts`). They have to be
+  gone from the layout before the motion starts, and
+  `tests/sheet-slide.test.ts` names every file that animates something. The leaves hand each event row where it starts
   or ends a run of events (`EventRun`), which a tinted event rounds there. Where the layout tints
   its events the card adds `.day-stems` beside `.day-line`, and `.events-tinted`, which every card
   whose List or Columns events are tinted carries; on a Month

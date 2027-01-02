@@ -21,6 +21,7 @@ import * as FormatUtils from '../utils/format';
 import { FRAME, Lateness } from '../utils/lateness';
 import { prefersReducedMotion } from '../utils/media';
 import { FOLLOW, TRACK_WEEKS, WEEKS_DRAWN } from '../utils/month-follow';
+import { movesWithout } from '../utils/moving';
 import { watchSizes } from '../utils/rests';
 import * as Zone from '../utils/zone';
 
@@ -770,7 +771,7 @@ export class MonthTrack {
       { transform: 'none' },
     ];
     if (before.ms > 0) frames.unshift({ transform: this._line.shift(comes), easing: 'linear' });
-    const slide = weeks.animate(frames, { duration, fill: GLIDE.fill });
+    const slide = movesWithout(weeks, () => weeks.animate(frames, { duration, fill: GLIDE.fill }));
     // The wait is from now on. Any other slide is left to begin with its first picture.
     if (before.ms > 0) slide.startTime = performance.now();
     this._slide = slide;

@@ -7,6 +7,7 @@
  */
 
 import { type Leg, bent, betweenFrames, framesOf, lasts, placeAt, speedAt } from './slide-path';
+import { dropAnchors, giveAnchors } from '../utils/moving';
 
 /** How long a turn takes, in milliseconds, and how fast it sets off, by its average speed (`carried`). */
 export const TURN = { ms: 320, pace: 0.6 } as const;
@@ -80,7 +81,10 @@ export class SheetSlide {
     // Its layer is painted where it is before anything moves, or the first of the way would go unseen.
     el.style.transform = this._at(part, this._gone(0));
     el.style.willChange = 'transform';
-    if (this._legs.length > 0) this._play(el, part);
+    const hadAnchors = dropAnchors(el);
+    if (this._legs.length === 0) return;
+    if (hadAnchors) void el.offsetHeight;
+    this._play(el, part);
   }
 
   /** Has something go along no longer. */
@@ -204,6 +208,7 @@ export class SheetSlide {
 
 /** Leaves something where it is laid out. */
 function letGo(el: HTMLElement): void {
+  giveAnchors(el);
   for (const name of ['transform', 'will-change']) el.style.removeProperty(name);
   if (!el.getAttribute('style')) el.removeAttribute('style');
 }
