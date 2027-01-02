@@ -2143,6 +2143,8 @@ describe('card stylesheet', () => {
         `${under}.column-grid[data-pinned] > .lane-band`,
         `${under}.column-grid[data-pinned] > .lane-corner`,
         `${under}.lane-heads[data-pinned]`,
+        // And while a turn takes the days of a List through under them.
+        '.days-run[data-turns] > .lane-heads',
         `${under}.month-container:not(.month-narrow) > .month-weekdays[data-pinned]`,
         '.month-days-day[data-pinned] .month-day-list-heading',
         `${beside}.grid-axis`,
@@ -2510,6 +2512,23 @@ describe('card stylesheet', () => {
       for (const part of ['.grid-event', '.grid-event-backdrop']) {
         expect(declared(`.grid-new-event[data-lifted] > ${part}`, 'z-index'), part).toBe('3');
       }
+    });
+
+    it('rings whatever a press in Grid holds in its own color, and says its time one way', () => {
+      // An event, a banner, and a to-do's marker or pill, which comes as .grid-carried: one rule.
+      const ring = cardStyles.cssText.match(
+        /\.grid-new-event\[data-lifted\] > :is\(\.grid-event, \.grid-banner\),\s*\.grid-new-event\[data-lifted\] \.grid-carried \{\s*box-shadow: 0 0 0 1px var\(--calendar-card-state-color\);/,
+      );
+      expect(ring).not.toBeNull();
+      expect(
+        declared('.grid-new-event[data-lifted] > .grid-event', '--calendar-card-state-color'),
+      ).toBe('var(--calendar-card-event-accent-bar-color)');
+      const after = '.grid-new-event[data-lifted] > .grid-event[data-untimed] .summary-row::after';
+      expect(declared(after, 'color')).toBe('var(--calendar-card-color-time)');
+      expect(declared('.grid-new-event[data-lifted] .grid-carried::after', 'content')).toBe(
+        "'· ' var(--calendar-card-grid-carried-time)",
+      );
+      expect(declared('.grid-new-event[data-lifted] .grid-carried::after', 'flex')).toBe('none');
     });
 
     it('draws none of the now indicator under the pinned rows, whatever their ground', () => {

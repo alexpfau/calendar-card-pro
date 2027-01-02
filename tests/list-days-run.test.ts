@@ -93,6 +93,8 @@ const hass = () => ({
     asked.push(keyOf(day));
     if (held) await held;
     if (late && keyOf(day) > '2026-06-19') await late;
+    // Somebody with a lane and nothing in it.
+    if (size.heads > 0 && path.includes('calendar.ben')) return [];
     if (fails(path.match(/calendar\.\w+/)![0], keyOf(day))) throw new Error('no answer');
     const events: unknown[] = trips
       .filter(([first, end]) => end > keyOf(day) && first < keyOf(to))
@@ -166,6 +168,15 @@ const area = (card: Card) => root(card).querySelector<HTMLElement>('.content-con
 const runs = (card: Card) => haCard(card).matches('.days-run-on');
 const parts = (card: Card) => [...area(card).querySelectorAll<HTMLElement>('.days-part')];
 const back = (card: Card) => root(card).querySelector<HTMLElement>('.days-run-back button');
+
+/** A List with a lane for Anna and one for Ben. */
+const LANES = {
+  agenda: { list: { lanes: true } },
+  profiles: ['Anna', 'Ben'].map((name) => ({
+    name,
+    calendars: [`calendar.${name.toLowerCase()}`],
+  })),
+};
 
 /** Somebody's finger or pointer comes to the card. */
 async function come(card: Card): Promise<void> {
@@ -546,6 +557,76 @@ describe('a List in a height it is given', () => {
       const names = said(card);
       expect(new Set(names.map((each) => each.slice(6))).size).toBe(names.length);
     });
+  });
+});
+
+describe('a List with lanes', () => {
+  const lanes = async (own: More = {}): Promise<Card> => {
+    size.heads = 60;
+    const card = await mount({ ...LANES, ...own, agenda: { ...LANES.agenda, ...own.agenda } });
+    await come(card);
+    return card;
+  };
+
+  const heads = (card: Card) => area(card).querySelectorAll('.days-run > .lane-heads');
+
+  it('goes on either way, each day under the lanes’ names, which are there once', async () => {
+    const card = await lanes();
+    expect(runs(card)).toBe(true);
+    expect(heads(card)).toHaveLength(1);
+    expect(heads(card)[0].textContent).toMatch(/Anna[^]*Ben/);
+    expect(inView(card)['2026-06-17']).toBe(60);
+    await turn(card, 2);
+    const [next] = Object.entries(inView(card)).find(([, top]) => top >= 60)!;
+    expect(next > '2026-06-20').toBe(true);
+    expect(inView(card)[next]).toBe(60);
+    await turn(card, 0);
+    expect(inView(card)['2026-06-17']).toBe(60);
+    await scroll(card, -200);
+    expect(Object.keys(inView(card))[0] < '2026-06-17').toBe(true);
+    expect(heads(card)).toHaveLength(1);
+  });
+
+  it('keeps pages where the names would take too much of a low card to stay over them', async () => {
+    size.area = 80;
+    expect(runs(await lanes({ toolbar: { show: true, navigation: true } }))).toBe(false);
+    document.body.replaceChildren();
+    size.area = 100;
+    expect(runs(await lanes({ toolbar: { show: true, navigation: true } }))).toBe(true);
+  });
+
+  it('draws each day in a part that takes the tracks of them all, its rule over it', async () => {
+    const card = await lanes();
+    for (const part of parts(card)) {
+      expect(part.matches('.lane-matrix')).toBe(true);
+      expect(part.lastElementChild!.matches('.lane-day')).toBe(true);
+      expect(part.querySelectorAll('.lane-cell')).toHaveLength(2);
+    }
+    expect(parts(card)[1].firstElementChild!.matches('.separator')).toBe(true);
+  });
+
+  it('has the names and the lines between the lanes stand while a turn takes the days along', async () => {
+    recordArrivals();
+    const card = await lanes();
+    const run = area(card).querySelector<HTMLElement>('.days-run')!;
+    root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2].click();
+    await settle(card, 60);
+    expect(run.hasAttribute('data-turns')).toBe(true);
+    for (const each of run.querySelectorAll<HTMLElement>('.lane-heads, .lane-rail, .lane-rule')) {
+      expect(each.style.transform).toBe('');
+    }
+    await landed(card);
+    expect(run.hasAttribute('data-turns')).toBe(false);
+  });
+
+  it('is a List like any other once nobody with a lane is shown', async () => {
+    const card = await lanes();
+    card._calendarFilter.showCalendars(['calendar.anna', 'calendar.ben'], false);
+    await settle(card);
+    card._calendarFilter.setAllCalendars(true);
+    await settle(card, 60);
+    expect(heads(card)).toHaveLength(1);
+    expect(inView(card)['2026-06-17']).toBe(60);
   });
 });
 
@@ -986,7 +1067,14 @@ describe('‹ and ›', () => {
   async function open(mode: string, px: number, count: number): Promise<Card> {
     widen(px);
     if (mode === 'summary') Object.assign(size, { row: 0, line: 30 });
-    const card = await mount({ days_to_show: count, agenda: { mode, summary: { lines: 0 } } });
+    // As much room under the lanes' names as without.
+    if (mode === 'lanes' && size.heads === 0) {
+      Object.assign(size, { heads: 60, area: size.area + 60 });
+    }
+    const card = await mount({
+      days_to_show: count,
+      ...(mode === 'lanes' ? LANES : { agenda: { mode, summary: { lines: 0 } } }),
+    });
     await come(card);
     return card;
   }
@@ -1000,7 +1088,7 @@ describe('‹ and ›', () => {
     return parts(card).flatMap((part) =>
       [...part.querySelectorAll(rows)].flatMap((row, at) => {
         const { top, bottom } = row.getBoundingClientRect();
-        const isIn = top >= -1 && bottom <= size.area - size.under + 1;
+        const isIn = top >= size.heads - 1 && bottom <= size.area - size.under + 1;
         return isIn ? [`${part.dataset.day} ${at + 1}`] : [];
       }),
     );
@@ -1021,8 +1109,10 @@ describe('‹ and ›', () => {
   const PLACES = [
     ['list', 390],
     ['summary', 390],
+    ['lanes', 390],
     ['list', 1000],
     ['summary', 1000],
+    ['lanes', 1000],
   ] as const;
   // Each way is a test of its own: both in one took a slow runner of CI's to the time limit.
 
@@ -1105,7 +1195,7 @@ describe('‹ and ›', () => {
   it.each(PLACES)('pass over no day that was empty before: %s, %i', async (mode, px) => {
     many = () => 1;
     // Seven or eight days to the pixel, so that none after them is drawn.
-    size.area = mode === 'list' ? 398 : 296;
+    size.area = mode === 'summary' ? 296 : 398;
     const last = lastOf(whole(await open(mode, px, 1))).slice(0, 10);
     const next = new Date(`${last}T12:00`);
     next.setDate(next.getDate() + 1);
@@ -1908,8 +1998,6 @@ describe('a card without a toolbar', () => {
 });
 
 describe('a List that keeps pages', () => {
-  const laneOf = (name: string) => ({ name, calendars: ['calendar.anna'] });
-
   it('does in a panel as tall as its days, and goes on in one it fills by itself', async () => {
     const inPanel = (height?: string) =>
       mount({ card_height: height }, (made) => (made.layout = 'panel'));
@@ -1927,7 +2015,6 @@ describe('a List that keeps pages', () => {
     ['`off`', { scroll: 'off' }],
     ['events skipped', { skip_first_events: 1 }],
     ['the latest day first', { event_order: 'latest_first' }],
-    ['lanes', { agenda: { list: { lanes: true } }, profiles: ['Anna', 'Ben'].map(laneOf) }],
     ['as many days while compact as a page has', { agenda: { compact_days_to_show: 4 } }],
     ['more days while compact than that', { agenda: { compact_days_to_show: 9 } }],
     [

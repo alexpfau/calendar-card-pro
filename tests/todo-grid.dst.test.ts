@@ -206,15 +206,17 @@ describe(`Grid’s to-dos across a clock change in ${ZONE}`, () => {
           marker.parentElement!.style.getPropertyValue('--calendar-card-grid-block-top'),
         ).toFixed(3),
       ]);
-      // 15:00 and the next day's 08:00, by the wall clock the grid's hours run on.
+      // 09:30, 15:00 and the next day's 08:00, by the wall clock the grid's hours run on.
       expect(markers).toEqual([
+        ['0', 'Set the table', (((9 * 60 + 30 - 420) / 900) * 100).toFixed(3)],
         ['0', 'Feed the cat', (((15 * 60 - 420) / 900) * 100).toFixed(3)],
         ['1', 'Take out the bins', (((8 * 60 - 420) / 900) * 100).toFixed(3)],
       ]);
-      // 09:30 lies over Breakfast: counted in the day's "+N more", never drawn over it.
-      expect($$(card, '.grid-more').map((more) => more.textContent?.replace(/\s+/g, ''))).toEqual([
-        '+1more',
-      ]);
+      // 09:30 falls inside Breakfast, by that clock too, and lies over it (backlog item 1160).
+      expect(
+        $$(card, '.todo-grid-at[data-raised]').map((marker) => marker.textContent?.trim()),
+      ).toEqual(['Set the table']);
+      expect($$(card, '.grid-more')).toEqual([]);
       expect($$(card, '.todo-grid-mark')).toEqual([]);
     });
   }

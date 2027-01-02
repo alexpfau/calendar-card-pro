@@ -46,7 +46,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 270;
+export const KIT_VERSION = 271;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -690,8 +690,8 @@ export interface TodoGridMove {
   readonly title: string;
   readonly color: string;
   /**
-   * Draws it where a drag has it: a marker for a day's plane, with its time, or a pill for the
-   * all-day band, in the row it was lifted from.
+   * Draws it where a drag has it: a marker for a day's plane, or a pill for the all-day band, in the
+   * row it was lifted from. The card rings it and says its time, as it does an event's.
    *
    * @param at - Where the drag has it, as {@link start}
    * @param column - The day's column of the grid, from 0
@@ -799,11 +799,6 @@ export interface TodoRuntime {
    * never runs its refits (spec §4.4).
    */
   gridMoved?(host: TodoHost): boolean;
-  /**
-   * Grid took away the block of an event being drawn or dragged, outside the card's update: its
-   * to-dos, which stood still while it was drawn, are placed again (spec §4.4).
-   */
-  gridPreviewed?(host: TodoHost): void;
   /** The to-do a press on Grid landed on, where it may drag it (backlog item 1129). */
   gridMove?(host: TodoHost, press: PointerEvent): TodoGridMove | undefined;
   /**

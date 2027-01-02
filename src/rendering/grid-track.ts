@@ -67,7 +67,7 @@ const STAYS = [
 const DAYS = `.slides > :not(${STAYS}), .grid-head > *, .grid-allday-row > :not(.grid-allday-band, .grid-boundary), .grid-allday-band > *`;
 
 /** What a press carries, which is drawn in a day. */
-const HELD = '.grid-day-body .grid-new-event[data-lifted] > *';
+const HELD = '.grid-day-body .grid-new-event[data-carried] > *';
 
 /** What the track tells of itself. */
 export interface GridTrackHost {
