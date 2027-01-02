@@ -739,6 +739,8 @@ export class MonthDays {
   beforeDraw(): void {
     const box = this._place?.box;
     this._stood = box ? (this._isCut(box) ? this._place!.at : box.scrollTop) : null;
+    // Right up to the end of that draw, within which no browser says of a scroll: a finger's goes on after it.
+    queueMicrotask(() => (this._stood = null));
     this._seen = box ? this._wholeIn(box, this._stood!) : [];
     if (box && this._host.parts) put(box.firstElementChild, 'padding-bottom', LEAD_PX);
   }

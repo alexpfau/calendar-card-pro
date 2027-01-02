@@ -245,6 +245,19 @@ describe('a list that is shorter for a moment', () => {
     expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('February 2027');
     expect(under(card, '2027-02-01')).toBe(0);
   });
+
+  it('is a reader’s again as soon as the draw is over', async () => {
+    const card = await mount();
+    const month = card._month as unknown as { beforeDraw(): void; syncMonthDays(): void };
+    const box = list(card);
+    month.beforeDraw();
+    await Promise.resolve();
+    // Momentum, which the browser is still to say so of.
+    box.scrollTop += 130;
+    const at = box.scrollTop;
+    month.syncMonthDays();
+    expect(box.scrollTop).toBe(at);
+  });
 });
 
 describe('another month read', () => {
