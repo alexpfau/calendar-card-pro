@@ -490,6 +490,84 @@ describe('what the passing time alone asks for', () => {
     expect(draw).toHaveBeenCalledTimes(1);
   });
 
+  /** The card in the window. */
+  const inView = () => {
+    const one = card(300);
+    one.area.getBoundingClientRect = () => new DOMRect(0, 300, 400, 300);
+    return one;
+  };
+  const finger = (on: EventTarget, type: string, touches: unknown[]) =>
+    on.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true, composed: true }), { touches }),
+    );
+
+  it.each<[string, (area: HTMLElement) => void]>([
+    [
+      'a list in a card, once the finger is off it',
+      (area) => area.dispatchEvent(new Event('scroll')),
+    ],
+    [
+      'a card under a wheel',
+      (area) => area.dispatchEvent(new Event('wheel', { bubbles: true, composed: true })),
+    ],
+    ['a list beside the cards', () => comesTo(0)],
+  ])('waits for what moves no card: %s', (_what, moves) => {
+    const [{ draw }] = owing();
+    const { area } = inView();
+    finger(area, 'touchstart', [1]);
+    finger(area, 'touchend', []);
+    for (let ms = 0; ms < 10_000; ms += 100) {
+      moves(area);
+      settle(100);
+    }
+    expect(draw).not.toHaveBeenCalled();
+    settle(3000);
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a finger that comes down between the two steps, unless the card is in view', () => {
+    for (const isSeen of [false, true]) {
+      scrolled = 0;
+      const [one] = owing(20_000);
+      while (one.far.rests) settle(10);
+      finger(window, 'touchstart', [1]);
+      if (isSeen) one.box.top = 500;
+      settle(5000);
+      expect(one.draw).toHaveBeenCalledTimes(isSeen ? 1 : 0);
+      // It waits at rest, as any other.
+      expect(one.far.rests).toBe(!isSeen);
+      finger(window, 'touchend', []);
+      settle(3000);
+      expect(one.draw).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('is not kept waiting by what goes back to its place in the one that wakes', () => {
+    const [{ far, draw, area }] = owing();
+    finger(area, 'touchstart', [1]);
+    finger(area, 'touchend', []);
+    while (far.rests) settle(10);
+    area.getBoundingClientRect = () => new DOMRect(0, 9000, 400, 300);
+    settle(30);
+    area.dispatchEvent(new Event('scroll'));
+    settle(40);
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes round to each, on a page of more cards than a minute is enough for', () => {
+    const all = owing(...Array.from({ length: 45 }, (_, at) => 9000 + at * 100));
+    let left: typeof all = [];
+    for (let minute = 0; minute < 5; minute++) {
+      all.forEach(({ draw }) => draw.mockClear());
+      settle(60_000);
+      // None is left out twice running.
+      for (const { draw } of left) expect(draw).toHaveBeenCalled();
+      left = all.filter(({ draw }) => draw.mock.calls.length === 0);
+      expect(left.length).toBeGreaterThan(0);
+      for (const { far, draw } of all) far.putsOff(draw);
+    }
+  });
+
   // Begun at either of the two steps a card takes.
   it.each([0, 60])('waits for the many a scroll has woken, begun %i ms later', (later) => {
     const all = owing(...Array.from({ length: 30 }, (_, at) => 2700 + at * 100));

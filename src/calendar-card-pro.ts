@@ -4230,6 +4230,9 @@ class CalendarCardPro extends LitElement {
 
   private _clockTimerAt: number | null = null;
 
+  /** The local day it was set on. */
+  private _clockTimerDay: string | null = null;
+
   /**
    * One-shot timer for the next local midnight, held while something on the card moves then
    * and nothing else notices; see `_wantsMidnightTimer`.
@@ -7384,21 +7387,20 @@ class CalendarCardPro extends LitElement {
    * @returns Epoch milliseconds
    */
   private _nextClockTextRepaint(now: number): number {
-    const today = new Date(now);
-    // One second past, so the render reads the new day even if the timer fires a little early.
-    // Built from local fields, so a DST night is as long as it really is.
-    const midnight = Zone.at(
-      Zone.year(today),
-      Zone.month(today),
-      Zone.date(today) + 1,
-      0,
-      0,
-      1,
-    ).getTime();
+    const midnight = this._midnightAfter(now);
 
     return this._gridRoom.followsNow || this._drawsMovingClockText(now, midnight)
       ? Math.min(now + Constants.TIMING.CLOCK_TICK_INTERVAL, midnight)
       : midnight;
+  }
+
+  /**
+   * A second past the next local midnight, so a render then reads the new day even if the timer fires a
+   * little early. Built from local fields, so a DST night is as long as it really is.
+   */
+  private _midnightAfter(now: number): number {
+    const today = new Date(now);
+    return Zone.at(Zone.year(today), Zone.month(today), Zone.date(today) + 1, 0, 0, 1).getTime();
   }
 
   /**
@@ -7473,8 +7475,13 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
+    this._setClockTimer(next);
+  }
+
+  private _setClockTimer(next: number): void {
     this._stopClockTimer();
     this._clockTimerAt = next;
+    this._clockTimerDay = FormatUtils.getLocalDateKey(new Date());
     this._clockTimerId = window.setTimeout(() => this._tickClock(), Math.max(0, next - Date.now()));
   }
 
@@ -7594,13 +7601,19 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Repaints for the clock alone. Nothing moves in the grid, so like the now line's tick this
-   * is not a bare request: it refits no block (`_grid.gridDisclosureChanged`).
+   * is not a bare request: it refits no block (`_grid.gridDisclosureChanged`). A card far out of the
+   * window puts it off and sets no timer until it draws, so it waits for midnight here: another day is
+   * drawn wherever the card is.
    */
   private _tickClock(): void {
     Logger.debug(`Clock repaint due ${String(new Date(this._clockTimerAt ?? Date.now()))}`);
     this._clockTimerId = null;
     this._clockTimerAt = null;
-    this._passTime(this._repaintForTime);
+    const isNewDay = this._clockTimerDay !== FormatUtils.getLocalDateKey(new Date());
+    if (isNewDay) this._whenSettled(this._repaintForTime);
+    else if (this._passTime(this._repaintForTime)) {
+      this._setClockTimer(this._midnightAfter(Date.now()));
+    }
   }
 
   private readonly _repaintForTime = (): void => this._repaintInPlace();
@@ -7609,9 +7622,13 @@ class CalendarCardPro extends LitElement {
   /**
    * Draws what the passing time alone changed: once a view on its way has come in, and on a card far out of
    * the window once it comes near. The draw sets the timers again.
+   *
+   * @returns Whether it is put off on such a card
    */
-  private _passTime(draw: () => void): void {
-    if (!this._far.putsOff(draw)) this._whenSettled(draw);
+  private _passTime(draw: () => void): boolean {
+    const isPutOff = this._far.putsOff(draw);
+    if (!isPutOff) this._whenSettled(draw);
+    return isPutOff;
   }
 
   private _isRestDue = false;

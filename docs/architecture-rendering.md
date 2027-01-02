@@ -335,11 +335,13 @@ heading and toolbar stay. Firefox scrolls such a page as well as a short one, an
   text in the card's.
 - **The time passes it by.** A clock, a countdown, a now line and an event that begins or ends ask for a draw with
   `_passTime` or `putsOff`, which a card at rest puts off: all of them waking, drawing and resting again had Safari's
-  page stand for 200 ms at each full minute. They catch up while nobody scrolls (`Page._catchUpIdle`): one card every
-  second and a half, the nearest first, which wakes, draws and rests in a task each. One that a scroll wakes before that
+  page stand for 200 ms at each full minute. They catch up while nobody scrolls, be it the page or a list
+  in a card (`Page._catchUpIdle`): one card every second and a half, those left over from the minute before first, then
+  the nearest. It wakes, draws and rests in a task each, and a finger between the first two stops the second. One that a scroll wakes before that
   draws in a step that wakes no card (`Page._catchUpAhead`), else in the pause after it (`Page._wakeOn`), with a jump at
   once, and always before it is seen. The draw sets their timers again, but for the now line's, which goes on and only
-  notes the day. Midnight's new days, events that arrive, a theme and a configuration still draw it where it is.
+  notes the day, and the clock's, which waits for midnight meanwhile (`_tickClock`). Another day, events that arrive, a
+  theme and a configuration still draw it where it is.
 - **It is as it was.** The scroll positions in it are kept, as Safari has some of them back short of where they were. Its
   height is measured again after the window has another, as a card's height may go by that, and a card as wide as what is
   in it never rests.

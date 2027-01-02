@@ -16,7 +16,7 @@
  * - **A draw** wakes its card first, so nothing is measured without boxes, and its height is the one its
  *   content has. It rests again after. One the passing time alone asks for, a clock or an event's end, is
  *   put off (`FarCard.putsOff`), as all of them at each full minute had Safari's page stand for 200 ms:
- *   until nobody scrolls, one card after the other, or until the card wakes before that.
+ *   until nobody scrolls, one card after the other, or until the card wakes before that. Another day isn't.
  * - **A window of another height** has each measured again, one after the other, as a card's height may go
  *   by it. A font that loads wakes them all.
  * - **Tab, or a search in the page,** wakes them all for a while: both go through what has boxes.
@@ -149,6 +149,8 @@ export class FarCard {
   private _asked = 0;
   /** The draws the passing time asked for since it came to rest. */
   private readonly _owed = new Set<() => void>();
+  /** The minute of the first of them. */
+  since = 0;
   /** When it was last drawn. */
   private _drawn = -Infinity;
   /** Its name at its end, for a screen reader to come to. */
@@ -205,6 +207,7 @@ export class FarCard {
    */
   putsOff(draw: () => void): boolean {
     if (!this.rests) return false;
+    if (this._owed.size === 0) this.since = Math.floor(Date.now() / 60_000);
     this._owed.add(draw);
     page.putOff();
     return true;
@@ -364,6 +367,7 @@ class Page {
   private readonly _cards = new Set<FarCard>();
   private _listens: AbortController | null = null;
   private _heard = new WeakSet<Node>();
+  private readonly _followed = new WeakSet<Node>();
   private _near: IntersectionObserver | null = null;
   private _timer?: ReturnType<typeof setTimeout>;
   /** Until when somebody goes through the page: by key, and with a screen reader. */
@@ -452,21 +456,25 @@ class Page {
     this._idle ??= setTimeout(this._catchUpIdle, CATCHES_UP);
   }
 
+  /** Whether a finger is on the page, or anything in the window was scrolled less than this long ago. */
+  private _isBusy(still: number): boolean {
+    return this._isTouched || this._isPressed || performance.now() - this._movedAt < still;
+  }
+
   /**
-   * Wakes the nearest one the time has changed something on, if the page stands still, and has it draw a moment
-   * later, so that nothing takes the page for long. It rests again as after any draw.
+   * Wakes the next one the time has changed something on, if the page stands still, and has it draw a moment
+   * later, so that nothing takes the page for long. It rests again as after any draw. The nearest goes first,
+   * but for those left over from the minute before: on a page of many a minute isn't enough for all of them.
    */
   private readonly _catchUpIdle = (): void => {
     this._idle = undefined;
     const [next] = [...this._cards]
-      .filter((card) => card.isBehind)
+      .filter((card) => card.isBehind || card.owes)
       .map((card) => ({ card, ...card.away() }))
-      .sort((one, other) => one.now - other.now);
+      .sort((one, other) => one.card.since - other.card.since || one.now - other.now);
     // In a tab nobody sees the clocks stand still, and set out again with it.
     if (!next || document.hidden) return;
-    const isBusy =
-      this._isTouched || this._isPressed || performance.now() - this._movedAt < STOOD_STILL;
-    if (!isBusy && this._paused === undefined) {
+    if (!this._isBusy(STOOD_STILL) && this._paused === undefined) {
       this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, 0);
       next.card.wake();
     }
@@ -504,7 +512,7 @@ class Page {
   }
 
   private readonly _scrolled = (): void => {
-    const now = performance.now();
+    const now = (this._movedAt = performance.now());
     const isHeld = this._isTouched || this._isPressed || now < this._handUntil;
     const speed = this._wakeNear(false, !isHeld);
     clearTimeout(this._alone);
@@ -519,7 +527,6 @@ class Page {
       this._restOne(LEFT_BEHIND, Math.sign(speed));
     }
     if (!speed) return;
-    this._movedAt = now;
     clearTimeout(this._paused);
     this._paused = setTimeout(this._wakeOn, PAUSE, -Math.sign(speed));
   };
@@ -527,19 +534,20 @@ class Page {
   /**
    * Wakes the next one on the side the page went to, and then the one after, each once those awake have drawn
    * what the time changed on them, all in view at once. None rests until the last of them is done, or the two
-   * would go on and on with the same cards.
+   * would go on and on with the same cards. Under a finger, or while a list is scrolled, those out of view are
+   * left for when the page stands still.
    */
   private readonly _wakeOn = (side: number): void => {
     const cards = [...this._cards]
       .map((card) => ({ card, ...card.away() }))
       .sort((one, other) => one.now - other.now);
+    const isBusy = this._isBusy(ONE_BY_ONE);
     const owing = cards.filter(({ card }) => card.owes);
+    const due = owing.filter(({ now }, index) => now === 0 || (index === 0 && !isBusy));
     const next = cards.find((each) => each.card.rests && each.side === side && each.now < WAITING);
-    owing
-      .filter(({ now }, index) => index === 0 || now === 0)
-      .forEach(({ card }) => card.catchUp());
-    if (owing.length === 0) next?.card.wake();
-    if (owing.length > 0 || next) {
+    for (const { card } of due) card.catchUp();
+    if (due.length === 0) next?.card.wake();
+    if (due.length > 0 || next) {
       this._paused = setTimeout(this._wakeOn, ONE_BY_ONE, side);
       return;
     }
@@ -652,19 +660,35 @@ class Page {
     this._wakeAll();
   };
 
-  private readonly _hand = (): void => {
-    this._handUntil = performance.now() + BY_HAND;
+  private readonly _hand = (event: Event): void => {
+    const now = performance.now();
+    this._handUntil = now + BY_HAND;
+    // A key may be Tab, which has them all drawn at once.
+    if (event.type !== 'keydown') this._movedAt = now;
+    for (const root of event.composedPath()) {
+      if (!(root instanceof ShadowRoot) || this._followed.has(root)) continue;
+      this._followed.add(root);
+      // Without the signal, which would keep what a dialog was in.
+      root.addEventListener('scroll', this._stirred, { capture: true, passive: true });
+    }
   };
 
-  private readonly _pointer = ({ type, buttons }: PointerEvent): void => {
+  /** Something was scrolled that may move no card, as a list in one. One out of view only comes back to its place. */
+  private readonly _stirred = ({ target }: Event): void => {
+    const box = target instanceof Element && target.getBoundingClientRect();
+    if (box && box.bottom > 0 && box.top < window.innerHeight) this._movedAt = performance.now();
+  };
+
+  private readonly _pointer = (event: PointerEvent): void => {
+    const { type, buttons } = event;
     if (type === 'pointermove' && (!this._isPressed || buttons > 0)) return;
     this._isPressed = type === 'pointerdown';
-    this._hand();
+    this._hand(event);
   };
 
-  private readonly _finger = ({ touches }: TouchEvent): void => {
-    this._isTouched = touches.length > 0;
-    this._hand();
+  private readonly _finger = (event: TouchEvent): void => {
+    this._isTouched = event.touches.length > 0;
+    this._hand(event);
   };
 
   private readonly _printed = ({ type }: Event): void => {

@@ -205,15 +205,45 @@ describe('a card far out of the window', () => {
     expect(rests(card)).toBe(true);
     expect(draws).not.toHaveBeenCalled();
     window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+    vi.mocked(card.getBoundingClientRect).mockReturnValue(new DOMRect(0, 0, 900, 760));
     (card as unknown as { _far: FarCard })._far.wake();
     await settle(card, 10);
     expect(draws).toHaveBeenCalled();
     // And the time goes on from there.
     draws.mockClear();
-    vi.mocked(card.getBoundingClientRect).mockReturnValue(new DOMRect(0, 0, 900, 760));
     await settle(card, 3_600_000);
     expect(draws).toHaveBeenCalled();
   });
+
+  it.each([
+    ['one that counts down by the minute', true],
+    ['one that waits for midnight alone', false],
+  ])(
+    'is drawn as the day turns, without loading, whatever keeps it back: %s',
+    async (_of, ticks) => {
+      vi.setSystemTime(new Date('2026-11-18T23:57:30Z'));
+      const card = await far({
+        view: 'agenda',
+        agenda: { mode: 'list' },
+        start_date: '2026-11-18',
+      });
+      Object.assign(card, { _drawsMovingClockText: () => ticks });
+      card.requestUpdate();
+      await settle(card, 1000);
+      expect(rests(card)).toBe(true);
+      window.dispatchEvent(Object.assign(new Event('touchstart'), { touches: [1] }));
+      const draws = vi.spyOn(card as unknown as { updated(): void }, 'updated');
+      const loads = vi.spyOn(card as unknown as { updateEvents(): Promise<void> }, 'updateEvents');
+      const putOff = vi.spyOn((card as unknown as { _far: FarCard })._far, 'putsOff');
+      await settle(card, Date.parse('2026-11-19T00:00:00Z') - Date.now());
+      expect(draws).not.toHaveBeenCalled();
+      expect(putOff).toHaveBeenCalledTimes(ticks ? 1 : 0);
+      await settle(card, 2000);
+      expect(draws).toHaveBeenCalled();
+      expect(loads).not.toHaveBeenCalled();
+      window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+    },
+  );
 
   it('comes to rest while Home Assistant goes on telling of what it does not draw', async () => {
     const card = await far();
