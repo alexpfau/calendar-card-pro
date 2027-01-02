@@ -296,14 +296,12 @@ export class Track {
    * Turns a page of the months in view, which it has to be sure of ({@link isSure}).
    *
    * @param by - -1 for back, 1 for on
-   * @param glides - Whether it is scrolled to, rather than there at once
    * @returns Whether there was one to turn to
    */
-  turn(by: -1 | 1, glides = true): boolean {
+  turn(by: -1 | 1): boolean {
     const before = this.first;
     if (this.pageBeside(by) === undefined) return false;
     this._go(this._beside(by));
-    this._glides &&= glides;
     this._isRead ||= this.first !== before;
     return this.first !== before;
   }

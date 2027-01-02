@@ -20,6 +20,9 @@ const SCREEN_LAGS = 80;
 /** How much later than it should it is taken to be over, where the browser says nothing of it. */
 const OVERDUE = 200;
 
+/** How far apart its places are looked at, in milliseconds. */
+const FRAME = 16;
+
 /** After how long it is there on a page that shows nobody a frame, in milliseconds. */
 const UNSEEN = 2000;
 
@@ -147,9 +150,20 @@ export class SheetSlide {
     return this._gone(SCREEN_LAGS);
   }
 
-  /** How far it will have gone by the next frames. */
-  get soon(): number {
-    return this._gone(-SCREEN_LAGS);
+  /** The same by the next frames and a while ago: what the screen shows lies between. */
+  get shows(): readonly [number, number] {
+    const [was, goes] = [this.seen, this._gone(-SCREEN_LAGS)];
+    return [Math.min(was, goes), Math.max(was, goes)];
+  }
+
+  /** The least and the most it will have gone from now on: one turned back goes on for a while first. */
+  get passes(): readonly [number, number] {
+    const gone = [this.seen, this._to];
+    const until = this._legs.length > 0 ? lasts(this._legs) : 0;
+    const now = performance.now() - this._began!;
+    for (let time = now; time < until; time += FRAME)
+      gone.push(placeAt(this._legs, Math.max(0, time)));
+    return [Math.min(...gone), Math.max(...gone)];
   }
 
   /** How far it had gone so long ago. */

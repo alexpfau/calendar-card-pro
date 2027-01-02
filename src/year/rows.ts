@@ -265,9 +265,9 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   }
 
   /** Turns a page, with today in view where that is on it, else the 1st. */
-  override turn(by: -1 | 1, glides = true): void {
+  override turn(by: -1 | 1): void {
     const { first } = this;
-    super.turn(by, glides);
+    super.turn(by);
     if (this.first !== first) this._sideways.bring(this.day);
   }
 

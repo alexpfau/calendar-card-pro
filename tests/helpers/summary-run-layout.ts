@@ -161,6 +161,8 @@ export function layOut(): () => void {
       this.scrollTop = to.top ?? 0;
     },
   });
+  // A slide is over as it sets off where a browser plays none; `recordArrivals` brings one that does.
+  define(any, 'animate', { writable: true, value: undefined });
   const watcher = class {
     private readonly _seen = new Set<Element>();
     constructor(private readonly _hear: (entries: unknown[], self: unknown) => void) {}

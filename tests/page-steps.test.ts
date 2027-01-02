@@ -479,7 +479,7 @@ it('goes on from below and back from above where the page is scrolled through, e
   expect(arrived()).toEqual(['content-container from left']);
 });
 
-it('goes on in its page sideways and at once after a swipe, to where an arrow scrolls', async () => {
+it('scrolls on in its page after a swipe as an arrow does', async () => {
   const arrived = recordArrivals();
   const reference = await mount();
   await press(reference, 1);
@@ -487,20 +487,19 @@ it('goes on in its page sideways and at once after a swipe, to where an arrow sc
   expect(there).toBeGreaterThan(0);
   const card = await mount();
   arrived();
-  const swipe = (to: number) => {
-    swipeAcross(area(card), 300, to);
+  const swipe = async (to: number, other = false) => {
+    swipeAcross(area(card), 300, to, other);
+    expect(area(card).scrollTop).toBe(to < 300 ? 0 : there);
+    await settle(card, 600);
     return area(card).scrollTop;
   };
-  expect(swipe(120)).toBe(there);
-  await settle(card, 300);
-  expect(area(card).scrollTop).toBe(there);
-  expect(arrived().slice(-1)).toEqual(['content-container from right']);
-  expect(swipe(480)).toBe(0);
-  await settle(card, 300);
-  expect(arrived().slice(-1)).toEqual(['content-container from left']);
-  // The next arrow scrolls again, and nothing comes in for it.
-  await press(card, 1);
-  expect([area(card).scrollTop, arrived()]).toEqual([there, []]);
+  expect(await swipe(120)).toBe(there);
+  expect(await swipe(480)).toBe(0);
+  // Nor is it taken from there as another finger lifts before the one that swiped.
+  expect(await swipe(120, true)).toBe(there);
+  expect(await swipe(480)).toBe(0);
+  // Nothing comes in for it.
+  expect(arrived()).toEqual([]);
 });
 
 it('turns at once on a card as tall as its days', async () => {

@@ -160,8 +160,8 @@ export class PageTurn {
 
   /** Lets go of the pages that went which are out of the pane for the rest of the way. */
   private _dropPassed(tall: number): void {
-    const way = [this._slide.seen, this._slide.soon, this._slide.way];
-    const [from, until] = [Math.min(...way), Math.max(...way) + tall];
+    const [from, most] = this._slide.passes;
+    const until = most + tall;
     for (const [holder, high] of this._gone) {
       const at = this._slide.offOf(holder);
       if (at < until && at + high > from) continue;

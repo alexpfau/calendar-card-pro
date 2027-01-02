@@ -228,6 +228,22 @@ describe('a slide of several things', () => {
     vi.unstubAllGlobals();
   });
 
+  it('says what it still passes, which one turned back goes on through for a while', async () => {
+    const slide = new SheetSlide(rested);
+    slide.add(document.body.appendChild(document.createElement('div')));
+    slide.go(1000);
+    await begins();
+    await vi.advanceTimersByTimeAsync(120);
+    slide.go(-1000);
+    const [[least, most], [, shows]] = [slide.passes, slide.shows];
+    expect([slide.way, least]).toEqual([0, 0]);
+    // Past what is on screen by the next frames, and no farther than it was to go.
+    expect(most).toBeGreaterThanOrEqual(shows);
+    expect(most).toBeGreaterThan(300);
+    expect(most).toBeLessThan(1000);
+    slide.end();
+  });
+
   it('sets off as soon where it is asked to go on before it did, and all the way then', async () => {
     const slide = new SheetSlide(rested);
     slide.add(document.body.appendChild(document.createElement('div')));
