@@ -164,6 +164,47 @@ export interface TodoMonthCell {
   readonly items: unknown;
 }
 
+/** A timed to-do for Grid to lay out among its day's events (backlog item 1160). */
+export interface TodoGridMark {
+  /** Its to-do, by its row's key. */
+  readonly key: string;
+  readonly title: string;
+  /** Its minute of the day, inside the drawn hours. */
+  readonly minute: number;
+  /** Its lane's place among the grid's, -1 for the whole day. */
+  readonly lane: number;
+  /** Its marker's height in pixels, as measured or, before that, as estimated. */
+  readonly height: number;
+}
+
+/** The hours Grid draws, as minutes of the day, and its lanes: see {@link TodoGridInput}. */
+export type TodoGridHours = Pick<TodoGridInput, 'startMin' | 'endMin' | 'lanes'>;
+
+/** Every drawn day's timed to-dos, and the scale their heights are measured at. */
+export interface TodoGridMarks {
+  /** By column; undefined where a day holds none in the drawn hours. */
+  readonly days: ReadonlyArray<ReadonlyArray<TodoGridMark> | undefined>;
+  /** Minutes one pixel of the hours stands for. */
+  readonly minutesPerPx: number;
+  /** An hour rule's thickness in pixels, which what starts on a rule is drawn below. */
+  readonly rulePx: number;
+  /** How wide a day is drawn, in pixels; infinite until it is measured. */
+  readonly dayPx: number;
+}
+
+/** Where Grid's layout put a timed to-do. */
+export type TodoGridSpot =
+  | {
+      /** Its marker's place, as {@link TodoGridInput.place} writes one. */
+      readonly style: Readonly<Record<string, string>>;
+      /** Whether it lies over part of an event, whose ground the card draws beneath it. */
+      readonly raised: boolean;
+    }
+  /** Counted in the day's "+N" strip at this place among the day's strips. */
+  | { readonly strip: number }
+  /** In the band: its list has no lane, and the lanes leave it no room across them all. */
+  | { readonly band: true };
+
 /** What Grid tells the leaves about its days (spec §4.4). */
 export interface TodoGridInput {
   /**
@@ -200,6 +241,8 @@ export interface TodoGridInput {
   /** The drawn hours, as minutes of the day. */
   readonly startMin: number;
   readonly endMin: number;
+  /** How many minutes a day's plane is tall: of the whole day where the hours scroll through it. */
+  readonly drawnMin: number;
   /** The lanes each day is divided among, by key, in order; empty for none. */
   readonly lanes: ReadonlyArray<string>;
   /**
@@ -213,12 +256,15 @@ export interface TodoGridInput {
    * nothing at 1 (backlog item 680).
    */
   readonly scaled: (scale: number) => Readonly<Record<string, string>>;
+  /** By column, where each timed to-do in the drawn hours was laid out among the day's events. */
+  readonly spots: ReadonlyArray<ReadonlyMap<string, TodoGridSpot>>;
   /**
-   * Where a timed to-do's marker goes, as an event block starting at its minute would be drawn:
-   * its top and inline edges as a style's declarations by CSS property name, by its day's column,
-   * its minute and its lane's place among `lanes` (-1 for the whole day). The element they are
-   * written on keeps the font of the day's event blocks, so a length in `em` resolves as theirs
-   * does, and declares `--calendar-card-grid-block-min-height`. Undefined outside the drawn hours.
+   * Where a to-do a drag carries goes, across its lane or the whole day, as an event block starting
+   * at its minute would be drawn: its top and inline edges as a style's declarations by CSS property
+   * name, by its day's column, its minute and its lane's place among `lanes` (-1 for the whole day).
+   * The element they are written on keeps the font of the day's event blocks, so a length in `em`
+   * resolves as theirs does, and declares `--calendar-card-grid-block-min-height`. Undefined outside
+   * the drawn hours.
    */
   place(column: number, minute: number, lane: number): Readonly<Record<string, string>> | undefined;
 }
@@ -226,7 +272,7 @@ export interface TodoGridInput {
 /**
  * What Grid draws of its to-dos, each after an existing part of its own, never in one's place:
  * band pills after the banners, today's overdue entry after its header where the band has no row
- * for it, the markers after the day rules.
+ * for it, the markers after the day rules, each where the card laid it out among the events.
  */
 export interface TodoGridParts {
   /** The band rows the to-dos need, the highest used, a "+N more"'s included; 0 for none. */
@@ -253,7 +299,9 @@ export type TodoNarrowMark = { readonly event: number } | { readonly color: stri
 
 /** What the layouts draw a day holding to-dos with. */
 export interface TodoLeaves {
-  /** Grid's to-dos, placed where its events leave room (spec §4.4). */
+  /** The drawn days' timed to-dos, for Grid to lay out among their events. */
+  gridMarks(days: TodoGridInput['days'], hours: TodoGridHours): TodoGridMarks;
+  /** Grid's to-dos, drawn where its layout put them (spec §4.4). */
   grid(input: TodoGridInput): TodoGridParts;
   /** A day's rows, its events among them, in the day's order (spec §4.1). */
   rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;

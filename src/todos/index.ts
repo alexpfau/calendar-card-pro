@@ -463,7 +463,6 @@ export function install(kit: TodoKit): TodoRuntime {
     leaves: calendar.leaves,
     calendarUpdated: calendar.updated,
     gridMoved: calendar.gridMoved,
-    gridPreviewed: calendar.previewed,
     gridMove: calendar.gridMove,
     offersMove: calendar.offersMove,
     panelClosed: calendar.panelClosed,
