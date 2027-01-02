@@ -1021,7 +1021,6 @@ describe('editor: applicability', () => {
       min_lane_width: ['grid', 'list'],
       lanes_fallback: ['list'],
       // Day Cards and Grid stand their days side by side and turn to the next.
-      scroll: ['grid', 'list', 'month'],
       // The line through a day's items: a grid's events sit on its hours and a month's in its
       // cells, with no run of rows to join.
       day_line: ['column', 'list'],

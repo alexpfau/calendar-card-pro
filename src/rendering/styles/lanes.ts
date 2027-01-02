@@ -497,15 +497,18 @@ export const laneStyles: CSSResult = css`
      the days, the lines between lanes over the names, the pinned band over both, the pinned week
      numbers and day headers over the band and a day's overdue entry over its header (Columns'
      band), and the corner over all. */
-  ha-card.days-scroll .column-grid.with-lanes {
+  ha-card.days-scroll .column-grid.with-lanes,
+  ha-card.days-slide .column-grid.with-lanes {
     --calendar-card-lane-gutter-half: calc(0.5 * (var(--calendar-card-column-gap) + 1px));
   }
 
-  ha-card.days-scroll .column-grid.with-lanes > .lane-rail {
+  ha-card.days-scroll .column-grid.with-lanes > .lane-rail,
+  ha-card.days-slide .column-grid.with-lanes > .lane-rail {
     display: none;
   }
 
-  ha-card.days-scroll .column-grid.with-lanes:not(.names-over) > .lane-header {
+  ha-card.days-scroll .column-grid.with-lanes:not(.names-over) > .lane-header,
+  ha-card.days-slide .column-grid.with-lanes:not(.names-over) > .lane-header {
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
@@ -516,7 +519,8 @@ export const laneStyles: CSSResult = css`
     ${PINNED_GROUND}
   }
 
-  ha-card.days-scroll .column-grid.with-lanes > .lane-rule {
+  ha-card.days-scroll .column-grid.with-lanes > .lane-rule,
+  ha-card.days-slide .column-grid.with-lanes > .lane-rule {
     position: relative;
     z-index: 2;
   }
@@ -1167,16 +1171,16 @@ export const laneStyles: CSSResult = css`
       max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
   }
 
-  .column-grid.with-lanes > .day-column:not(:has(~ .day-column)) .column-day-header,
-  .column-grid.with-lanes
+  .column-grid.with-lanes:not(.goes-on) > .day-column:not(:has(~ .day-column)) .column-day-header,
+  .column-grid.with-lanes:not(.goes-on)
     > .day-column:not(:has(~ .day-column))
     > .column-lanes
     > :is(.lane-cell, .lane-across) {
     padding-inline-end: 0;
   }
 
-  .column-grid.names-over > .day-column:not(.day-column ~ *) .column-day-header,
-  .column-grid.names-over
+  .column-grid.names-over:not(.goes-on) > .day-column:not(.day-column ~ *) .column-day-header,
+  .column-grid.names-over:not(.goes-on)
     > .day-column:not(.day-column ~ *)
     > .column-lanes
     > :is(.lane-cell, .lane-across) {
@@ -1190,7 +1194,7 @@ export const laneStyles: CSSResult = css`
     );
   }
 
-  .column-grid.names-over > .column-week-number:not(.column-week-number ~ *) {
+  .column-grid.names-over:not(.goes-on) > .column-week-number:not(.column-week-number ~ *) {
     margin-inline-start: var(--calendar-card-lane-start-room, 0px);
   }
 `;

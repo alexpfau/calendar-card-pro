@@ -2169,6 +2169,7 @@ describe('card stylesheet', () => {
         '.month-day-list-heading',
         '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]',
         'ha-card.days-scroll .column-grid.with-lanes:not(.names-over) > .lane-header',
+        'ha-card.days-slide .column-grid.with-lanes:not(.names-over) > .lane-header',
         '.column-grid.with-lanes > .lane-corner',
         '.lane-matrix-scrolls > .lane-day > .date-column',
         '.lane-matrix-scrolls > .lane-heads > .lane-corner',

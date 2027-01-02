@@ -1,5 +1,5 @@
 /**
- * Grid's days as they move sideways: where they stand, what a finger, a wheel or the card does with them,
+ * Grid's days, and Day Cards, as they move sideways: where they stand, what a finger, a wheel or the card does with them,
  * and the slide that takes them to a day.
  *
  * At rest the days stand by the grid's own layout: the strip begins as many days before the area's start as
@@ -63,6 +63,11 @@ const STAYS = [
   '.grid-boundary',
   '.grid-now-rail',
   '.grid-now-pill-track',
+  '.lane-header',
+  '.lane-band',
+  '.lane-corner',
+  '.lane-rule',
+  '.lane-rail',
 ].join();
 const DAYS = `.slides > :not(${STAYS}), .grid-head > *, .grid-allday-row > :not(.grid-allday-band, .grid-boundary), .grid-allday-band > *`;
 
@@ -282,8 +287,10 @@ export class GridTrack {
    * @param area - The events area
    * @param step - How wide a day is, with the room before it
    * @param isRtl - Whether the days go from right to left
+   * @param isDue - Whether they are to set off once this is painted: each piece has its layer with that, or the
+   *   slide would be under way before the browser is through with them
    */
-  lay(area: HTMLElement, step: number, isRtl = false): void {
+  lay(area: HTMLElement, step: number, isRtl = false, isDue = false): void {
     const sign = isRtl ? -1 : 1;
     const isNew = area !== this._area;
     if (isNew) this._bind(area);
@@ -293,7 +300,7 @@ export class GridTrack {
     if (isNew) this._settle(this._goal);
     this.keep();
     // What was drawn since goes along with the rest.
-    if (this._slide || this._px !== 0 || this._parts.length > 0) this._carry();
+    if (this._slide || this._px !== 0 || this._parts.length > 0 || isDue) this._carry();
   }
 
   /** Has the days stand, or go on, at another width or the other way round, each as far on its way as it was. */
@@ -372,7 +379,7 @@ export class GridTrack {
       this._host.stands(day);
       return;
     }
-    const grid = this._area.querySelector<HTMLElement>('.grid-container.slides');
+    const grid = this._area.querySelector<HTMLElement>('.slides');
     grid?.style.setProperty('margin-inline-start', stripStart(this._host.startOf(day)));
   }
 

@@ -2734,6 +2734,7 @@ class CalendarCardPro extends LitElement {
       },
       monthSwipesDown: () => this._monthSwipesDown,
       gridDaysConfig: () => this._gridDaysConfig(),
+      columnDaysConfig: () => this._columnDaysConfig(),
       daysScroll: () => this._scroll.daysScroll,
       hoursStay: () => this._gridRoom.stay(),
       weekTurn: (from, direction) => this._pages.weekTurn(from, direction),
@@ -2958,7 +2959,8 @@ class CalendarCardPro extends LitElement {
       eventsLoad: () => this.isLoading,
       adoptPage: (day, asked?: boolean) => {
         const adopted = this._pages.adoptPage(day, asked);
-        if (adopted && this.effectiveView === 'list') this._reading.follow();
+        // Days of Agenda that go on, down or sideways, stay as far down as they are.
+        if (adopted && ['list', 'column'].includes(this.effectiveView)) this._reading.follow();
         return adopted;
       },
       pageLoad: (day, days, alone) => this._pages.pageLoad(day, days, alone),
@@ -7677,7 +7679,9 @@ class CalendarCardPro extends LitElement {
 
   /** Draws what Grid left out at first: its hours out of sight, and then the days beside those in view. */
   private _drawUnseen(): void {
-    if (!this.isConnected || this.effectiveView !== 'grid') return;
+    if (!this.isConnected) return;
+    if (this.effectiveView === 'column') this._gridRun.fill();
+    if (this.effectiveView !== 'grid') return;
     this._gridRoom.drawRest();
     if (!this._gridRoom.isBegun) this._gridRun.fill();
   }
@@ -9099,6 +9103,9 @@ class CalendarCardPro extends LitElement {
       this._whenSettled(() => this._drawUnseen());
       this._lanes.settleNotes();
     } else this._gridPast.release();
+    if (calendarShown && this.effectiveView === 'column') {
+      this._whenSettled(() => this._drawUnseen());
+    }
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
@@ -13805,8 +13812,8 @@ class CalendarCardPro extends LitElement {
 
       return this.effectiveView === 'column'
         ? Render.renderColumnGroupedEvents(
-            days,
-            this.effectiveConfig,
+            slid?.days ?? days,
+            slid?.config ?? this.effectiveConfig,
             this.effectiveLanguage,
             this.weatherForecasts,
             this.safeHass,
@@ -13818,6 +13825,8 @@ class CalendarCardPro extends LitElement {
               ? ViewConfig.daysAcross(this._shownFit)
               : 0,
             this._shownFit.namesOver,
+            slid?.strip,
+            this._gridRun.may,
           )
         : this._renderList(days, dayAdd, () => this._headingMonth(toolbarNow()));
     };
@@ -13889,7 +13898,7 @@ class CalendarCardPro extends LitElement {
       const days = ringed.days;
       slid = this._gridRun.draw(
         composed,
-        (config) => this._gridRoom.limited(config),
+        (config) => (this.effectiveView === 'grid' ? this._gridRoom.limited(config) : config),
         (drawn) => Search.ringIn(drawn, ringTarget).days,
       );
       // The band's events, as `sortDayEvents` takes them: all-day ones and timed ones drawn as a banner.
@@ -14224,6 +14233,27 @@ class CalendarCardPro extends LitElement {
     this._gridConfigOnce = { of: this.config, written: this._rawConfig, phone, config };
     return config;
   }
+
+  /** The same for Day Cards, or null where they keep pages: told to, without their empty days or in two rows. */
+  private _columnDaysConfig(): Types.Config | null {
+    const was = this._columnConfigOnce;
+    let config = was?.config;
+    if (!config || was?.of !== this.config || was.written !== this._rawConfig) {
+      config = this._pages.drawnConfig(null, 'column');
+      this._columnConfigOnce = { of: this.config, written: this._rawConfig, config };
+    }
+    const keeps =
+      ViewConfig.scrolling(config.scroll) === 'off' ||
+      !config.show_empty_days ||
+      ViewConfig.stacksDays(this._fitConfig, 'column');
+    return keeps ? null : config;
+  }
+
+  private _columnConfigOnce: {
+    readonly of: Types.Config;
+    readonly written: unknown;
+    readonly config: Types.Config;
+  } | null = null;
 
   private _gridConfigOnce: {
     readonly of: Types.Config;

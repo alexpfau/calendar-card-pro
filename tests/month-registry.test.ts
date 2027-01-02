@@ -102,7 +102,7 @@ describe('the month block', () => {
     );
   });
 
-  it('overrides column’s shared options but the forty-eight it draws nothing for or pins, the bars and `scroll`', () => {
+  it('overrides column’s shared options but the forty-eight it draws nothing for or pins, and the bars', () => {
     const ignored = [
       'height',
       'max_height',
@@ -138,7 +138,7 @@ describe('the month block', () => {
     const month: ReadonlyArray<string> = ViewConfig.MONTH_OVERRIDE_KEYS;
     const column: ReadonlyArray<string> = ViewConfig.COLUMN_OVERRIDE_KEYS;
     expect(column.filter((key) => !month.includes(key)).sort()).toEqual([...ignored].sort());
-    expect(month.filter((key) => !column.includes(key))).toEqual(['multiday_banners', 'scroll']);
+    expect(month.filter((key) => !column.includes(key))).toEqual(['multiday_banners']);
   });
 
   it('is not a view that fits its width by shedding days', () => {
@@ -241,7 +241,6 @@ describe('the options month reads', () => {
       'event_spacing',
       'multiday_banners',
       'open_links',
-      'scroll',
       'show_location_allday',
       'show_now_indicator',
       'show_single_allday_time',

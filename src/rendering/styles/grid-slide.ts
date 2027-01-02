@@ -133,4 +133,54 @@ export const gridSlideStyles: CSSResult = css`
   .slides > .grid-head[data-pinned] {
     z-index: 6;
   }
+
+  /* Day Cards slide the same way. The card's room at either side is theirs to pass through. */
+  ha-card.calendar-card-pro.column-view.days-slide .content-container:has(> .column-grid.slides) {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+
+  /* What lies beside those in view is seen only on its way: next to them it would show in that room. */
+  .column-grid.slides
+    > :is(.day-column, .column-week-number, .column-separator)[aria-hidden='true']:not(
+      [style*='will-change']
+    ) {
+    visibility: hidden;
+  }
+
+  /* As high as the days in view are, and each lane in it: a taller one beside them is cut where they end. */
+  .column-grid.slides:not(.with-lanes) > .day-column[data-beside],
+  .column-grid.slides.with-lanes > .day-column[data-beside] :is(.column-day-header, .lane-cell) {
+    contain: size;
+    align-self: stretch;
+    overflow-y: clip;
+  }
+
+  /* A row over the lanes that only such a day has takes no room yet. */
+  .column-grid.slides > .day-column[data-beside] .lane-shared {
+    padding-block: 0;
+  }
+
+  /* The lanes' names stay at the start, and the days pass under them and the card's room before them. The
+     lines between the lanes and the band are as wide as what is in view. */
+  ha-card.days-slide .column-grid.slides.with-lanes > :is(.lane-band, .lane-rule),
+  .column-grid.slides.names-over > .lane-header {
+    position: sticky;
+    inset-inline-start: 0;
+    justify-self: start;
+    box-sizing: border-box;
+    inline-size: var(--calendar-card-slides-width);
+  }
+
+  .column-grid.slides.names-over > .lane-header > :is(.lane-name, .lane-says) {
+    inset-inline-start: 0;
+  }
+
+  .column-grid.slides:not(.names-over) > :is(.lane-header, .lane-corner) {
+    box-shadow: -16px 0 var(--calendar-card-pinned-ground, transparent);
+  }
+
+  .column-grid.slides.from-right:not(.names-over) > :is(.lane-header, .lane-corner) {
+    box-shadow: 16px 0 var(--calendar-card-pinned-ground, transparent);
+  }
 `;

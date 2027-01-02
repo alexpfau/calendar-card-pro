@@ -1063,7 +1063,8 @@ state on the card and nowhere else.
   dates and the hour axis. What grows with its content, as a card on a phone may, gets its new height at once.
 - **The first picture is a page's.** The strip takes its place once that is painted, with the days on either side in one draw
   (`GridRun.fill`), never while a hand, a move or a press is on it. Each draw is the whole card's, so a day at a time held a page
-  of cards up for seconds. After a turn or a swipe the next page is in the draw it lands with. ‹ and › set off once the days on their way are drawn.
+  of cards up for seconds. After a turn or a swipe the next page is in the draw it lands with. ‹ and › set off once the days on their way are drawn. Each piece of them has its layer
+  with that draw (`isDue` in `GridTrack.lay`), or Safari would still be at it with the slide well under way.
 - **The first day they come to becomes the card's page** as they set off for it (`adoptPage`), once its events are at hand, and
   an opened day is the one open from then on (`OpenedDayController.slidTo`). Until then the page is the
   one before, and what is drawn by the page goes by it. The all-day band has the rows the days in view need, and keeps
@@ -1094,6 +1095,19 @@ state on the card and nowhere else.
   loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
   nothing waits for them, and one that holds nothing says so only where every calendar answered. A calendar that did not
   answer the card for a day is drawn as it answered the week. At another width the row is drawn once to be measured.
+- **Day Cards slide as Grid's days do**, on the same run and the same track (`GridRun._isCards`), drawn by `column.ts` into the
+  same strip. They keep pages with `scroll: 'off'`, without their empty days, in two rows (`_columnDaysConfig` in the card) and
+  while they are wider than it. Four things are their own:
+  - **Nothing is drawn beside them until a finger comes down**, then a day on either side and two more at a time before it gets to
+    them (`CARDS_BESIDE`, `CARDS_MORE`): a day there holds all its events, each laid out as text. As the finger lifts, the slide sets
+    off over what is there, and the rest is drawn once it is on its way. Each day is drawn anew only where what it says changed.
+  - **The card is as high as the days in view** (`GridRun._stretch`). One beside them has `data-beside` and no say in it
+    (`contain: size`), nor in the height of a lane. Under a finger nothing changes. Once it lifts, the days that come count as well as
+    those that go, and those alone once they stand and no finger is on them, so for a swipe the card grows at most once and is lower
+    at most once.
+  - **Lanes** stay as they do while crammed days scroll. The band and the lines between them are as wide as what is in view
+    (`--calendar-card-slides-width`), since the strip is wider than the card.
+  - **What is beside them is hidden at rest**, where it would show in the card's room at its sides, which they slide through.
 - **That week slides as the days do** (`week-slide.ts`), on a track of the same kind (`GridTrack`) on which a place is a week.
   From a touch until it rests, three weeks are drawn over the row's own dates (`WeekPage`), each one layer that is moved and
   faded by one motion; the row's buttons stay under them for focus and a screen reader, and the weekdays over the

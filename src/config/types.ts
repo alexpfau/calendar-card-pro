@@ -648,6 +648,8 @@ export type DayLine = 'auto' | boolean;
 export interface SharedViewOverrides {
   // How many days the view draws. Loaded once, as the longest of the views the card can show.
   days_to_show?: number;
+  /** Whether the days go on past those. In Grid its hours go by it as well (`wholeDay`). */
+  scroll?: Scrolling;
 
   // Day grouping and empty days
   show_empty_days?: boolean;
@@ -787,9 +789,6 @@ export interface ListOverrides extends SharedViewOverrides {
   event_order?: EventOrder;
   skip_first_events?: number;
 
-  /** Whether the days go on past `days_to_show`. Month has it too, and Grid's hours go by it. */
-  scroll?: Scrolling;
-
   // List-row layout.
   date_vertical_alignment?: string;
   today_indicator_position?: string;
@@ -908,9 +907,6 @@ export interface TimeGridOverrides extends SharedViewOverrides {
 
   /** What the grid does once even `min_days_to_show` columns will not fit. */
   min_days_fallback?: ColumnMinDaysFallback;
-
-  /** Whether the hours go on past `start_time` and `end_time` as they are scrolled. */
-  scroll?: Scrolling;
 
   /**
    * First and last moment the axis draws, or on a wide card shows before anyone scrolls it, as
@@ -1181,9 +1177,6 @@ export interface MonthOverrides extends Omit<SharedViewOverrides, MonthIgnoredSh
 
   /** The editor's: the modes viewers can pick (`month → modes`), which the card reads itself. */
   modes?: ReadonlyArray<string>;
-
-  /** Whether Weeks and the Day List go on past the days in view. */
-  scroll?: Scrolling;
 
   /** How many weeks the month draws under `start: week`, 1 to 6. */
   weeks?: number;

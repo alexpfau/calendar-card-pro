@@ -103,6 +103,9 @@ export interface GridStrip {
   readonly inView: number;
   /** How wide a day is, and the hour axis, in pixels. */
   readonly dayPx: number;
+  readonly gapPx: number;
+  /** How wide what is in view is, with what stays before the days. */
+  readonly widthPx: number;
   readonly axisPx: number;
   /** Where the columns begin, in pixels from where the axis does: before it by the days drawn there. */
   readonly startPx: number;
@@ -117,7 +120,8 @@ export interface GridStrip {
 }
 
 /** Where the strip begins, as its style says it: the grid stands out by its inset. */
-export const stripStart = (px: number): string => `calc(${px}px - var(--calendar-card-grid-inset))`;
+export const stripStart = (px: number): string =>
+  `calc(${px}px - var(--calendar-card-grid-inset, 0px))`;
 
 /**
  * Split a day's events into the band and the body.

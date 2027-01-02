@@ -1581,7 +1581,6 @@
   "scope.column_grid_list_only.days_to_show": "Gilt für jedes Layout außer dem Monat, der immer sechs ganze Wochen zeigt.",
   "scope.column_grid_list_only.show_empty_days": "Gilt für jedes Layout außer dem Monat, der immer jeden Tag seiner Wochen zeichnet.",
   "scope.grid_month_only": "Gilt für das Zeitraster und das Monatslayout.",
-  "scope.grid_list_month_only": "Gilt für jedes Layout außer „Tageskarten“.",
   "scope.month_year_only": "Gilt für das Monats- und das Jahreslayout.",
   "scope.grid_list_only": "Gilt für das Listenlayout und das Zeitraster.",
   "scope.list_only": "Gilt für das Listenlayout, das diese Karte auch auf schmalen Bildschirmen verwendet.",

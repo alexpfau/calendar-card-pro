@@ -167,7 +167,7 @@ src/
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
-│   ├── grid-run.ts               # Grid's days as they slide sideways: which are drawn, and the page that follows
+│   ├── grid-run.ts               # Grid's days and Day Cards as they slide sideways: which are drawn, and the page that follows
 │   ├── grid-track.ts             # Where they stand, what a finger does with them, and the slide that takes them on
 │   ├── slide-path.ts             # The way they go, which is bent while the browser plays it
 │   ├── hours-shift.ts            # The hours under them as the room over the hours changes
