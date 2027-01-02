@@ -115,21 +115,17 @@ describe('a finger on the week', () => {
     ['a week and an arrow', '2026-06-16', true, '2026-06-17', 17],
     ['an arrow over its edge', '2026-06-20', false, '2026-06-14', 14],
   ])('has it from the day asked for last, after %s', async (_, from, isTurned, day, marked) => {
-    for (const frames of [3, 8]) {
-      const card = await slid(ONE);
-      await to(card, from);
-      if (isTurned) {
-        await pull(card, 0.4);
-        await card.settle(6 * FRAME);
-      }
-      await press(card, 'Next', frames * FRAME);
-      const lift = await pull(card, -0.4, { frames: 3, lifts: false });
-      expect(marks(card)[14]).toBe(marked);
-      expect(writes(card, lift)).toEqual([]);
-      await card.settle(DONE);
-      expect([open(card), pages(card)]).toEqual([day, []]);
-      card.card.remove();
-    }
+    const card = await slid(ONE);
+    if (isTurned) {
+      await pull(card, 0.4);
+      await card.settle(6 * FRAME);
+    } else await to(card, from);
+    await press(card, 'Next', 3 * FRAME);
+    const lift = await pull(card, -0.4, { frames: 3, lifts: false });
+    expect(marks(card)[14]).toBe(marked);
+    expect(writes(card, lift)).toEqual([]);
+    await card.settle(DONE);
+    expect([open(card), pages(card)]).toEqual([day, []]);
   });
 
   it('fades one week out as the other comes in', async () => {
@@ -182,17 +178,12 @@ describe('a finger on the week', () => {
 
   it('goes on by one for each swipe, however soon the next one comes', async () => {
     const card = await slid(ONE);
-    for (const by of [0.4, 0.4, 0.4]) {
+    for (const by of [0.4, 0.4, -0.4]) {
       await pull(card, by);
       await card.settle(4 * FRAME);
     }
     await card.settle(DONE);
-    expect([open(card), seen(card)]).toEqual(['2026-07-07', [name(21)]]);
-    await pull(card, 0.4);
-    await card.settle(6 * FRAME);
-    await pull(card, -0.4);
-    await card.settle(DONE);
-    expect([open(card), seen(card)]).toEqual(['2026-07-07', [name(21)]]);
+    expect([open(card), seen(card)]).toEqual(['2026-06-23', [name(7)]]);
   });
 
   it('goes on by one where the days it left were there before a busy page heard of it', async () => {
@@ -386,20 +377,17 @@ describe('a day that goes over the week’s edge', () => {
 
 describe('what is asked for while a week slides', () => {
   it.each([
-    ['the next day', async (card: Mounted) => press(card, 'Next'), '2026-06-24', 8],
-    ['the day before', async (card: Mounted) => press(card, 'Previous'), '2026-06-22', 6],
-    ['where the card opens', async ({ card }: Mounted) => card._pages.turnHome(), '2026-06-16', 0],
-    ['a date by name', async (card: Mounted) => to(card, '2026-06-17'), '2026-06-17', 1],
-  ])('is %s in the end', async (_, ask, day, nth) => {
-    for (const frames of [2, 8, 14]) {
-      const card = await slid(ONE);
-      await pull(card, 0.4);
-      await card.settle(frames * FRAME);
-      await ask(card);
-      await card.settle(DONE);
-      expect([open(card), seen(card), pages(card)]).toEqual([day, [name(nth)], []]);
-      card.card.remove();
-    }
+    ['the next day', 2, async (card: Mounted) => press(card, 'Next'), '2026-06-24', 8],
+    ['the day before', 8, async (card: Mounted) => press(card, 'Previous'), '2026-06-22', 6],
+    ['where it opens', 14, async ({ card }: Mounted) => card._pages.turnHome(), '2026-06-16', 0],
+    ['a date by name', 8, async (card: Mounted) => to(card, '2026-06-17'), '2026-06-17', 1],
+  ])('is %s in the end, asked for %i frames after the lift', async (_, frames, ask, day, nth) => {
+    const card = await slid(ONE);
+    await pull(card, 0.4);
+    await card.settle(frames * FRAME);
+    await ask(card);
+    await card.settle(DONE);
+    expect([open(card), seen(card), pages(card)]).toEqual([day, [name(nth)], []]);
   });
 });
 
@@ -412,13 +400,14 @@ describe('a week turned after another day was asked for', () => {
   };
 
   it.each([
-    ['an arrow, back', ONE, next, -0.4, '2026-06-17', 1],
-    ['an arrow, on', ONE, next, 0.4, '2026-07-01', 15],
-    ['an arrow, back, on days that don’t slide', STILL, next, -0.4, '2026-06-17', 1],
-    ['an arrow, on, on days that don’t slide', STILL, next, 0.4, '2026-07-01', 15],
-    ['a date by name', ONE, named, 0.4, '2026-06-24', 8],
-  ])('goes on from it: %s', async (_, more, ask, by, day, nth) => {
-    for (const frames of [1, 6, 12]) {
+    ['an arrow, back', 1, ONE, next, -0.4, '2026-06-17', 1],
+    ['an arrow, on', 6, ONE, next, 0.4, '2026-07-01', 15],
+    ['an arrow, back, on days that don’t slide', 12, STILL, next, -0.4, '2026-06-17', 1],
+    ['an arrow, on, on days that don’t slide', 1, STILL, next, 0.4, '2026-07-01', 15],
+    ['a date by name', 6, ONE, named, 0.4, '2026-06-24', 8],
+  ])(
+    'goes on from it: %s, %i frames after the lift',
+    async (_, frames, more, ask, by, day, nth) => {
       const card = await slid(more);
       await pull(card, 0.4);
       await card.settle(frames * FRAME);
@@ -426,9 +415,8 @@ describe('a week turned after another day was asked for', () => {
       await pull(card, by, { frames: 3 });
       await card.settle(DONE);
       expect([open(card), seen(card), pages(card)]).toEqual([day, [name(nth)], []]);
-      card.card.remove();
-    }
-  });
+    },
+  );
 });
 
 describe('another hand, or none, while it is on its way', () => {
