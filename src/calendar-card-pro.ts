@@ -6883,6 +6883,7 @@ class CalendarCardPro extends LitElement {
     this._spaceArmedOn = null;
     this._swipe.swipeArrival = null;
     this._swipe.stopMotion();
+    this._swipe.release();
     this._relay.stop();
     this._swipe.bodyArrival = undefined;
 

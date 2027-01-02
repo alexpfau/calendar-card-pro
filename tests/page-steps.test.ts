@@ -487,13 +487,16 @@ it('scrolls on in its page after a swipe as an arrow does', async () => {
   expect(there).toBeGreaterThan(0);
   const card = await mount();
   arrived();
-  const swipe = async (to: number) => {
-    swipeAcross(area(card), 300, to);
+  const swipe = async (to: number, other = false) => {
+    swipeAcross(area(card), 300, to, other);
     expect(area(card).scrollTop).toBe(to < 300 ? 0 : there);
     await settle(card, 600);
     return area(card).scrollTop;
   };
   expect(await swipe(120)).toBe(there);
+  expect(await swipe(480)).toBe(0);
+  // Nor is it taken from there as another finger lifts before the one that swiped.
+  expect(await swipe(120, true)).toBe(there);
   expect(await swipe(480)).toBe(0);
   // Nothing comes in for it.
   expect(arrived()).toEqual([]);

@@ -580,12 +580,23 @@ export class SwipeController {
     const root = this._host.renderRoot();
     const options = { capture: true, passive: true, signal: kept.signal };
     root.addEventListener('touchmove', (ev) => ev.stopPropagation(), options);
-    for (const type of ['touchend', 'touchcancel', 'touchstart', 'pointerdown', 'pointercancel']) {
-      window.addEventListener(type, () => kept.abort(), options);
+    // Until no finger is left: one that lifts says nothing of the one that turned. Its own end may go unheard,
+    // its day gone with the page, but not the next press.
+    const ends = (ev: Event): void => {
+      const { isPrimary, touches } = ev as PointerEvent & TouchEvent;
+      if (ev.type === 'pointerdown' ? isPrimary : touches.length === 0) kept.abort();
+    };
+    for (const type of ['touchend', 'touchcancel', 'pointerdown']) {
+      window.addEventListener(type, ends, options);
     }
   }
 
   private _kept?: AbortController;
+
+  /** Lets go of the window as the card leaves the page. */
+  release(): void {
+    this._kept?.abort();
+  }
 
   /** Springs the days a swipe moved back to where they belong, as its gesture ends. */
   springBackSwipe(): void {

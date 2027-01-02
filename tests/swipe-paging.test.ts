@@ -640,6 +640,10 @@ describe('a swipe beside the taps and the hold', () => {
   });
 });
 
+/** The last finger lifting, as a browser says it. */
+const lifted = () =>
+  Object.assign(new Event('touchend', { bubbles: true, composed: true }), { touches: [] });
+
 describe("the card's ripple after a swipe", () => {
   /**
    * Home Assistant's ripple, for its press alone: it follows one primary press at a time through
@@ -690,7 +694,7 @@ describe("the card's ripple after a swipe", () => {
   async function afterLift(card: CardUnderTest, origin: Element, kind: PointerKind): Promise<void> {
     await card.updateComplete;
     if (kind === 'touch') {
-      origin.dispatchEvent(new Event('touchend', { bubbles: true, composed: true }));
+      origin.dispatchEvent(lifted());
     } else if (origin.isConnected) {
       origin.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     }
@@ -702,7 +706,7 @@ describe("the card's ripple after a swipe", () => {
     const next = root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2];
     pointer(next, 'pointerdown', 700, 40, { id: 1 });
     pointer(next, 'pointerup', 700, 40, { id: 1 });
-    next.dispatchEvent(new Event('touchend', { bubbles: true, composed: true }));
+    next.dispatchEvent(lifted());
     next.click();
   }
 
@@ -753,7 +757,7 @@ describe("the card's ripple after a swipe", () => {
     const origin = firstDay(card);
     swipe(origin, ...RIGHT, { id: 2 });
     await card.updateComplete;
-    origin.dispatchEvent(new Event('touchend', { bubbles: true, composed: true }));
+    origin.dispatchEvent(lifted());
     expect(origin.isConnected).toBe(false);
 
     // The next finger, before the task that would have ended the swipe's press.
