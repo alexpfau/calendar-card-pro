@@ -63,6 +63,7 @@ src/
 │   ├── feedback.ts               # Hold indicator (the ripple is drawn by render.ts)
 │   ├── grid-draft.ts             # A new event drawn by drag in a grid
 │   ├── grid-move.ts              # Moving an event by drag in a grid
+│   ├── lost-lift.ts              # Ends a press whose lift never comes, with the next one
 │   ├── popover-model.ts          # The popover's draft: built, compared, checked, written
 │   ├── pick-watch.ts             # Lets a search's pick go once the user turns to something else
 │   ├── ripple-release.ts         # Ends the ripple's press where its own end never arrives

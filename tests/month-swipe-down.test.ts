@@ -203,20 +203,26 @@ describe('Full Month on a card that scrolls on its own', () => {
 
   it('hears the next finger once the last one lifted, though what it was on went with the month', async () => {
     const card = await mount();
-    const on = (target: Element, type: string, pointerId: number, x: number) =>
+    const on = (target: Element, type: string, pointerId: number, x: number, isPrimary = true) =>
       target.dispatchEvent(
         Object.assign(new Event(type, { bubbles: true, composed: true }), {
           pointerId,
           pointerType: 'touch',
           button: 0,
-          isPrimary: true,
+          isPrimary,
           clientX: x,
           clientY: 300,
         }),
       );
-    const stroke = async (pointerId: number, from: number, to: number, ends?: Element) => {
+    const stroke = async (
+      pointerId: number,
+      from: number,
+      to: number,
+      ends?: Element,
+      isPrimary = true,
+    ) => {
       const day = find(card, '.month-day');
-      on(day, 'pointerdown', pointerId, from);
+      on(day, 'pointerdown', pointerId, from, isPrimary);
       on(weeks(card), 'pointermove', pointerId, to);
       await settle(card);
       if (!ends) return day;
@@ -228,7 +234,7 @@ describe('Full Month on a card that scrolls on its own', () => {
     expect(card._pages.pageRequested).toBe('2026-12-01');
     day.remove();
     // A second finger while the first is down is none of a gesture's own.
-    await stroke(2, 300, 400);
+    await stroke(2, 300, 400, undefined, false);
     expect(card._pages.pageRequested).toBe('2026-12-01');
     on(day, 'pointerup', 1, 330);
     await vi.advanceTimersByTimeAsync(600);

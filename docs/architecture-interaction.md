@@ -83,6 +83,10 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   down, and no script ends it, so an event would stay lit through the page it turns. Once the finger has moved
   `UI.POINTER_MOVE_TOLERANCE`, or the browser scrolls, the item draws its press in no color until the next press or key
   (`interaction/stroke-release.ts`).
+- **A lift may never come.** Safari takes a finger away without `pointerup` or `pointercancel`, as where a long press
+  began to select text, and the card answers one press at a time. The next press tells: a pointer is its kind's first only
+  while no other of it is down, and a touch names every finger there is. Whatever else was down then is sent the cancel it
+  never got, before the new press gets anywhere (`interaction/lost-lift.ts`, one watcher for the page).
 - **Full Month turns for a finger up or down as well.** Where the card
   scrolls on its own (`MonthController.swipesDown`: a height of its own, full size or a panel view;
   on a phone only a height its author gave it, a `card_height` or a Sections slot's `rows`), and its

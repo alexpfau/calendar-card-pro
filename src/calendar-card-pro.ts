@@ -64,6 +64,7 @@ import * as EventDetails from './interaction/event-details';
 import type * as Times from './interaction/event-times';
 import * as Feedback from './interaction/feedback';
 import * as GridDraft from './interaction/grid-draft';
+import { endLostPresses } from './interaction/lost-lift';
 import { watchPick } from './interaction/pick-watch';
 import type * as PopoverModel from './interaction/popover-model';
 import { RippleRelease } from './interaction/ripple-release';
@@ -17891,6 +17892,7 @@ if (element) {
 
 // Entries of days opened before a reload may lie behind this page, on any view.
 dayHistory.resume();
+endLostPresses();
 
 window.customCards = window.customCards || [];
 window.customCards.push({
