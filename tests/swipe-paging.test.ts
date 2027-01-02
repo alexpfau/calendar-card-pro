@@ -5,12 +5,12 @@
  * this file pins how the recognizer tells them apart on the real card: which pointers may swipe,
  * how far and how straight a swipe has to go, which way it pages in either reading direction,
  * that taps and holds and the events' own taps are what they were, and where swiping is not
- * offered at all. It also pins the two pieces of motion, the days following the finger and the
- * new page sliding in, which happy-dom cannot lay out or animate: the offset written and the
- * animations asked for are what is read. And it pins that the card's ripple lets go of a swipe's
- * press when the page it draws takes away the day the press began on. The browser's side of a
- * swipe, `touch-action` deciding which finger movements reach the card at all, is pinned as the
- * declaration it is; what a browser does with it needs a real touch screen.
+ * offered at all. It also pins that the days stay where they are under the finger, and how the
+ * new page slides in, which happy-dom cannot animate: the animations asked for are what is read.
+ * And it pins that the card's ripple lets go of a swipe's press when the page it draws takes away
+ * the day the press began on. The browser's side of a swipe, `touch-action` deciding which finger
+ * movements reach the card at all, is pinned as the declaration it is; what a browser does with it
+ * needs a real touch screen.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
