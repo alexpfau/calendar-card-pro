@@ -263,7 +263,7 @@ describe('a list that is shorter for a moment', () => {
 describe('another month read', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('is drawn once the scroll rests, and its events asked for at once', async () => {
+  it('is named a few frames later and drawn once the scroll rests, and its events asked for at once', async () => {
     const card = await mount();
     const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
     // December is there and drawn by the time it is come to.
@@ -273,11 +273,108 @@ describe('another month read', () => {
     lab.asked.length = 0;
     scroll(card, '2026-12-01');
     await settle(card, 16);
+    // Not in the frame the weeks set out in.
     expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('November 2026');
     expect(lab.asked).toEqual(['2026-12-28']);
+    await settle(card, 64);
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('December 2026');
     expect(draws).not.toHaveBeenCalled();
     await settle(card, REST);
     expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('December 2026');
     expect(days(card)[days(card).length - 1].dataset.day).toBe('2027-01-31');
+  });
+
+  it('is named as it is come to, however fast, and its days stand out, without a draw', async () => {
+    const card = await mount();
+    const name = () => words(card.shadowRoot!.querySelector('.toolbar-month-text'));
+    const fades = (day: string) =>
+      card
+        .shadowRoot!.querySelector(`.month-track .month-day:has([data-day="${day}"])`)!
+        .classList.contains('other-month');
+    const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
+    scroll(card, '2026-11-28');
+    await settle(card, REST);
+    draws.mockClear();
+    /** Scrolls on by so much every 80 ms, and says what the list and the heading name each time. */
+    const runs = async (px: number, steps: number) => {
+      for (let step = 0; step < steps; step += 1) {
+        list(card).scrollTop += px;
+        list(card).dispatchEvent(new Event('scroll'));
+        await settle(card, 80);
+        const top = days(card).filter((day) => day.offsetTop <= list(card).scrollTop + 12);
+        const read = top[top.length - 1].dataset.day! < '2026-12' ? 'November' : 'December';
+        expect(name()).toBe(`${read} 2026`);
+      }
+    };
+    // A day of 100 px every 320 ms, and back, and a fling's.
+    await runs(25, 24);
+    expect([fades('2026-11-30'), fades('2026-12-02')]).toEqual([true, false]);
+    await runs(-25, 20);
+    expect([fades('2026-11-30'), fades('2026-12-02')]).toEqual([false, true]);
+    await runs(150, 5);
+    expect(draws).not.toHaveBeenCalled();
+    await settle(card, REST);
+    expect(draws).toHaveBeenCalled();
+    expect(name()).toBe('December 2026');
+  });
+
+  it.each([
+    ['a day pressed', (card: CardUnderTest) => press(card, '2026-11-26')],
+    ['Home', (card: CardUnderTest) => turn(card, 'home')],
+    [
+      'a scroll',
+      async (card: CardUnderTest) => {
+        scroll(card, '2026-11-24');
+        await settle(card, 100);
+      },
+    ],
+  ])('has its days stand back again as %s leads back to the one before', async (_by, back) => {
+    const card = await mount();
+    const cells = () => [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-track .month-day'),
+    ];
+    const standsOut = () => [
+      ...new Set(
+        cells()
+          .filter((cell) => !cell.classList.contains('other-month'))
+          .map((cell) => cell.querySelector<HTMLElement>('[data-day]')!.dataset.day!.slice(0, 7)),
+      ),
+    ];
+    // December is there and drawn by the time it is come to.
+    scroll(card, '2026-11-20');
+    await settle(card, REST);
+    const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
+    scroll(card, '2026-12-01');
+    await settle(card, 100);
+    expect(draws).not.toHaveBeenCalled();
+    expect(standsOut()).toEqual(['2026-12']);
+    await back(card);
+    await settle(card, 2 * REST);
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('November 2026');
+    expect(standsOut()).toEqual(['2026-11']);
+    // And it draws on from there.
+    scroll(card, '2026-12-02');
+    await settle(card, 2 * REST);
+    expect(standsOut()).toEqual(['2026-12']);
+  });
+
+  it('is called by its full name too where the title has a shorter one', async () => {
+    const card = await mount();
+    const step = { month: 'short', mode: 'full', budget: undefined, tight: false };
+    Object.assign(card, { _sharedTitleStep: () => step });
+    // Draws once as it rests, and has December by the time it is come to.
+    scroll(card, '2026-11-20');
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card, REST);
+    const title = () =>
+      ['.toolbar-month-text', '.toolbar-month-label .label-name'].map((each) =>
+        words(card.shadowRoot!.querySelector(each)),
+      );
+    expect(title()).toEqual(['Nov 2026', 'November 2026']);
+    const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
+    scroll(card, '2026-12-01');
+    await settle(card, 100);
+    expect(draws).not.toHaveBeenCalled();
+    expect(title()).toEqual(['Dec 2026', 'December 2026']);
   });
 });

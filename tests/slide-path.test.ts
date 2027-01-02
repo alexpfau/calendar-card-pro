@@ -31,6 +31,18 @@ describe('bending it', () => {
     }
   });
 
+  it('stands where it was over before it goes on, rather than take longer to get there', () => {
+    const on = bent(way(0, 400, 240), 300, { to: 900, ms: 200, sets: 1 });
+    const { frames, duration } = framesOf(on, String);
+    expect(frames.map(({ offset, transform }) => [offset! * duration, transform])).toEqual([
+      [0, '0'],
+      [240, '400'],
+      [300, '400'],
+      [500, '900'],
+    ]);
+    expect([240, 270, 300].map((time) => placeAt(on, time))).toEqual([400, 400, 400]);
+  });
+
   it('may turn back to right where it began, by curves a browser has', () => {
     const legs = bent(way(0, 400, 240, 4), 60, { to: 0, ms: 200, sets: 2 });
     const back = placeAt(legs, 60);

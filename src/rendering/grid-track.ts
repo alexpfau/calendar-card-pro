@@ -12,11 +12,13 @@
  */
 
 import { drawnScale } from './edge-fade';
+import { FingerPace } from './finger-pace';
 import { notchOf, paceOf } from './glide';
 import { stripStart } from './grid';
 import { LANDING, type Way, landsOn } from './landing';
 import {
   type Leg,
+  afterFrames,
   bent,
   betweenFrames,
   framesOf,
@@ -49,6 +51,8 @@ const OVERDUE = 200;
  * page that was busy gets to it late.
  */
 const LAGS = 100;
+/** How far one mostly is, where what is in view counts rather than all that may be. */
+const SEEN = 40;
 
 /** What of the grid belongs to a day, and so moves with the days: all but what stays or runs under all of them. */
 const STAYS = [
@@ -136,8 +140,7 @@ interface Stroke {
   from: number;
   /** How much larger than laid out the days are drawn, which a way on the screen is divided by to be theirs. */
   scale: number;
-  /** Where it was lately. */
-  seen: Array<{ readonly time: number; readonly x: number }>;
+  readonly pace: FingerPace;
 }
 
 export class GridTrack {
@@ -161,6 +164,9 @@ export class GridTrack {
   private _heldAt: number | null = null;
   /** Calls off the word that the days are as good as there (`comes`), until that is out. */
   private _follows: (() => void) | undefined;
+  /** How long the page took last to show a slide, in milliseconds, and calls off hearing of it. */
+  private _lag = 0;
+  private _lags: (() => void) | undefined;
   /** Whether a hand moved the days, until it leaves them for a day. */
   private _hand = false;
   /** Whether they are to go to `_goal` once the days on the way are drawn, which the host says. */
@@ -172,6 +178,7 @@ export class GridTrack {
   private _stroke: Stroke | null = null;
   /** Where the days were as the first finger came down, and the day they were for. */
   private _from = 0;
+  private _took = 0;
   private _down = 0;
   /** Whether the fingers on the days are a press's, which holds an event, until the last one lifts. */
   private _isPressed = false;
@@ -210,6 +217,19 @@ export class GridTrack {
     const was = slide && placeAt(slide.legs, Math.max(0, this._time - LAGS)) + slide.by;
     const all = [this._shift, this._px, was ?? this._px].map((px) => this._base + px / this._step);
     return [Math.min(...all), Math.max(...all)];
+  }
+
+  /** Where they were in the picture a hand took them in. */
+  get took(): number {
+    return this._took;
+  }
+
+  /** Notes that, by when the hand came: a busy page hears of it late. */
+  private _takes({ timeStamp: time }: Event): void {
+    const slide = this._slide;
+    const was = Math.min(time, performance.now()) - SEEN;
+    const px = slide ? placeAt(slide.legs, Math.max(0, was - slide.began)) + slide.by : this._px;
+    this._took = this._step > 0 ? this._base + px / this._step : this._goal;
   }
 
   /** The day the strip is laid out for. */
@@ -297,10 +317,15 @@ export class GridTrack {
    * Lays the strip for the day they come to, before it is drawn, where that is so many days away or more: a
    * wheel and swipe after swipe go on without an end, past all the strip has room for.
    *
+   * Not while they slide, where it can wait: Safari before 27 has the layout on the screen a frame of the
+   * page's before the motion that goes with it, and the days would stand elsewhere for that long.
+   *
    * @param days - How many
+   * @param isDue - Whether it can't wait
    */
-  rebase(days: number): void {
+  rebase(days: number, isDue: boolean): void {
     if (Math.abs(this._px) < days * this._step || this._step === 0) return;
+    if (this._slide && !isDue) return;
     const by = Math.round(this._px / this._step);
     const px = by * this._step;
     this._base += by;
@@ -370,6 +395,7 @@ export class GridTrack {
 
   private _stop(): void {
     this._halt();
+    this._lags?.();
     this._waits = this._hand = false;
     clearTimeout(this._quiet);
   }
@@ -477,7 +503,7 @@ export class GridTrack {
   private _strokeFrom(day: number): void {
     const stroke = this._stroke!;
     this._from = this._down = day;
-    stroke.from = stroke.seen[stroke.seen.length - 1].x;
+    stroke.from = stroke.pace.x;
   }
 
   /** Whether a slide under way is over by the clock, and has yet to be heard of. */
@@ -496,18 +522,20 @@ export class GridTrack {
       this._tells(day);
       return;
     }
-    const at = this._shift;
-    const sets = speed + speedAt(slide.legs, this._time);
+    const time = this._time + this._lag;
+    const at = placeAt(slide.legs, time) + slide.by;
+    const sets = speed + speedAt(slide.legs, time);
     const isOn = sets * (to - at) > 0;
     // Close to it, it takes less: slower at once than it was, it would fall back from where it is seen.
     const most = isOn ? Math.max(FRAME, (3 * (to - at)) / sets) : ms;
-    this._bend(slide, { to, ms: Math.min(ms, most), sets });
+    this._bend(slide, time, { to, ms: Math.min(ms, most), sets });
+    this._hearsLag();
     this._tells(day);
   }
 
-  /** Has the slide go on another way from now on. */
-  private _bend(slide: Slide, next: { to: number; ms: number; sets: number }): void {
-    slide.legs = bent(slide.legs, this._time, next, slide.by);
+  /** Has the slide go on another way from some time on. */
+  private _bend(slide: Slide, time: number, next: { to: number; ms: number; sets: number }): void {
+    slide.legs = bent(slide.legs, time, next, slide.by);
     slide.by = 0;
     this._px = next.to;
     clearTimeout(slide.over);
@@ -574,6 +602,20 @@ export class GridTrack {
       return;
     }
     this._tells(day);
+    this._hearsLag();
+  }
+
+  /**
+   * Hears how long the page takes to have a slide on the screen. A bend is as late, and the days would leap
+   * there from where they are seen by then, so the next one begins that much later: until then they go on as
+   * they went, which is what is seen anyway. A page at rest has it there with the next frame.
+   */
+  private _hearsLag(): void {
+    const began = performance.now();
+    this._lags?.();
+    this._lags = afterFrames(2, () => {
+      this._lag = Math.max(0, Math.min(LAGS, performance.now() - began - 2 * FRAME));
+    });
   }
 
   /** Tells the host that the days are as good as at a day, once they are seen to go there. */
@@ -700,6 +742,7 @@ export class GridTrack {
     if (isFirst) {
       this._isPressed = false;
       this._host.touches?.();
+      this._takes(ev);
       this._catch();
       clearTimeout(this._quiet);
       // A wheel it comes down on leaves them for the day it would have by itself.
@@ -713,6 +756,10 @@ export class GridTrack {
         passive: true,
         signal,
       });
+      target.addEventListener('pointermove', this._pointed as EventListener, {
+        passive: true,
+        signal,
+      });
       for (const end of ['touchend', 'touchcancel']) {
         target.addEventListener(end, this._lifted as EventListener, { passive: true, signal });
       }
@@ -720,21 +767,34 @@ export class GridTrack {
     const [{ identifier: id, clientX: x, clientY: y }] = touches;
     const isAlone = isFirst && touches.length === 1 && !(ev.touches?.length > 1);
     // Where the days are on their way, the finger has them from the first pixel on.
-    this._stroke = isAlone
-      ? { id, x, y, axis: null, from: x, scale: 1, seen: [{ time: performance.now(), x }] }
-      : null;
+    this._forgets();
+    if (isAlone) {
+      const pace = new FingerPace(ev, x);
+      this._stroke = { id, x, y, axis: null, from: x, scale: 1, pace };
+    }
     if (isFirst) this._host.held(true);
+  };
+
+  /** What a finger does counts no more. */
+  private _forgets(): void {
+    this._stroke?.pace.end();
+    this._stroke = null;
+  }
+
+  /** The browser tells more of a finger's way by its pointer, right before the touch. */
+  private readonly _pointed = (ev: PointerEvent): void => {
+    if (ev.isPrimary && ev.pointerType === 'touch') this._stroke?.pace.hears(ev);
   };
 
   private readonly _stroked = (ev: TouchEvent): void => {
     const touch = Array.from(ev.changedTouches).find(
       (each) => each.identifier === this._stroke?.id,
     );
-    if (touch && !this._isPressed) this._follow(touch);
+    if (touch && !this._isPressed) this._follow(touch, ev);
   };
 
   /** Has the days follow the finger, once that goes across them. */
-  private _follow({ clientX: x, clientY: y }: Touch): void {
+  private _follow({ clientX: x, clientY: y }: Touch, ev: TouchEvent): void {
     const stroke = this._stroke!;
     const [across, upright] = [Math.abs(x - stroke.x), Math.abs(y - stroke.y)];
     if (stroke.axis === null && Math.max(across, upright) >= SLOP) {
@@ -744,12 +804,9 @@ export class GridTrack {
         this._px === 0 && !this._slide ? stroke.x + Math.sign(x - stroke.x) * SLOP : stroke.x;
       if (stroke.axis === 'x') stroke.scale = drawnScale(this._area!);
     }
-    const now = performance.now();
-    const last = stroke.seen[stroke.seen.length - 1];
-    // A finger that stood a while set off no sooner than a frame before it is heard to move again.
-    if (now - last.time > LANDING.look) stroke.seen = [{ time: now - FRAME, x: last.x }];
-    stroke.seen.push({ time: now, x });
-    while (stroke.seen.length > 2 && now - stroke.seen[1].time > LANDING.look) stroke.seen.shift();
+    const held = stroke.pace.goes(ev, x);
+    // What a page so busy is told next is as late on the screen.
+    if (held > 0) this._lag = Math.min(LAGS, held - FRAME);
     if (stroke.axis !== 'x') return;
     const went = (x - stroke.from) / stroke.scale;
     const px = (this._down - this._base) * this._step - this._sign * went;
@@ -769,24 +826,23 @@ export class GridTrack {
     );
     if (touches.length === 0) return;
     const own = touches.find(({ identifier }) => identifier === this._stroke?.id);
-    if (own && ev.type === 'touchcancel') this._stroke = null;
+    if (own && ev.type === 'touchcancel') this._forgets();
     // Where it lifted is where it last went, which no move may have said.
-    else if (own && !this._isPressed) {
-      const { seen } = this._stroke!;
-      if (own.clientX !== seen[seen.length - 1].x) this._follow(own);
+    else if (own && !this._isPressed && own.clientX !== this._stroke!.pace.x) {
+      this._follow(own, ev);
     }
     if (this._contacts.size > 0) return;
     const stroke = this._stroke;
-    this._stroke = null;
+    this._forgets();
     // A finger that held an event leaves the days where its steps took them, or are taking them.
     const isMoved = this._hand || this._caught !== 0;
-    if (!this._isPressed && isMoved) this._release(stroke);
+    if (!this._isPressed && isMoved) this._release(stroke, ev);
     this._caught = 0;
     this._host.held(false);
   };
 
   /** Where the last finger leaves the days, they go on by themselves. */
-  private _release(stroke: Stroke | null): void {
+  private _release(stroke: Stroke | null, ev: TouchEvent): void {
     const { at } = this;
     let day = this._from;
     let speed = 0;
@@ -794,11 +850,8 @@ export class GridTrack {
     if (!stroke && this._hand) day = Math.round(at);
     // Nor does one that moved nothing keep them from where they were going.
     else if (stroke && this._hand && stroke.axis !== 'y') {
-      const [first] = stroke.seen;
-      const last = stroke.seen[stroke.seen.length - 1];
-      const isStill = performance.now() - last.time >= LANDING.look || last.time <= first.time;
-      const went = (-this._sign * (last.x - first.x)) / stroke.scale;
-      speed = isStill || stroke.axis === null ? 0 : went / (last.time - first.time);
+      const pace = stroke.axis === null ? 0 : stroke.pace.speed(ev);
+      speed = pace === 0 ? 0 : (-this._sign * pace) / stroke.scale;
       const way = (Math.sign(speed) || Math.sign(at - this._down) || this._caught) as Way;
       day = this._host.swiped(this._from, this._down, at, speed, way);
     }
@@ -832,6 +885,7 @@ export class GridTrack {
     const by = this._sign * notchOf(area, ev, 'scrollLeft');
     if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
     ev.preventDefault();
+    if (!this._hand) this._takes(ev);
     this._host.wheels?.();
     this._catch();
     this._hand = true;
@@ -852,7 +906,8 @@ export class GridTrack {
     this._settle(this._goal);
     this._listens.abort();
     this._listens = new AbortController();
-    this._area = this._stroke = null;
+    this._forgets();
+    this._area = null;
     this._contacts.clear();
     this._isPressed = false;
     this._caught = 0;

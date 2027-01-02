@@ -96,8 +96,10 @@ the warning names a fault to fix.
   to it (`_ready`), its titles measured then (`fitDays`). What changed in it meanwhile is measured with the draw
   that changes it, and all days are where the list's width changed or a day in reach is another height by itself. A
   height nobody told of is put right as the day gets its boxes, out of sight, by the lead over the first day.
-  A month's draw is the other thing a scroll has no time for, so another month's name and days, and events that
-  come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`).
+  A month's draw is the other thing a scroll has no time for, so another month's days, and events that
+  come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`). Its name and which days stand back
+  change some frames later, once the weeks have set out, without a draw (`MonthController._nameRead`), as for a turn, and the next draw sets those days by the month it drew them for, since Lit leaves a class it believes is there: a flung list runs out for two or three
+  seconds on an iPhone, and the heading named the month before for all of that.
 - **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up and
   shrinks again, those between two scrolls the card heard of included, in the order they are passed. A tile grows for
   as long as the scroll is on its day and turns from there, as a phone's calendar has it: a day on for a tenth of a second
@@ -122,7 +124,10 @@ the warning names a fault to fix.
   numbers alone in `utils/month-follow.ts`, where every number of the rule is (`FOLLOW`).
   `month-track.ts` is the weeks' box, years of weeks of one height with 20 of them drawn, those out of view hidden from
   a screen reader (`veilWeeks`): a move sets
-  its scroll position once, on a whole week, and slides the weeks there. It snaps by no CSS, since the
+  its scroll position once, on a whole week, and slides the weeks there. Where the weeks follow the list's scroll,
+  that slide sets out as late as the last ones were on the screen (`utils/lateness.ts`), three frames at the least, and
+  the one it takes over from comes on until then. Where that had not set out yet, its moment stays, so weeks that go by faster than a wait never stand still: begun at once, it had covered more than
+  half a row in its first picture on a page busy with a fling. A key, a press and a hand are answered at once. It snaps by no CSS, since the
   weeks drawn are exchanged under what the browser snapped to. A hand scrolls the box as the browser
   does it (`MonthRun.runTop`, `browsedMonth`): the day read and the page stay, the heading and the
   days that stand back go by the month most of the days in view are in (`Paging.monthInView`), and the weeks go back to
@@ -1026,12 +1031,21 @@ state on the card and nowhere else.
   So the same motion gets new keyframes: another swipe, an arrow or a key has it go on from where it is by the clock,
   as fast as it is. A finger that comes down doesn't slow it either. The days come to where they were going, and it moves
   them on top of that, from its first pixel on (`Slide.by`). What slowed them would be seen late as well, and so as a jump.
+- **A bend waits for the page** (`GridTrack._lag`). It reaches the screen once the page is through with what it draws, and
+  the days would leap to where they should be by then. So they go on as they went for as long as the page took to show the
+  slide before, or left a finger unheard.
+- **A finger is as fast as its own times say** (`finger-pace.ts`), not as the page hears of it. After a silence it stood
+  as long as the page drew in time with nothing heard. A late frame says nothing: a move waits to be heard over as many as
+  three of them in a row. Where the page was too busy, the points the browser kept of the way tell
+  (`getCoalescedEvents`), and without any the finger went all along, which is the slower of the two: a day too few is better
+  than one too many.
 - **However fast the days go, all in view is drawn.** From where they are to where they come to (`GridTrack.span`) is drawn
   in one, and only what the page has by now counts (`GridRun._there`), not what the card was asked to draw. A hand takes
   them no farther than that (`reach`). Once more days are there, they go on from where the last one drawn held them, and
   not from where the finger is by then. ‹, › and a swipe wait for the days on the way, and a page far away is set beside
-  the one in view in the draw that has it (`_leads`). A way that would leave the columns has the strip laid anew while
-  they slide (`rebase`), which moves the keyframes by as much and so nothing in the picture. What a series of swipes
+  the one in view in the draw that has it (`_leads`). Only a way that would leave the columns has the strip laid anew while
+  they slide (`rebase`), which moves the keyframes by as much: Safari before 27 has the new layout on the screen a frame of
+  the page's before them, and the days stand elsewhere for that long. What a series of swipes
   leaves drawn, more than a screen too many, goes in one draw once the days stood for a second (`_tidy`). Where such
   a series takes them so far that the day they last rested on is no longer drawn, those in view count by where they are
   (`_firstIn`).
@@ -1089,6 +1103,11 @@ state on the card and nowhere else.
   - **While a finger pulls the next week in, the day waits** (`GridRunHost.weekIsPulled`), and goes to the last one alone.
     Drawn in between, it held up the pull, for a day on its way out already. A finger that moves nothing lets it be drawn, and
     one that comes down as the weeks arrive has them as they are, without the row being drawn in between.
+  - **A day pulled the other way after that** goes by what is in view as the finger comes down (`GridRun._settles`), and by
+    that alone. While more than a tenth of the day the week was turned from is, that one is next to the new day, and a pull
+    back undoes the turn, so that no day in view changes and all of them follow at once. With less of it, the day before
+    or after the new one takes its place. A touch also draws the two days beside the one it finds where they are not
+    drawn yet, as what is not drawn holds the finger.
   - **A day that goes over the week's edge**, by a finger, a wheel or an arrow, takes the week along, as far and as fast by its
     own width. One that comes in with no slide of its own has the week slide in beside it (`arrives`).
   - **A click after such a swipe** opens no date, nor does one that only stopped the week.

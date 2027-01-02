@@ -46,7 +46,7 @@ import {
 } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 import { AsyncDirective } from 'lit/async-directive.js';
-import { Directive, type ElementPart, directive } from 'lit/directive.js';
+import { Directive, type DirectiveResult, type ElementPart, directive } from 'lit/directive.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 
@@ -1704,26 +1704,27 @@ function renderTitleText(heading: MonthHeadingText): TemplateResult[] {
   );
 }
 
-/** Changes the words of a heading drawn, for as long as it is; none before that. */
-export interface HeadingWords {
-  say?: (text: MonthHeadingText) => void;
+/** Changes something drawn to other words, for as long as it is; none before that. */
+interface Words<Text> {
+  say?: (text: Text) => void;
+}
+
+/** Changes the words of a heading, and what it is called where a shorter form is drawn. */
+export interface HeadingWords extends Words<MonthHeadingText> {
+  spoken?: Words<string>;
 }
 
 /** A heading's words that change between draws as well, as a reader scrolls on through the months. */
 const changingWords = directive(
   class extends AsyncDirective {
-    render(
-      text: MonthHeadingText,
-      words: HeadingWords,
-      draw: (heading: MonthHeadingText) => unknown,
-    ) {
+    render<Text>(text: Text, words: Words<Text>, draw: (text: Text) => unknown) {
       words.say = (next) => {
         if (this.isConnected) this.setValue(draw(next));
       };
       return draw(text);
     }
   },
-);
+) as <Text>(text: Text, words: Words<Text>, draw: (text: Text) => unknown) => DirectiveResult;
 
 /**
  * Render each heading in a set, laid over one another by the stylesheet, so the set is as wide
@@ -1781,12 +1782,15 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
   const drawn = heading.words
     ? changingWords(heading.text, heading.words, draw)
     : draw(heading.text);
+  const spoken =
+    heading.words && heading.spoken !== undefined
+      ? changingWords(heading.spoken, (heading.words.spoken ??= {}), (name) => name)
+      : heading.spoken;
   // A shorter form is only drawn; the full one is what the button is called and what is read out.
   const words =
     heading.spoken === undefined
       ? drawn
-      : html`<span aria-hidden="true">${drawn}</span
-          ><span class="label-name">${heading.spoken}</span>`;
+      : html`<span aria-hidden="true">${drawn}</span><span class="label-name">${spoken}</span>`;
 
   if (heading.sharedTitle) {
     const picker = nav
@@ -1831,9 +1835,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
           <bdi class="toolbar-month-text" aria-hidden=${heading.spoken ? 'true' : nothing}
             ><span class="toolbar-month-cap"></span>${drawn}</bdi
           >${
-            heading.spoken === undefined
-              ? nothing
-              : html`<span class="label-name">${heading.spoken}</span>`
+            heading.spoken === undefined ? nothing : html`<span class="label-name">${spoken}</span>`
           }
         </span>
         ${picker}

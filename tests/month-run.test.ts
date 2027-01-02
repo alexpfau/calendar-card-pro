@@ -186,10 +186,10 @@ it('slides the heading the way the reader goes, and leaves out the number of the
   scroll(card, '2026-11-19');
   await settle(card, REST);
   expect(slides).toEqual([]);
-  // Said once the reader rests: a draw for it on the way would take the frames of the days passed.
+  // On the way already, and not a second time with the draw once the reader rests.
   scroll(card, '2026-12-01');
-  await settle(card);
-  expect(slides).toEqual([]);
+  await settle(card, 100);
+  expect(slides).toEqual(['translateY(0.8em)']);
   await settle(card, REST);
   scroll(card, '2026-11-30');
   await settle(card, REST);

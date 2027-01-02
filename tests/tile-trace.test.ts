@@ -334,14 +334,14 @@ describe('a scroll through days', () => {
     async (speed, waits, phone) => {
       const card = await mount();
       const at = clock();
-      const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+      const trace = (card._month as unknown as { _trace: { _late: { ms: number } } })._trace;
       late = () => Math.min(...waits) / 2;
       pass(card, '01');
       at.now += 1000;
       const from = at.now;
       let was = 1;
       for (let each = 0; was < 29; each += 1) {
-        trace._late = Math.max(FRAME, late());
+        trace._late.ms = Math.max(FRAME, late());
         const day = Math.min(29, 1 + Math.round(((at.now - from) * speed) / 1000));
         if (day !== was) pass(card, `${day}`.padStart(2, '0'));
         was = day;
@@ -371,10 +371,10 @@ describe('a scroll through days', () => {
     async (count, took, latency) => {
       const card = await mount();
       const at = clock();
-      const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+      const trace = (card._month as unknown as { _trace: { _late: { ms: number } } })._trace;
       pass(card, '06');
       at.now += took;
-      trace._late = Math.max(FRAME, latency);
+      trace._late.ms = Math.max(FRAME, latency);
       const day = `${6 + count}`.padStart(2, '0');
       pass(card, day);
       expect(shown(`2026-11-${day}`, at.now + 322).ink).toBeGreaterThan(0.99);
@@ -440,7 +440,7 @@ describe('a scroll through days', () => {
   it('grows in four frames at the least, where a page needs all that time for one', async () => {
     const card = await mount();
     const at = clock();
-    (card._month as unknown as { _trace: { _late: number } })._trace._late = 175;
+    (card._month as unknown as { _trace: { _late: { ms: number } } })._trace._late.ms = 175;
     pass(card, '19');
     const inks = film('19', at.now, at.now + 400, FRAME).map(({ ink }) => ink);
     const steps = inks.slice(1).map((ink, index) => ink - inks[index]);
@@ -451,7 +451,7 @@ describe('a scroll through days', () => {
   it('has a day that still shows fade, as it drops what it was to do after that', async () => {
     const card = await mount();
     const at = clock();
-    const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+    const trace = (card._month as unknown as { _trace: { _late: { ms: number } } })._trace;
     const from = at.now;
     for (const [day, waits] of [
       ['20', 400],
@@ -459,7 +459,7 @@ describe('a scroll through days', () => {
       ['19', 1],
       ['21', 0],
     ] as const) {
-      trace._late = 60;
+      trace._late.ms = 60;
       pass(card, day);
       at.now += waits;
     }
@@ -477,9 +477,10 @@ describe('a scroll through days', () => {
       const at = clock();
       at.now = 1_000 + time * 10_000;
       played = [];
-      (card._month as unknown as { _trace: { end(): void; _late: number } })._trace.end();
+      (card._month as unknown as { _trace: { end(): void; _late: { ms: number } } })._trace.end();
       pass(card, '18');
-      (card._month as unknown as { _trace: { _late: number } })._trace._late = 17 + any(160);
+      (card._month as unknown as { _trace: { _late: { ms: number } } })._trace._late.ms =
+        17 + any(160);
       const from = at.now;
       for (let each = 0; each < 5; each += 1) {
         at.now += 16 + any(100);

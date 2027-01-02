@@ -2423,6 +2423,9 @@ export class MonthController {
     const selection = chosen !== null && chosen === this._reading ? READ : chosen;
     const day = this.monthSelectedDay();
     this._mark(day, this.monthTabStop(this.monthRowsStart(this._host.pageShown())));
+    // What changed them since is unknown to the draw, which leaves each cell it finds as it drew it.
+    const standsOut = this._run.standsOut;
+    if (standsOut) this._dim(standsOut);
     if (this.monthSelection === null) this._tells = false;
     if (this._turnsTo && !this._setsOut()) {
       // Nothing there to go through after all: it is there at once.
@@ -2434,16 +2437,7 @@ export class MonthController {
     this._run.syncRun(day, this._measured, !this._days.scrolls);
     this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), !this._runsOn);
     this._tellDay(selection, this._put);
-    const named = this.namedMonth;
-    const was = this._namedDrawn.day;
-    if (named && was && named.getTime() !== was.getTime()) {
-      slideMonth(this._host.renderRoot(), named > was);
-      const reader = this._host.focusedInCard();
-      if (selection === READ && reader?.closest('.month-days')?.matches(':has(:focus-visible)')) {
-        this._sayInMonth(Paging.monthHeading(named, this._host.effectiveLanguage()));
-      }
-    }
-    if (named) this._namedDrawn.day = named;
+    this._comeToMonth();
     this._keepFocus();
     const gone = this._focusGoes;
     this._focusGoes = null;
@@ -2467,6 +2461,21 @@ export class MonthController {
     if (!then) return;
     this._turnsThen = null;
     if (then.read === this.monthSelection) this.turnTo(then.page, then.picked);
+  }
+
+  /** Has the name of another month slide in once the title has it, and says it to who reads by keyboard. */
+  private _comeToMonth(): void {
+    const named = this.namedMonth;
+    const was = this._namedDrawn.day;
+    if (named && was && named.getTime() !== was.getTime()) {
+      slideMonth(this._host.renderRoot(), named > was);
+      const reads = this.monthSelection !== null && this.monthSelection === this._reading;
+      const reader = this._host.focusedInCard();
+      if (reads && reader?.closest('.month-days')?.matches(':has(:focus-visible)')) {
+        this._sayInMonth(Paging.monthHeading(named, this._host.effectiveLanguage()));
+      }
+    }
+    if (named) this._namedDrawn.day = named;
   }
 
   private _taking?: ReturnType<typeof setTimeout>;
@@ -2662,7 +2671,8 @@ export class MonthController {
   stopMonthDays(): void {
     clearTimeout(this._taking);
     this._drawsOn?.();
-    this._drawsOn = undefined;
+    this._names?.();
+    this._drawsOn = this._names = undefined;
     this._trace.end();
     this.endTurn();
     this._turnsTo = this._turnsThen = null;
@@ -2699,13 +2709,32 @@ export class MonthController {
     this._mark(after, focused ? undefined : after);
     // The weeks never move under a day the keyboard is on; one that was tapped holds nothing up.
     const waits = focused && held!.matches(':focus-visible');
-    const draws = this._run.readOn(after, before, waits);
+    const draws = this._run.readOn(after, before, waits, !this._days.leaps);
     this._restDraws ||= draws === 'rest';
     // Not where the days drawn end before the scroll may.
     if (draws === 'now' || (this._restDraws && this._days.nearsEnd)) this._drawRead();
+    else if (draws === 'rest') {
+      // Not in the frame the weeks set out in, which the cells would make a late one.
+      this._names ??= betweenFrames(SEEN_TO_TURN, () => {
+        this._names = undefined;
+        this._nameRead();
+      });
+    }
     return true;
   }
 
+  /**
+   * Names the month read in the title and has its days stand out, where nothing has been drawn since: a
+   * flung list runs out for seconds, in which the month before would be named.
+   */
+  private _nameRead(): void {
+    const named = this.namedMonth;
+    if (!this._restDraws || !named || !this._host.nameMonth()) return;
+    if (!this.monthStartsAtWeek) this._dim(named);
+    this._comeToMonth();
+  }
+
+  private _names?: () => void;
   /** Whether another month was read since the last draw, which waits for the scroll to rest. */
   private _restDraws = false;
   /** Whether that draw is under way, and what follows a scroll at rest waits for it. */
