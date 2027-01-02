@@ -203,6 +203,8 @@ export class GridRun {
   /** The day to go to once those on the way are on the screen, and how, where a hand sent them. */
   private _due: number | null = null;
   private _dueSlide: Slide | undefined;
+  /** Whether the day of a week just turned to waits for the week's own slide to be on the screen. */
+  private _holds = false;
   /** The day a slide sets off to just now, which ends the one before it first. */
   private _setsOffTo: number | null = null;
   private _room: Room | null = null;
@@ -547,7 +549,7 @@ export class GridRun {
     const { held, span } = this._track;
     const { _leads: leads } = this;
     if (leads !== null) return [Math.min(leads, this._due!), Math.max(leads, this._due!) + count];
-    if (!held) return this._wayTo(this._due ?? this._track.goal);
+    if (!held) return this._wayTo((this._holds ? null : this._due) ?? this._track.goal);
     const more = Math.min(MORE, this._count + 1);
     let [before, after] = this._onward < 0 ? [more, 0] : [0, more];
     // Little is drawn as a week was turned to, and the hand may go either way.
@@ -943,10 +945,16 @@ export class GridRun {
     this._due = place;
     this._dueSlide = { ms: BROUGHT.ms, speed: (way * BROUGHT.pace * this._step) / BROUGHT.ms };
     this._waits?.();
-    this._waits = betweenFrames(SETS_OUT, () => {
+    this._holds = true;
+    const cancel = betweenFrames(SETS_OUT, () => {
       this._waits = null;
+      this._holds = false;
       this._host.requestUpdate();
     });
+    this._waits = () => {
+      this._holds = false;
+      cancel();
+    };
     return true;
   }
 
@@ -1030,7 +1038,7 @@ export class GridRun {
   /** Sets off to the day that is due, once those on the way are on the screen. */
   private _setOff(): void {
     const { _due: day, _dueSlide: slide } = this;
-    if (day === null) return;
+    if (day === null || this._holds) return;
     this._waits?.();
     this._waits = afterPaint(() => {
       this._waits = null;

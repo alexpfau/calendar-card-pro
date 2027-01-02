@@ -26,7 +26,7 @@ export interface WeekPage {
   readonly number: number;
   readonly at: number;
   readonly start: Date;
-  /** The day open, by its key, whichever week it is in. */
+  /** Its day that is open, or was or would be as it is the week in view, by its key; empty where it has none. */
   readonly marked: string;
 }
 
@@ -68,6 +68,10 @@ export class WeekSlide {
   private _isOn = false;
   /** The day open once they rest, by its key. */
   private _open = '';
+  /** The day marked in each of them that was or is the open day's week, by its number. */
+  private readonly _marked = new Map<number, string>();
+  /** Whether a hand took them, which goes to the same weekday of another. */
+  private _isTaken = false;
   /** Whether the day under them has them along. */
   private _isLed = false;
   /** Whether they stand at a week the row has yet to be drawn for. */
@@ -88,8 +92,9 @@ export class WeekSlide {
   private readonly _track: GridTrack = new GridTrack({
     parts: (row) => [...row.querySelectorAll<HTMLElement>('.week-page')],
     wheels: () => {
+      const isAnew = this._from === null;
       this._from ??= this._track.lands;
-      this._begin(this._goesTo);
+      this._takes(isAnew);
     },
     // The next ones are drawn as a hand goes on (`_follow`).
     reach: () => [-Infinity, Infinity],
@@ -101,7 +106,7 @@ export class WeekSlide {
     pressHeld: () => false,
     comes: () => undefined,
     rests: () => this._rested(),
-    moved: (at) => this._moved(at),
+    moved: () => this._moved(),
     held: (isHeld) => {
       if (isHeld) this._touched();
       else this._lifted();
@@ -141,8 +146,19 @@ export class WeekSlide {
       number: first + nth,
       at: first + nth - base,
       start: Dates.addDays(origin, 7 * (first + nth)),
-      marked: this._open,
+      marked: this._markOf(first + nth),
     }));
+  }
+
+  /**
+   * The day marked in a week. Under a hand each has its own from the start: moved from one to the other as the
+   * hand leaves them, two tiles would be drawn in the very picture that is to start the slide.
+   */
+  private _markOf(week: number): string {
+    const own = this._marked.get(week);
+    if (own !== undefined || !this._isTaken) return own ?? '';
+    const open = Paging.pageStart(this._open);
+    return Paging.pageKey(Dates.addDays(open, 7 * (week - this._numberOf(open))));
   }
 
   //---------------------------------------------------------------------------
@@ -154,9 +170,27 @@ export class WeekSlide {
     this._from ??= this._track.lands;
     // What it stops takes its click, too.
     this._refuses = this._isOn ? Infinity : 0;
-    this._begin(this._goesTo);
+    this._takes(true);
     const day = this._host.day();
     if (day) this._host.weekTouched(day);
+  }
+
+  /**
+   * A hand has them: each says which day it would open.
+   *
+   * @param isAnew - Whether it only just took them, so that it goes on from the day asked for last
+   */
+  private _takes(isAnew = false): void {
+    const marks = (): string => this.pages.map(({ marked }) => marked).join();
+    const day = this._goesTo;
+    const were = marks();
+    this._isTaken = true;
+    if (isAnew && this._isOn && day) {
+      this._marked.clear();
+      this._opens(day);
+    }
+    if (!this._isOn || this._waits) this._begin(day);
+    else if (marks() !== were) this._host.drawWeek();
   }
 
   /**
@@ -166,7 +200,10 @@ export class WeekSlide {
    */
   private _begin(day = this._host.day()): void {
     if (!day || (this._isOn && !this._waits)) return;
-    if (!this._isOn) this._open = Paging.pageKey(day);
+    if (!this._isOn) {
+      this._marked.clear();
+      this._opens(day);
+    }
     this._isOn = true;
     this._waits = false;
     this._host.drawWeek();
@@ -177,17 +214,18 @@ export class WeekSlide {
     this._host.row()?.toggleAttribute('data-slides', areSeen);
   }
 
-  private _moved(at: number): void {
+  private _moved(): void {
     this._isLed = false;
     if (this._isTouched) this._refuses = Infinity;
     // A slide that was over may have been heard of only as the hand moved them.
-    this._begin(this._goesTo);
+    this._takes();
     this._shows(true);
-    this._follow(at);
+    this._follow();
   }
 
-  /** Draws the next ones where they come by some that are not there yet. */
-  private _follow(from: number, to = from): void {
+  /** Draws the next ones where some that are in view, or come by, are not there yet. */
+  private _follow(): void {
+    const [from, to] = this._track.span;
     const row = this._host.row();
     const has = (week: number): boolean => !!row?.querySelector(`[data-week='${week}']`);
     if (!has(Math.floor(from)) || !has(Math.ceil(to))) this._host.drawWeek();
@@ -236,8 +274,9 @@ export class WeekSlide {
     // After it, as that may be when a slide which was over is heard of.
     this._begin();
     this._isLed = true;
+    this._isTaken = false;
     this._shows(true);
-    this._follow(at);
+    this._follow();
   }
 
   /**
@@ -283,14 +322,21 @@ export class WeekSlide {
     this._setsOffTo = week;
     this._track.goTo(week, ms, speed);
     this._setsOffTo = null;
-    if (this._isOn) this._follow(...this._track.span);
+    if (this._isOn) this._follow();
     if (this._isOn) this._shows(true);
+  }
+
+  private _opens(day: Date): void {
+    this._open = Paging.pageKey(day);
+    this._marked.set(this._numberOf(day), this._open);
   }
 
   /** Has the weeks that pass say which day is open once they rest. */
   private _marks(day: Date): void {
-    this._open = Paging.pageKey(day);
-    if (this._isOn) this._host.drawWeek();
+    const was = this._markOf(this._numberOf(day));
+    this._opens(day);
+    // As a hand leaves them there is nothing to draw: each write of a style would put off the slide's start.
+    if (this._isOn && was !== this._open) this._host.drawWeek();
   }
 
   //---------------------------------------------------------------------------
@@ -315,7 +361,7 @@ export class WeekSlide {
 
   private _ends(): void {
     if (!this._isOn) return;
-    this._isOn = this._isLed = this._waits = false;
+    this._isOn = this._isLed = this._isTaken = this._waits = false;
     this._shows(false);
     this._host.drawWeek();
   }
@@ -376,7 +422,7 @@ export class WeekSlide {
   /** Lets go of the row, as it is no longer drawn or the card leaves the page. */
   leave(): void {
     if (!this._row) return;
-    this._isOn = this._isLed = this._waits = false;
+    this._isOn = this._isLed = this._isTaken = this._waits = false;
     this._was = this._from = null;
     this._step = 0;
     this._refuses = 0;

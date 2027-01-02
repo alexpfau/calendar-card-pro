@@ -1071,6 +1071,10 @@ state on the card and nowhere else.
     by one page to the same weekday (`GridRun.turnWeeks`): the day in view keeps its place and its date until it is out
     of view (`_kept`), and every other place is numbered from the day turned to. That day is drawn once the browser has
     the week's motion, and its events are asked for as the finger comes down. Days that don't slide come in as a page does.
+  - **The lift draws nothing**, so that the picture which starts the slide is a cheap one: under a hand each week has
+    its day marked from the touch on (`WeekSlide._markOf`), and the new day is drawn two pictures later, whatever
+    draws the card before (`GridRun._holds`). One more draw of the row held the week for about 100 ms on a full
+    dashboard, as Lit writes every inline style of its dates anew.
   - **A day that goes over the week's edge**, by a finger, a wheel or an arrow, takes the week along, as far and as fast by its
     own width. One that comes in with no slide of its own has the week slide in beside it (`arrives`).
   - **A click after such a swipe** opens no date, nor does one that only stopped the week.
