@@ -40,6 +40,11 @@ export interface Swipe {
   readonly down: number;
   /** Where they are now, by the number of the day first in view and the part of it out of view. */
   readonly at: number;
+  /**
+   * How far the day they were on their way to was from where they came down, in days, where the rest of the way
+   * was still to be drawn: a swipe goes on from that day, as it would from there.
+   */
+  readonly ahead?: number;
   /** How fast it moved, in pixels a millisecond, onward above 0; 0 where it stood. */
   readonly speed: number;
   /** Which way it went last. */
@@ -58,7 +63,7 @@ export interface Swipe {
  * @returns Its number
  */
 export function swipeTo(
-  { from, down, at, speed, way, step, count }: Swipe,
+  { from, down, at, ahead = 0, speed, way, step, count }: Swipe,
   page: (from: number, direction: -1 | 1) => number,
 ): number {
   const drag = (at - down) * step;
@@ -77,7 +82,7 @@ export function swipeTo(
   const turned = page(from, onward);
   const isFar = Math.sign(drag) === onward && Math.abs(drag) >= SWIPE.pageShare * count * step;
   if (Math.abs(speed) >= SWIPE.page || isFar) return turned;
-  let day = onward > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1;
+  let day = onward > 0 ? Math.floor(at + ahead) + 1 : Math.ceil(at + ahead) - 1;
   if (Math.abs(speed) >= SWIPE.further) day += onward;
   return onward > 0 ? Math.min(day, turned) : Math.max(day, turned);
 }

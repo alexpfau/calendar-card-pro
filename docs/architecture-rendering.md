@@ -1063,7 +1063,9 @@ state on the card and nowhere else.
   dates and the hour axis. What grows with its content, as a card on a phone may, gets its new height at once.
 - **The first picture is a page's.** The strip takes its place once that is painted, with the days on either side in one draw
   (`GridRun.fill`), never while a hand, a move or a press is on it. Each draw is the whole card's, so a day at a time held a page
-  of cards up for seconds. After a turn or a swipe the next page is in the draw it lands with. ‹ and › set off once the days on their way are drawn. Each piece of them has its layer
+  of cards up for seconds. After a turn or a swipe the next page is in the draw it lands with. ‹ and › set off once the days on their way are drawn. Day Cards a
+  finger lets go of set off at once, as far as they are drawn, and are bent on to their day with the next draw (`upTo` in
+  `GridTrack.goTo`). Their day is the goal all the while: a tap leaves it, and another swipe counts from it. Each piece of them has its layer
   with that draw (`isDue` in `GridTrack.lay`), or Safari would still be at it with the slide well under way.
 - **The first day they come to becomes the card's page** as they set off for it (`adoptPage`), once its events are at hand, and
   an opened day is the one open from then on (`OpenedDayController.slidTo`). Until then the page is the
