@@ -64,6 +64,16 @@ describe('a finger on an event', () => {
     expect(card.innerHTML).toBe(was);
   });
 
+  it('lets it light up again for a key pressed on it', () => {
+    const { card, send, unwashed } = draw();
+    send('pointerdown');
+    send('pointermove', 60);
+    send('pointerup', 40);
+    expect(unwashed()).toHaveLength(2);
+    card.querySelector('b')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(unwashed()).toEqual([]);
+  });
+
   it('lets go of it as the browser scrolls, and not for another finger', () => {
     const { send, unwashed } = draw();
     send('pointerdown');

@@ -4,7 +4,7 @@
  *
  * A press is drawn on `:active`, which no script ends. What it draws is a wash, though, laid over the item in
  * a color of its own, and that color goes: the item looks as it does at rest. It gets it back with the next
- * press and not as the finger lifts, since Safari may keep an item pressed that went with the page it was on.
+ * press or key and not as the finger lifts, since Safari may keep an item pressed that went with the page it was on.
  */
 
 import { UI } from '../config/constants';
@@ -23,7 +23,7 @@ export const WASHES: ReadonlyArray<readonly [name: string, value: string]> = [
 const PRESSED =
   'button, a, [role="button"], [role="gridcell"], .event-interactive, .event-button, .todo-row, td';
 
-/** What is without its wash, until the next press. */
+/** What is without its wash, until the next press or key. */
 let released: HTMLElement[] = [];
 let ends: AbortController | undefined;
 
@@ -53,6 +53,9 @@ export function releasesStroke(ev: PointerEvent): void {
   const isOurs = (next: Event) => (next as PointerEvent).pointerId === ev.pointerId;
   const release = (): void => {
     ends?.abort();
+    ends = new AbortController();
+    // A key pressed on the item meanwhile presses it as well.
+    window.addEventListener('keydown', giveBack, { ...options, signal: ends.signal });
     released = pressed;
     for (const { style } of pressed) for (const [name, to] of WASHES) style.setProperty(name, to);
   };

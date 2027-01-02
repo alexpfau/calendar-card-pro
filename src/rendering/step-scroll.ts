@@ -124,9 +124,15 @@ export class StepScroll {
     private readonly _again: (stepped: Stepped) => void,
   ) {}
 
-  /** Where the list stands, or will once a step under way has ended. */
+  /**
+   * Where the list stands, or will once a step under way has ended. One at rest counts from where it was
+   * put, less than a pixel from where a browser that rounds has it, so that the next step leads to the same
+   * place whether it comes during the last one or after it.
+   */
   private _at(area: HTMLElement): number {
-    return this._area === area && this._aim !== null ? this._aim : area.scrollTop;
+    const { scrollTop } = area;
+    if (this._area !== area) return scrollTop;
+    return this._aim ?? (Math.abs(scrollTop - this._aimed) < 1 ? this._aimed : scrollTop);
   }
 
   /**
@@ -155,8 +161,7 @@ export class StepScroll {
     const step = direction > 0 ? stepOn : stepBack;
     const to = step(read.days, view, fade + Math.min(RING, fade / 4), read.top) - read.top;
     const most = area.scrollHeight - area.clientHeight;
-    // In whole pixels, as Safari has it stand: a step from where it is to end leads where one from there does.
-    let at = Math.min(Math.max(0, Math.round(to)), most);
+    let at = Math.min(Math.max(0, to), most);
     // Not a last press for a line or two, where all that cuts off at the top has just been in view.
     const rest = most - at;
     const wasSeen = rest <= LITTLE && at + read.top + rest + fade <= view.to;
@@ -190,7 +195,7 @@ export class StepScroll {
     if (area === this._area) return;
     this.leave();
     this._area = area;
-    this._put = this._stood = area.scrollTop;
+    this._put = this._aimed = this._stood = area.scrollTop;
     const { signal } = this._listens;
     area.addEventListener('scroll', this._scrolled, { passive: true, signal });
     for (const type of HANDS) area.addEventListener(type, this._hand, { passive: true, signal });
