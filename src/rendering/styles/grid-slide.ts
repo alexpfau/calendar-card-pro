@@ -9,41 +9,23 @@ import { type CSSResult, css } from 'lit';
 import { PINNED_GROUND } from './pinned';
 
 export const gridSlideStyles: CSSResult = css`
-  /* The card's own script brings the days to rest on one (grid-track.ts), as a snap point would hold on
-     to a day that is exchanged under it. */
+  /* The card moves the days sideways itself (grid-track.ts), under a finger and a wheel alike: the
+     browser scrolls the hours alone. */
   ha-card.days-slide .content-container {
-    overflow-x: auto;
+    overflow-x: hidden;
     overscroll-behavior-x: contain;
   }
 
-  /* A mouse has a bar for the hours alone: one along years of days would say nothing, and would take its
-     height from the hours each time the pointer comes over them. The card scrolls the days by the wheel
-     itself there. A finger beside the mouse needs the browser to, and then neither has a bar. */
-  @media (hover: hover) and (pointer: fine) {
-    ha-card.days-slide .content-container {
-      overflow-x: hidden;
-    }
-  }
-
-  @media (any-pointer: coarse) {
-    ha-card.days-slide .content-container {
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
+  ha-card.days-slide .content-container,
+  ha-card.days-slide .content-container * {
+    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
 
   /* On a phone the page scrolls, and the axis would go over the bar at its top. */
   .grid-container.slides {
     position: relative;
     isolation: isolate;
-  }
-
-  .grid-reach {
-    position: absolute;
-    top: 0;
-    width: 1px;
-    height: 1px;
-    visibility: hidden;
   }
 
   /* The axis stays where it stands on a page, on a ground that goes on over the card's own room before it
@@ -95,6 +77,41 @@ export const gridSlideStyles: CSSResult = css`
   .slides .grid-allday-band > [aria-hidden='true'] {
     align-self: start;
     margin-block-end: -100px;
+  }
+
+  /* With nothing in view in it, it takes no room: what is left of it goes with the day that leaves. */
+  .slides .grid-allday-band.leaves {
+    block-size: 0;
+    padding-block: 0;
+  }
+
+  .slides > .grid-allday-row[data-left] > .leaves {
+    display: none;
+  }
+
+  /* It stays over the days until then, and under the hour axis, with a corner of its own where that has
+     yet to come up. */
+  .slides > .grid-allday-row[data-leaves] {
+    z-index: 3;
+  }
+
+  .slides > .grid-allday-row[data-leaves='pinned'] {
+    position: sticky;
+    top: 0;
+  }
+
+  .slides > .grid-allday-row[data-leaves]::before {
+    block-size: var(--calendar-card-grid-leaves);
+    margin-block-end: calc(-1 * var(--calendar-card-grid-leaves));
+  }
+
+  /* The rows come from under the dates and go back there, which lie on no ground of their own else. */
+  .slides > .grid-head[data-covers] {
+    z-index: 6;
+    background-color: var(
+      --calendar-card-ground,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
   }
 
   /* Nor by what is over it: its date may say more. */

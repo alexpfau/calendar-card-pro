@@ -259,6 +259,8 @@ describe('the rewrite', () => {
       'data-drop-over',
       'data-end',
       'data-grabbed',
+      // The dates of Grid as the all-day rows come from under them or go back there (hours-shift.ts).
+      'data-covers',
       'data-grid-cut',
       'data-grid-label-cut',
       'data-grid-label-omitted',
@@ -279,6 +281,9 @@ describe('the rewrite', () => {
       'data-instead',
       'data-label-failed',
       'data-lanes-before',
+      // The last of Grid's all-day rows as they go with their day, and once they have (hours-shift.ts).
+      'data-leaves',
+      'data-left',
       // An event a drag carries in Grid, drawn over the now line.
       'data-lifted',
       'data-list-head',

@@ -345,6 +345,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A due's time and Pick a Time… open the card's time picker (`TodoHost.openTimePicker`, backlog
   // item 1139).
   269: ['e0e579d5262e88cb'],
+  // What lies beside those in view without being scrolled past, as Grid's days do (backlog item 1119).
+  270: ['bbe4d7fce9962510'],
 };
 
 describe('the kit version', () => {
