@@ -217,6 +217,20 @@ export const dayPressStyles: CSSResult = css`
     --calendar-card-day-wash-above: calc(0.75 * var(--calendar-card-day-spacing));
   }
 
+  /* The same where the days scroll on, each in a part of its own with what stands over it. */
+  .days-part:has(+ .days-part > .lane-day:first-child) > .lane-day,
+  .days-part:has(+ .days-part > .week-row-table) > .lane-day {
+    --calendar-card-day-wash-below: calc(0.5 * var(--calendar-card-day-spacing));
+  }
+
+  .days-part:has(+ .days-part > .week-separator) > .lane-day {
+    --calendar-card-day-wash-below: calc(2 * var(--calendar-card-day-spacing));
+  }
+
+  .days-part:has(+ .days-part > .month-separator) > .lane-day {
+    --calendar-card-day-wash-below: calc(2.5 * var(--calendar-card-day-spacing));
+  }
+
   .lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before {
     inset-block: calc(-1 * var(--calendar-card-day-wash-above))
       calc(-1 * var(--calendar-card-day-wash-below));

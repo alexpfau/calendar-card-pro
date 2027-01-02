@@ -20,10 +20,14 @@ import { type DayParts, MonthDays, READ } from './month-days';
 import { gatherPage } from './months-held';
 import {
   type ListDayLead,
+  type ListLanes,
   acrossYears,
+  laneClasses,
   listDayLead,
   renderDay,
   renderDaySeparator,
+  renderLaneDay,
+  renderLaneMatrix,
 } from './render';
 import { type SaidAbove, saidAbove, saidAgain, sayOnce } from './said-once';
 import { type SummaryDays, summaryDates } from './summary';
@@ -33,8 +37,10 @@ import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import { afterPaint, inTurn } from '../utils/after-paint';
+import { computedPx, ownSize } from '../utils/content-box';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { PANEL_HEIGHT } from '../utils/events-room';
+import { HEAD_MAX_SHARE } from '../utils/head-pin';
 import * as Helpers from '../utils/helpers';
 import { isPhone, onPhoneChange } from '../utils/media';
 import * as Paging from '../utils/paging';
@@ -75,7 +81,6 @@ export interface DaysRunHost extends ListDaysHost {
   drawnFullSize(): boolean;
   /** Whether the card is as tall as the screen in a panel view, with no page behind it either. */
   fillsPanel(): boolean;
-  listLaneMode(): ViewConfig.ListLaneMode | null;
   /** Has days put in the place of others slide in from the side they come from. */
   slideIn(way: -1 | 1): void;
   /** Goes home as a press on its button does. */
@@ -166,6 +171,8 @@ export interface DaysRunContext {
   readonly eventsTappable: boolean;
   readonly dayAdd?: Activation.DayAddButtons;
   readonly headingMonth?: Date;
+  /** The lanes List draws beside one another, if any. */
+  readonly lanes?: ListLanes;
   /** What a Summary has beside its events; none for List. */
   readonly summary?: SummaryDays;
   readonly weather?: Types.WeatherForecasts;
@@ -287,8 +294,10 @@ export class DaysRun {
     return {
       box: '.content-container',
       days: ':scope > .days-run > [data-day]',
-      top: ':scope > :is(.week-row-table, .month-separator-labeled, .day-table)',
+      above: ':scope > .days-run-room',
+      top: ':scope > :is(.week-row-table, .month-separator-labeled, .day-table, .lane-day)',
       name: 32,
+      over: () => this._headsPx,
       get bySteps() {
         return areLines();
       },
@@ -316,7 +325,7 @@ export class DaysRun {
       !host.dayIsOpen() &&
       ViewConfig.scrollsOn(config, 'list') &&
       (host.holdsSectionsSlot() || this._isSized(config) || this._hasScreen) &&
-      (this._areLines || this._isOneColumn) &&
+      (this._areLines || !host.columnsStand()) &&
       !this._isLimited(config) &&
       this._boundless !== config
     );
@@ -347,12 +356,6 @@ export class DaysRun {
   /** Whether a dashboard's panel gives it the screen, which a List there takes only if its author says so. */
   private get _hasScreen(): boolean {
     return this._areLines && this._host.inPanelView();
-  }
-
-  /** Whether List draws its days one under another, without lanes. */
-  private get _isOneColumn(): boolean {
-    const lanes = this._host.listLaneMode();
-    return (lanes === null || lanes === 'list') && !this._host.columnsStand();
   }
 
   /** Whether the card's author gave it or its events area a height. */
@@ -437,6 +440,9 @@ export class DaysRun {
     const { known, from, until } = this._drawn;
     return known.days.slice(from, until);
   }
+
+  /** Whether the days drawn have lanes, whose names stay over them. */
+  hasLanes = false;
 
   /** Every event the days known were made of. */
   get eventsHeld(): Types.CalendarEventData[] | undefined {
@@ -767,6 +773,10 @@ export class DaysRun {
     const after = days.length === 0 && known.before.edge === 'failed' ? known.before : known.after;
     // Where they end with the card, more may come after though nothing waits for it.
     const isLast = known.after.edge !== 'more' || this._lacks > 0;
+    const { lanes } = context;
+    // Held by something else, each is drawn in there first.
+    if (this.hasLanes !== (lanes !== undefined)) this._parts = new Map();
+    this.hasLanes = lanes !== undefined;
     const parts = new Map<string, DrawnFrom>();
     const shown = drawn.map((day, index) => {
       const at = from + index;
@@ -786,7 +796,7 @@ export class DaysRun {
       return renderPart(of, isStart, dates?.[at], context);
     });
     this._parts = parts;
-    return html`<div class="days-run">
+    const all = html`
       <div class="days-run-room" aria-hidden="true"><div>${loading}</div></div>
       ${from === 0 && days.length > 0 && !this._ends ? note(known.before, known.first, true) : nothing}
       ${repeat(drawn, dayKey, (_day, index) => shown[index])}
@@ -797,7 +807,10 @@ export class DaysRun {
               ${note(after, addDays(known.end, -1), false)}
             </div>`
       }
-    </div>`;
+    `;
+    return lanes
+      ? renderLaneMatrix(all, lanes, config, 'days-run')
+      : html`<div class="days-run">${all}</div>`;
   }
 
   /**
@@ -915,9 +928,20 @@ export class DaysRun {
     this._list.even();
   }
 
-  /** The least height the days need to scroll in. */
+  /** The least height the days need to scroll in, under the names of their lanes where those stay (`headPin`). */
   private get _least(): number {
-    return this._host.wantsNavigation() ? LEAST_PX : LEAST_WITH_BACK_PX;
+    const least = this._host.wantsNavigation() ? LEAST_PX : LEAST_WITH_BACK_PX;
+    return Math.max(least + this._headsPx, this._headsPx / HEAD_MAX_SHARE);
+  }
+
+  /** How high the names of the lanes are that stay over the days, with the room under them. */
+  private get _headsPx(): number {
+    const heads = this._host
+      .renderRoot()
+      .querySelector<HTMLElement>('.content-container > .days-run > .lane-heads');
+    if (!heads) return 0;
+    // In whole pixels, as the days' places are told.
+    return Math.round(ownSize(heads).height + computedPx(getComputedStyle(heads).marginBottom));
   }
 
   /**
@@ -1021,13 +1045,14 @@ export class DaysRun {
   private _say(area: HTMLElement, focused = this._host.focusedInCard()): void {
     if (!this._list.scrolls) {
       const days = this._list.daysSeen();
+      const over = this._headsPx;
       const isHeld = days.some(([day, isIn]) => isIn && day.contains(focused));
       if (!isHeld || !this._tabs || this._follows) {
         const seen = days.flatMap(([day, isIn]) => (isIn ? [day] : []));
         this._tabs = new Set(seen.map(({ dataset }) => dataset.day!));
         const read = days.flatMap(([day, isIn]) => (isIn || day.contains(focused) ? [day] : []));
-        const cut = read.filter((day) => !this._areLines && inView(day, area) !== 'whole');
-        const rows = cut.flatMap(rowsOf).filter(([, row]) => !inView(row, area));
+        const cut = read.filter((day) => !this._areLines && inView(day, area, over) !== 'whole');
+        const rows = cut.flatMap(rowsOf).filter(([, row]) => !inView(row, area, over));
         this._out = new Set(rows.map(([name]) => name));
       }
       for (const row of this._cut) veil(row, true);
@@ -1328,7 +1353,7 @@ export class DaysRun {
    */
   private _turnOver(direction: -1 | 1): string | null {
     const { known, from, until } = this._drawn!;
-    const height = this._area?.clientHeight ?? 0;
+    const height = (this._area?.clientHeight ?? 0) - this._headsPx;
     const ahead = this._list.ahead;
     const isWithin =
       direction > 0
@@ -1425,10 +1450,10 @@ export class DaysRun {
     // Where the card is on its way to, if it is.
     const day = this._drawn?.known.days[this._indexOf(this._dayRead)];
     const rows = day
-      ? [...this._area.querySelectorAll<HTMLElement>(`[data-day="${dayKey(day)}"] > .day-table tr`)]
+      ? [...this._area.querySelectorAll<HTMLElement>(`[data-day="${dayKey(day)}"] .day-table tr`)]
       : [];
     const isIn = this._going === null && !this._areLines && this._list.into >= READ_ON;
-    const top = isIn ? this._area.scrollTop : -Infinity;
+    const top = isIn ? this._area.scrollTop + this._headsPx : -Infinity;
     // The first whole one of a day read on, or its last.
     return (
       rows.find((row) => offsetIn(row, this._area!) >= top - 1) ?? rows[rows.length - 1] ?? null
@@ -1530,7 +1555,8 @@ export class DaysRun {
     if (ev.key === 'Enter' && target === area) {
       const seen = this._list.daysSeen().flatMap(([day, isIn]) => (isIn ? [day] : []));
       // Those a scroll still under way brought in as well.
-      const isSeen = (each: Element) => this._areLines || inView(each, target) !== null;
+      const over = this._headsPx;
+      const isSeen = (each: Element) => this._areLines || inView(each, target, over) !== null;
       for (const day of seen) veil(day, true);
       for (const row of this._cut) veil(row, isSeen(row));
       const items = seen
@@ -1538,7 +1564,7 @@ export class DaysRun {
           ...day.querySelectorAll<HTMLElement>(`:is(.summary-cell, .event) :is(${FOCUSABLE})`),
         ])
         .filter((item) => Helpers.isShown(item) && isSeen(item));
-      const first = items.find((item) => inView(item, target) === 'whole') ?? items[0];
+      const first = items.find((item) => inView(item, target, over) === 'whole') ?? items[0];
       if (!first) return false;
       first.focus({ preventScroll: true });
     } else if (ev.key === 'Home' || ev.key === 'End') {
@@ -1557,11 +1583,12 @@ export class DaysRun {
   }
 }
 
-/** Whether something is in the area's view, wholly or in part, or null. */
-function inView(each: Element, area: Element): 'whole' | 'part' | null {
+/** Whether something is in the area's view under what covers so much of its top, wholly or in part, or null. */
+function inView(each: Element, area: Element, over: number): 'whole' | 'part' | null {
   const [box, view] = [each.getBoundingClientRect(), area.getBoundingClientRect()];
-  if (box.bottom <= view.top + 1 || box.top >= view.bottom - 1) return null;
-  return box.top >= view.top - 1 && box.bottom <= view.bottom + 1 ? 'whole' : 'part';
+  const top = view.top + over * drawnScale(area as HTMLElement);
+  if (box.bottom <= top + 1 || box.top >= view.bottom - 1) return null;
+  return box.top >= top - 1 && box.bottom <= view.bottom + 1 ? 'whole' : 'part';
 }
 
 /** What each row of a day of List's holds beside the date, by the day and its place in it. */
@@ -1581,12 +1608,23 @@ function ledRule(
   before: Types.EventsByDay,
   day: Types.EventsByDay,
   own: ListDayLead['separator'],
-  { config, language, hass, headingMonth }: DaysRunContext,
+  { config, language, hass, headingMonth, lanes }: DaysRunContext,
 ): ListDayLead['separator'] {
+  const laned = lanes !== undefined;
   const pair = [acrossYears(before, day), day];
   if (own === nothing) {
-    const { separator, boundaryInfo } = listDayLead(pair, 1, config, language, hass);
-    return separator === nothing ? renderDaySeparator(config, before, boundaryInfo) : separator;
+    const { separator, boundaryInfo } = listDayLead(
+      pair,
+      1,
+      config,
+      language,
+      hass,
+      undefined,
+      laned,
+    );
+    return separator === nothing
+      ? renderDaySeparator(config, before, boundaryInfo, laned)
+      : separator;
   }
   if (!headingMonth) return nothing;
   const alone = {
@@ -1595,7 +1633,7 @@ function ledRule(
     week_separator_width: '0px',
     list: { ...config.list, week_separator_label: false },
   };
-  return listDayLead(pair, 1, alone, language, hass).separator;
+  return listDayLead(pair, 1, alone, language, hass, undefined, laned).separator;
 }
 
 /** One day of the run, with the rule that parts it from the day before. */
@@ -1605,30 +1643,58 @@ function renderPart(
   date: ReturnType<typeof summaryDates>[number] | undefined,
   context: DaysRunContext,
 ): TemplateResult {
-  const { config, language, hass, eventsTappable, dayAdd, summary, weather, headingMonth } =
+  const { config, language, hass, eventsTappable, dayAdd, summary, weather, headingMonth, lanes } =
     context;
   // Where the card opens, with what a page's first day has, such as its week's number, and that for
   // good: a day before it that comes in later, in another week or month, changes nothing over it.
   const heading = headingMonth && new Date(day.timestamp);
   const lead = isStart
     ? listDayLead([day], 0, config, language, hass, heading)
-    : listDayLead([before ? acrossYears(before, day) : day, day], 1, config, language, hass);
-  const rule = isLed && before ? ledRule(before, day, lead.separator, context) : nothing;
-  return html`${rule}
-    <div class="days-part" data-day=${dayKey(day)} data-again=${saidAgain(lead, said) ?? nothing}>
-      ${lead.separator}
-      ${renderDay(
-        day,
+    : listDayLead(
+        [before ? acrossYears(before, day) : day, day],
+        1,
         config,
         language,
-        isStart ? undefined : before,
-        lead.boundaryInfo,
-        weather,
         hass,
-        eventsTappable,
-        dayAdd,
-        summary,
-        date,
-      )}
+        undefined,
+        lanes !== undefined,
+      );
+  const rule = isLed && before ? ledRule(before, day, lead.separator, context) : nothing;
+  const from = isStart ? undefined : before;
+  return html`${rule}
+    <div
+      class=${lanes ? `days-part ${laneClasses(lanes)}` : 'days-part'}
+      data-day=${dayKey(day)}
+      data-again=${saidAgain(lead, said) ?? nothing}
+    >
+      ${lead.separator}
+      ${
+        lanes
+          ? renderLaneDay(
+              day,
+              lanes.heads,
+              config,
+              language,
+              from,
+              lead.boundaryInfo,
+              weather,
+              hass,
+              eventsTappable,
+              dayAdd,
+            )
+          : renderDay(
+              day,
+              config,
+              language,
+              from,
+              lead.boundaryInfo,
+              weather,
+              hass,
+              eventsTappable,
+              dayAdd,
+              summary,
+              date,
+            )
+      }
     </div>`;
 }

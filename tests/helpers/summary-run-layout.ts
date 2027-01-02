@@ -9,7 +9,8 @@
  * A day's height, with the room to the next, what one takes besides, by its date, a note's, that of a
  * month's rule outside the days, and the area's. A List's days are as tall as their rows, where those have
  * a height, and the room, and a Summary's as its entries, one to a line, where a line has one. `under` is
- * what a line of the card's own under them takes from it.
+ * what a line of the card's own under them takes from it, and `heads` how high the names of List's lanes are,
+ * which stay over the days at its top.
  */
 const SIZE = {
   day: 40,
@@ -21,6 +22,7 @@ const SIZE = {
   row: 0,
   line: 0,
   under: 0,
+  heads: 0,
 };
 export const size = { ...SIZE, tall: new Map<string, number>() };
 
@@ -34,13 +36,22 @@ const entriesIn = (part: Element): Element[] => [
   ...part.querySelectorAll('.summary-line > :not(.summary-more)'),
 ];
 
+/** The rows a day is high: its table's, or its fullest lane's, and one where no lane has any. */
+const rowsOf = (part: Element): number => {
+  const rows = [...part.querySelectorAll('.day-table')].map(
+    (each) => each.querySelectorAll('tr').length,
+  );
+  return Math.max(part.querySelector('.lane-day') ? 1 : 0, ...rows);
+};
+
 const heightOf = (each: Element): number => {
   if (each.matches('.days-part')) {
-    if (size.row > 0) return each.querySelectorAll('.day-table tr').length * size.row + size.gap;
+    if (size.row > 0) return rowsOf(each) * size.row + size.gap;
     if (size.line > 0) return entriesIn(each).length * size.line + size.gap;
     return size.day + (size.tall.get((each as HTMLElement).dataset.day!) ?? 0);
   }
   if (each.matches('.days-run-room')) return pxOf(each, 'height');
+  if (each.matches('.lane-heads')) return size.heads;
   if (each.matches('.days-run > :is(.month-separator, .separator)')) return size.rule;
   const holds = each.matches('.list-note') || each.querySelector('.list-note') !== null;
   return holds ? size.note : 0;
@@ -114,11 +125,15 @@ export function layOut(): () => void {
       const isLaid = size.row > 0 || size.line > 0;
       const part = isLaid ? this.closest('.days-part') : null;
       const area = this.closest('.content-container');
+      if (this.matches('.lane-heads')) return new DOMRect(0, 0, size.width, size.heads);
       if (!isLaid || !area || (this !== area && !part)) return box.call(this);
       if (this === area) return new DOMRect(0, 0, size.width, size.area - size.under);
       const tall = size.row || size.line;
       const rows = size.row > 0 ? [...part!.querySelectorAll('.day-table tr')] : entriesIn(part!);
-      const row = rows.findIndex((each) => each.contains(this));
+      const own = this.closest('.day-table');
+      const row = rows
+        .filter((each) => !own || each.closest('.day-table') === own)
+        .findIndex((each) => each.contains(this));
       // A turn under way has it somewhere on its way, and the rows in it.
       const moved = (part as HTMLElement).style.willChange === 'transform' ? 90 : 0;
       const top = topOf(part!) + moved - area.scrollTop + Math.max(0, row) * tall;
