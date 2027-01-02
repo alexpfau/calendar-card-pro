@@ -175,7 +175,12 @@ export class Landing {
     this._owes = true;
     this._heard = true;
     if (this._observes) {
-      this._trail.push({ time: now, at: this._host.at() });
+      const at = this._host.at();
+      const [first, last] = [this._trail[0], this._trail[this._trail.length - 1]];
+      // What it did before it turned, or stood, says nothing of how fast it goes.
+      if (last && (at - last.at) * (last.at - first.at) < 0) this._trail = [last];
+      else if (last && now - last.time > LANDING.quiet) this._trail = [];
+      this._trail.push({ time: now, at });
       while (this._trail.length > 2 && now - this._trail[1].time > LANDING.trail) {
         this._trail.shift();
       }
@@ -276,21 +281,31 @@ export class Landing {
    */
   sent(): void {
     if (this.runsOn) {
-      const [first, last] = [this._trail[0], this._trail[this._trail.length - 1]];
-      const took = last ? last.time - first.time : 0;
-      // Over less than that a busy page, which hears of several at once, has it far too fast.
-      const speed = took > LANDING.look ? (last.at - first.at) / took : 0;
-      // Nor does a page that heard nothing for longer know how far it went.
-      const since = Math.min(
-        LANDING.quiet,
-        performance.now() - (last?.time ?? 0) + this._momentum.behind,
-      );
-      const ahead = speed * since;
+      const { ahead } = this;
       this._brake();
       const box = this._host.box();
-      if (box && this._observes && Math.abs(ahead) >= 1) box.scrollTop += ahead;
+      if (box && Math.abs(ahead) >= 1) box.scrollTop += ahead;
     }
     this.stop();
+  }
+
+  /**
+   * How far on from where it was last heard of the screen has what is only watched, in pixels: what goes on
+   * from there by so much is reckoned from it, as the next days from those in view.
+   */
+  get ahead(): number {
+    const [first, last] = [this._trail[0], this._trail[this._trail.length - 1]];
+    const took = last ? last.time - first.time : 0;
+    // Over less than that a busy page, which hears of several at once, has it far too fast.
+    if (!this.runsOn || took <= LANDING.look) return 0;
+    // Nor does a page that heard nothing for longer know how far it went.
+    const since = performance.now() - last.time + this._momentum.behind;
+    return ((last.at - first.at) / took) * Math.min(LANDING.quiet, since);
+  }
+
+  /** Whether what moves the box is no hand's, but came after a finger's, which has left it. */
+  get isLeft(): boolean {
+    return this._wasTouched && !this._isTouched;
   }
 
   /** Whatever was heard so far counts no more: it stands, or was put somewhere. */
@@ -417,7 +432,7 @@ export class Landing {
    * the finger was gone never took it for a fling, so one still heard of counts as well.
    */
   get runsOn(): boolean {
-    return !this._isTouched && (this._isFlung || (this._wasTouched && this._owes));
+    return this.isLeft && (this._isFlung || this._owes);
   }
 
   /**

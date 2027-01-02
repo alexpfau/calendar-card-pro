@@ -220,6 +220,7 @@ export class DaysRun {
     before: (day, count) => this._daysBefore(day, count),
     settled: (arrived, into) => this._settled(arrived, into),
     resized: () => this._host.requestUpdate(),
+    touched: () => (this._before = { wish: this._wish, page: this._host.pageRequested() }),
   });
 
   constructor(private readonly _host: DaysRunHost) {
@@ -248,6 +249,11 @@ export class DaysRun {
   private _onward: -1 | 1 = 1;
   /** What waits for its days: one thing at most, the last one asked for (`_goes`). */
   private _wish: Wish | null = null;
+  /** What was asked for as a finger last came to the days. */
+  private _before: { readonly wish: Wish | null; readonly page: string | null } = {
+    wish: null,
+    page: null,
+  };
   /** The days in view as they last came to rest. */
   private _seen: Paging.PageRange | null = null;
   /** The same up to the last one of which something can be read. */
@@ -469,10 +475,12 @@ export class DaysRun {
   private _readDay(day: string): boolean {
     this._byHand = true;
     // Read on the way to where the card itself goes, else by a hand, which goes before all that waits, a
-    // page still to come among it. What a finger left the days with before that was asked for doesn't: a
-    // finger that came after it would have taken it back while it was on them.
-    const waits = (this._wish !== null || this._awaitsPage) && this._list.runsOn;
-    if (this._going === null && !waits) {
+    // page still to come among it. What a finger left the days with before that was asked for doesn't.
+    const { wish, page } = this._before;
+    const isNew =
+      (this._wish !== null && this._wish !== wish) ||
+      (this._awaitsPage && this._host.pageRequested() !== page);
+    if (this._going === null && !(isNew && this._list.isLeft)) {
       this._wish = null;
       this._trail = [];
       this._host.stayOnPage();

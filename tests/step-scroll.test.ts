@@ -400,6 +400,31 @@ it('ends what a finger left the list with as a step takes it somewhere, and only
   scroll.sent();
   expect(area.scrollTop - heard).toBeCloseTo((5 / 16) * MOMENTUM.apple.behind, 0);
   await vi.advanceTimersByTimeAsync(1000);
+  // On or back counts from there, never to a day the list is past by then.
+  for (const way of [1, -1] as const) {
+    scroll.step(area, 1);
+    await vi.advanceTimersByTimeAsync(1000);
+    touch('touchstart');
+    await run(20 * way, 4);
+    touch('touchend');
+    await run(20 * way, 12);
+    const from = area.scrollTop;
+    scroll.step(area, way);
+    expect((area.scrollTop - from) * way).toBeGreaterThan(0);
+    const put = area.scrollTop;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((area.scrollTop - put) * way).toBeGreaterThanOrEqual(0);
+  }
+  // Turned back by the finger, it goes on the way it went last.
+  touch('touchstart');
+  await run(20, 6);
+  await run(-20, 4);
+  touch('touchend');
+  await run(-20, 2);
+  const turned = area.scrollTop;
+  scroll.sent();
+  expect(area.scrollTop).toBeLessThan(turned);
+  await vi.advanceTimersByTimeAsync(1000);
   // Heard of all at once, as by a busy page, it would seem far too fast: then it ends where it was heard of.
   touch('touchstart');
   touch('touchend');

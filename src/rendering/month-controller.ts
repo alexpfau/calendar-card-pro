@@ -1919,6 +1919,8 @@ export class MonthController {
 
   /** Stops watching a narrow month's list, and the viewport for it, leaving its fit. */
   stopMonthList(): void {
+    this._rowsFlung?.ends.abort();
+    this._rowsFlung = null;
     this._monthListWatch?.disconnect();
     this._monthListWatch = null;
     this._monthListWatched = [];

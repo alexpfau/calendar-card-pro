@@ -107,6 +107,8 @@ export interface MonthDaysHost {
   resized?(): void;
   /** A turn (`turnTo`) is over. */
   turned?(): void;
+  /** A finger came down on the list. */
+  touched?(): void;
   /** Days have boxes again: what is measured in them has to be before their heights are read. */
   woke?(days: ReadonlyArray<HTMLElement>): void;
   readonly parts?: DayParts;
@@ -605,7 +607,12 @@ export class MonthDays {
     return this._settling !== undefined || (this.turns && this._host.parts !== undefined);
   }
 
-  /** Whether what a finger left the list with still moves it, which the card can end (`_stopLanding`). */
+  /** Whether a finger was the last hand on the list, and has left it. */
+  get isLeft(): boolean {
+    return this._landing.isLeft;
+  }
+
+  /** Whether what it left the list with still moves it, which the card can end (`_stopLanding`). */
   get runsOn(): boolean {
     return this._landing.runsOn;
   }
@@ -1225,7 +1232,7 @@ export class MonthDays {
     const { box } = this;
     if (!box || !this._laid?.days.length) return null;
     const { days, tops, bodies } = this._laid;
-    const at = this._heads(box);
+    const at = this._leaves(box);
     const index = Math.min(days.length - 1, dayAt(tops, at + 1));
     const [within, into] = [at - tops[index], at - bodies[index]];
     return { at, day: days[index], within: Math.max(0, within), into: Math.max(0, into) };
@@ -1237,6 +1244,14 @@ export class MonthDays {
     const index = days?.indexOf(day) ?? -1;
     const at = index < 0 ? 0 : tops![index] + within;
     return index < 0 || at >= tops![index + 1] ? null : at;
+  }
+
+  /** The same for what goes on from there, which under a fling is on from where that was last heard of. */
+  private _leaves(box: HTMLElement): number {
+    const at = this._heads(box);
+    const { ahead } = this._landing;
+    if (this._slides || ahead === 0) return at;
+    return Math.min(Math.max(0, at + ahead), box.scrollHeight - box.clientHeight);
   }
 
   /** How far the list is scrolled once a scroll of the card's own has ended. */
@@ -1258,7 +1273,7 @@ export class MonthDays {
     const box = this.box;
     if (!box) return null;
     const { days, tops, ends } = this._laid ?? this._measure(box);
-    const at = this._heads(box);
+    const at = this._leaves(box);
     const height = this._roomIn(box);
     const now = dayAt(tops, at + 1);
     // Back, one cut at the top is the first to come whole.
@@ -1366,7 +1381,7 @@ export class MonthDays {
     if (!box || !this._laid) return false;
     const { tops, ends } = this._laid;
     const height = this._roomIn(box);
-    const [upper, lower] = [to, this._heads(box)].sort((a, b) => a - b);
+    const [upper, lower] = [to, this._leaves(box)].sort((a, b) => a - b);
     const keep = Math.min(FADE, height / 3);
     const index = dayAt(tops, lower + 1);
     const isCut = lower > tops[index] + SLACK;
@@ -1566,7 +1581,7 @@ export class MonthDays {
     const { box } = this;
     if (!box || !this._laid?.days.length) return null;
     const { days, tops, ends } = this._laid;
-    const at = this._heads(box);
+    const at = this._leaves(box);
     const isWhole = ends[dayAt(tops, at + 1)] <= at + this._roomIn(box) - this._pale + 1;
     const left = box.scrollHeight - box.clientHeight - at;
     return {
@@ -1848,6 +1863,7 @@ export class MonthDays {
       this._isHanded = true;
       this._leapsTo = null;
       this._landing.finger(down);
+      if (down) this._host.touched?.();
       // Lifted without another scroll, the list is made even all the same.
       if (!down && this._place) this._settle();
     });
@@ -1965,7 +1981,6 @@ export class MonthDays {
    */
   leave(): void {
     this._endTurn();
-    this._stopLanding();
     this._landing.leave();
     clearTimeout(this._settling);
     this._settling = undefined;

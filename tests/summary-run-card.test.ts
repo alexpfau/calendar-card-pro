@@ -428,9 +428,11 @@ describe('a Summary in a height it is given', () => {
   });
 
   it.each([
-    ['at once under what a finger left it with', true],
-    ['not under what a wheel does to it', false],
-  ])('turns once those days are there, %s', async (_name, isFlung) => {
+    ['at once under what a finger left it with', 'before'],
+    ['not under what one leaves it with that comes after the press', 'after'],
+    ['not under what a wheel does to it', null],
+  ])('turns once those days are there, %s', async (_name, comes) => {
+    const isFlung = comes === 'before';
     const { shut, open } = gate();
     waits = (from) => (from > '2026-06-17' ? shut : null);
     const card = await mount();
@@ -440,7 +442,7 @@ describe('a Summary in a height it is given', () => {
       let most = 0;
       for (let picture = 0; picture < pictures; picture += 1) {
         const was = box.scrollTop;
-        if (!isFlung) box.dispatchEvent(new Event('wheel'));
+        if (!comes) box.dispatchEvent(new Event('wheel'));
         // Back, as there is nothing farther on yet.
         box.scrollTop -= 1;
         box.dispatchEvent(new Event('scroll'));
@@ -454,6 +456,11 @@ describe('a Summary in a height it is given', () => {
     if (isFlung) finger(card, 'touchend');
     await on(2);
     root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2].click();
+    // Heard of only once it has left again, as on a busy page.
+    if (comes === 'after') {
+      finger(card, 'touchstart');
+      finger(card, 'touchend');
+    }
     expect(await on(4)).toBeLessThan(5);
     open();
     expect((await on(25)) > 100).toBe(isFlung);

@@ -132,7 +132,12 @@ export class StepScroll {
   private _at(area: HTMLElement): number {
     const { scrollTop } = area;
     if (this._area !== area) return scrollTop;
-    return this._aim ?? (Math.abs(scrollTop - this._aimed) < 1 ? this._aimed : scrollTop);
+    if (this._aim !== null) return this._aim;
+    if (Math.abs(scrollTop - this._aimed) < 1) return this._aimed;
+    // Under a fling it is on from where that was last heard of.
+    const { ahead } = this._landing;
+    if (ahead === 0) return scrollTop;
+    return Math.min(Math.max(0, scrollTop + ahead), area.scrollHeight - area.clientHeight);
   }
 
   /**
