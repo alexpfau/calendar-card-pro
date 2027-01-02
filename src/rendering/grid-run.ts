@@ -472,7 +472,8 @@ export class GridRun {
     if (!this._isOut || !this._room) return null;
 
     const [from, until] = (this._drawn = this._toDraw());
-    if (this._leads !== null) this._track.put(this._leads);
+    const leads = this._leads;
+    if (leads !== null) this._track.put(leads, this._due!, this._dueSlide !== undefined);
     const { base } = this._track;
     if (from < this._from || until > this._from + this._columns) {
       // With the day the strip is laid for among them where there is room, so that it may stay as it is.
