@@ -5,8 +5,8 @@
  * A title that scrolls is always fitted. One that stands still only where it needs it: a marker that
  * stays inside its box and shows a letter of its title is left as it is.
  *
- * In this order, each step keeping the ones before it: "+1" for " · +1 more", its list's label with
- * the avatar before it, that count, and its priority. The card has taken a tag and an avatar out
+ * In this order, each step keeping the one before it: its list's label with the avatar before it, and
+ * its priority. The card has taken a tag and an avatar out
  * before, where the title would keep fewer than six characters (`utils/month-line-fit.ts`). Where
  * not even the ring leaves a title its room, the marker is drawn unfitted, its title still, and cut
  * at its own edge. Its name says all of it to a screen reader, whatever is drawn.
@@ -19,14 +19,8 @@
 export const YIELDS = 'data-yields';
 
 /** The marks, from a title with its start to a marker of its ring and its title alone. */
-const STEPS = [
-  'fit',
-  'fit count',
-  'fit count label',
-  'fit count label more',
-  'fit count label more priority',
-] as const;
-const NO_ROOM = 'count none';
+const STEPS = ['fit', 'fit label', 'fit label priority'] as const;
+const NO_ROOM = 'none';
 
 /** Rounding a measurement can carry. */
 const SLACK = 0.5;

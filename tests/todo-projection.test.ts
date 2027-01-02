@@ -6185,10 +6185,7 @@ describe('a linked list’s to-dos at its calendar’s text_scale (backlog item 
   it.each([
     ['list', '.todo-cell-todo'],
     ['column', '.todo-cell-todo'],
-    [
-      'grid',
-      '.todo-grid-pill:not(.todo-grid-entry), .todo-grid-marker:not(.todo-grid-group), .todo-grid-probe-box',
-    ],
+    ['grid', '.todo-grid-pill:not(.todo-grid-entry), .todo-grid-marker, .todo-grid-probe-box'],
     ['month', '.todo-line:not(.todo-entry-line)'],
   ] as const)('draws %s’s to-dos of a linked list at the calendar’s scale', async (view, todos) => {
     const card = await mount({ ...scaled, view, days_to_show: 7 }, 1200);

@@ -1128,7 +1128,7 @@ function renderDayRow(
       ${weekRows}
       ${repeat(
         days,
-        (_day, index) => strip?.keys[index] ?? index,
+        (_day, index) => strip?.keys[index] ?? String(index),
         (day, index) =>
           strip ? guard(daySays(day, index), () => drawDay(day, index)) : drawDay(day, index),
       )}
