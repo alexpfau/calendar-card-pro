@@ -830,7 +830,7 @@ describe('to-dos in a calendar layout’s search', () => {
       );
       await settle([card]);
       expect($(card, '.todo-cal[data-key*="b1"]')).toBeNull();
-      const strip = $(card, 'button.grid-event-overflow');
+      const strip = $(card, 'button.grid-event-overflow-label');
       expect(strip).not.toBeNull();
       const order = recordOrder(card);
       await pickCan(card);
@@ -854,8 +854,8 @@ describe('to-dos in a calendar layout’s search', () => {
       { max_simultaneous_events: 1 },
       '2026-11-21',
     );
-    const strip = $(card, 'button.grid-event-overflow');
-    expect(strip?.title).toBe('Water polo');
+    const strip = $(card, 'button.grid-event-overflow-label');
+    expect(strip?.parentElement?.title).toBe('Water polo');
     const order = recordOrder(card);
     const opened = await openSearch(card);
     opened.params.source.pick(opened.params.source.find('water polo').groups[0].hits[0].row.id);

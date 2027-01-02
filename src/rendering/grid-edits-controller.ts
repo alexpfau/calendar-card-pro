@@ -28,6 +28,7 @@ import * as GridMove from '../interaction/grid-move';
 import type * as PopoverModel from '../interaction/popover-model';
 import type { TodoGridMove, TodoHost, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
+import { fitCarriedTodo } from '../utils/carried-time';
 import { getCalendarDayDiff } from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
@@ -1252,6 +1253,7 @@ export class GridEditsController {
       this._sayStart(host, holder, shown.times);
       // Home Assistant has taken what it stands for.
       host.toggleAttribute('data-written', shown.writeGeneration !== undefined);
+      fitCarriedTodo(host);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
@@ -1260,7 +1262,7 @@ export class GridEditsController {
 
   /**
    * Hands the stylesheet when what a press holds starts, which a block too short for a time row
-   * draws after its title (`GridTitleFit.markUntimed`), and a to-do's marker, which has none, always: on the
+   * draws after its title (`markUntimed`), and a to-do's marker, which has none, always: on the
    * day it starts on alone, and never for one without a time, which the all-day band holds.
    *
    * @param host - What it is drawn into

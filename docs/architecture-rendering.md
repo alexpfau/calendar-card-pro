@@ -1366,7 +1366,9 @@ arrives, takes the renderer's own path, untouched.
   an event as long as it is tall, and the card hands back each one's place, or the `+N` strip that
   counts it (`TodoGridInput.spots`). In the cascade a marker hosts nothing and ends where the next
   block beside it starts (`CascadeOptions.onTop`), since it is drawn in a layer over the blocks; one
-  over an event gets that layer's ground from the card (`renderMarkGround`). A short event is laid
+  over an event gets that layer's ground from the card (`renderMarkGround`). Where sharing the width
+  would leave an event too little for its title, the events are laid out without the to-dos, which lie
+  over their end as circles, and the events' text keeps clear of those (`circledLayout`). A short event is laid
   out as tall as its floor draws it where that meets a marker, and as long as it lasts elsewhere, so
   a day without to-dos is laid out as on a card without lists. Heights are pixels and the layout is
   in minutes, so `measure` in `todos/grid.ts` reads a marker's height at each list's scale, an hour
@@ -1374,9 +1376,10 @@ arrives, takes the renderer's own path, untouched.
   another draw where they differ from what was assumed. A marker's top edge is an event's at the same
   minute (`placeAtMinute`): the same rule-aware clearance, under a block ending at its minute as a
   touching block's, and its top composed as `.grid-event` composes a block's (`grid-block.ts`),
-  written on a wrapper in the event blocks' font so a length in `em` resolves as theirs does. On a
-  day with to-dos every `+N` strip is a button that opens the Day Panel, since a to-do may have
-  put an event there. A to-do outside the drawn hours, and a date-only one the band has no row for, is
+  written on a wrapper in the event blocks' font so a length in `em` resolves as theirs does. A
+  to-do whose list has no lane lies across them all where none of them holds anything then, else it is a
+  pill in the band (`DayBlocks.lifted`). One outside the set hours, however far the hours scroll, and a
+  date-only one the band has no row for, is
   counted in the day's "+N more" in the band (`planGridBand`), which the card draws counting the
   banners it has no row for too (`layoutBand` in `rendering/grid.ts`), on the day's lowest free row
   or on its last, which the card keeps for it as Month keeps a day's last line, a banner there

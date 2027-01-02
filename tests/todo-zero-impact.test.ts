@@ -503,7 +503,8 @@
  * line (backlog item 1121) change only that fingerprint.
  * What a press in Grid holds being ringed in its own color and saying when it starts (backlog item
  * 1161) changes only the card's stylesheet fingerprint, including in `reconfigured-from-a-list`: no
- * record here holds a press.
+ * record here holds a press. So does an event's text that keeps clear of a to-do's circle in a narrow
+ * lane (backlog item 1160), which takes a to-do.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

@@ -880,7 +880,8 @@ describe('every hover and press, by family (backlog item 558)', () => {
         .filter((d) => d.property === 'opacity' && d.value.includes('past-event-opacity'))
         .flatMap((d) => d.selectors)
         .filter((selector) => /^\.past-event /.test(selector)),
-    ).toEqual(['.past-event .event-content']);
+      // And what leads a Grid event's title beside a to-do's circle, which no wash reaches.
+    ).toEqual(['.past-event .event-content', '.past-event .grid-event-lead']);
     // The rings take no press, and reach out with the wash, every corner round.
     for (const selector of [
       `${LIST} > .event-button::after`,

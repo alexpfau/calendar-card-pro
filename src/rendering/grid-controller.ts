@@ -13,6 +13,7 @@ import * as TextScale from './text-scale';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { markUntimed } from '../utils/carried-time';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
@@ -658,7 +659,7 @@ export class GridController {
       const resumed = GridTitleFit.gridTitlesToRemeasure(titles);
       if (resumed.length) this._host.measureTitleScroll(resumed);
       this._host.titleMotion()?.refresh();
-      GridTitleFit.markUntimed(pending);
+      markUntimed(pending);
     } finally {
       this._host.fitted();
       // Two frames: layout from the class toggle, then the RO notifications that follow it.

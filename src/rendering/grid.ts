@@ -961,6 +961,9 @@ interface BlockHorizontal {
 
   /** A later block covers part of this one, so its text keeps to the rest. */
   contentLimited: boolean;
+
+  /** How its text keeps clear of a to-do's circle, where it does. */
+  clear?: TextClear;
 }
 
 /**
@@ -997,7 +1000,7 @@ function spanHorizontal(x0Pct: number, x1Pct: number): BlockHorizontal {
  * @returns Inline geometry
  */
 function cascadeHorizontal(
-  event: Grid.CascadePlacement<Grid.LaneInput>,
+  event: Omit<Grid.CascadePlacement<Grid.LaneInput>, 'depth'>,
   band: Grid.GridBand,
 ): BlockHorizontal {
   const width = event.x1Pct - event.x0Pct;
@@ -1095,13 +1098,17 @@ function renderTimedEvent(
   const presentation = Presentation.buildEventPresentation(event, config, language, hass);
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const drawn = underHeader(event, presentation, header);
-  const contentParts = gridTimedEventContentParts(
-    event,
-    drawn.contentParts,
-    config,
-    language,
-    hass,
-  );
+  const contentParts = {
+    ...gridTimedEventContentParts(event, drawn.contentParts, config, language, hass),
+    // Beside a to-do's circle with no room for both, what leads the title goes before it does.
+    ...(horizontal.clear && {
+      avatar: undefined,
+      moreAvatars: undefined,
+      entityLabel: undefined,
+      mergedLabels: undefined,
+    }),
+  };
+  const under = typeof horizontal.clear === 'object' ? horizontal.clear : undefined;
   const tint = presentation.entityAccentBackgroundColor;
   // By its time span, not its drawn box: the 14px floor can stretch a block that has ended or
   // not yet begun across the line, and marking one of those as under way would say something
@@ -1119,6 +1126,18 @@ function renderTimedEvent(
     ? renderBackdrop(placement, { ...verticalGeometry(placement, edges), ...horizontal.style })
     : nothing;
 
+  const content = Leaves.renderEventContent(event, config, contentParts, {
+    weatherForecasts,
+    weatherPlacement: 'row',
+    progressPlacement: 'row',
+    countdownPlacement: 'text',
+    hass,
+    splitTimeEnd: true,
+    titleWords: true,
+    smallAvatar: true,
+    silent: true,
+  });
+
   // Scope the accessible language to its own node. On a visual ancestor it selects a
   // hyphens:auto dictionary and can change prose labels' min-content width and wrapping.
   return html`
@@ -1131,7 +1150,9 @@ function renderTimedEvent(
         'clipped-top': placement.clippedTop,
         'clipped-bottom': placement.clippedBottom,
         'grid-event-raised': horizontal.raised,
-        'grid-event-content-limited': horizontal.contentLimited,
+        'grid-event-content-limited': horizontal.contentLimited || under !== undefined,
+        'grid-event-under-todo': under !== undefined,
+        'grid-event-beside-todo': horizontal.clear === 'bare',
         'grid-event-now': underWay,
         'event-interactive': tap !== undefined,
         'search-ring': event._searchRing === true,
@@ -1141,6 +1162,10 @@ function renderTimedEvent(
         ...verticalGeometry(placement, edges),
         ...horizontal.style,
         '--calendar-card-event-accent-bar-color': presentation.entityAccentColor,
+        ...(under && {
+          '--calendar-card-grid-text-under': `${under.under}px`,
+          '--calendar-card-grid-todo-middle': `${under.middle}px`,
+        }),
         backgroundColor: tint,
         ...presentation.accentTextProperties,
         ...presentation.textScaleProperties,
@@ -1168,20 +1193,21 @@ function renderTimedEvent(
         )}
       ></div>
       <div class="grid-event-disclosure" aria-hidden="true">
-        ${Leaves.renderEventContent(event, config, contentParts, {
-          weatherForecasts,
-          weatherPlacement: 'row',
-          progressPlacement: 'row',
-          countdownPlacement: 'text',
-          hass,
-          splitTimeEnd: true,
-          titleWords: true,
-          smallAvatar: true,
-          silent: true,
-        })}
+        ${under ? [renderLead(event, drawn.contentParts, hass), content] : content}
       </div>
     </div>
   `;
+}
+
+/** What leads an event's title, beside a to-do's circle while the title is under it. */
+function renderLead(
+  event: Types.CalendarEventData,
+  parts: Leaves.EventContentParts,
+  hass?: Types.Hass | null,
+): TemplateResult {
+  return html`<div class="grid-event-lead">
+    ${Leaves.renderLabelRun(parts, event._matchedConfig, hass)}
+  </div>`;
 }
 
 /**
@@ -3411,6 +3437,10 @@ interface DayMarks {
   readonly marks: ReadonlyArray<TodoGridMark & { readonly lasts: number }>;
   /** The minutes an event's block takes at least, for its floor. */
   readonly floorMin: number;
+  /** Minutes one pixel of the hours stands for. */
+  readonly minutesPerPx: number;
+  /** How wide the day is drawn, in pixels. */
+  readonly dayPx: number;
 }
 
 /** What one day's layout shares the width among: an event, or a timed to-do. */
@@ -3426,6 +3456,144 @@ const laidOut = new WeakMap<
     readonly shares: boolean;
   }
 >();
+
+/**
+ * How an event's text keeps clear of the to-do's circle at its end: under it, across the event, with
+ * the avatar or the first label left beside it, or beside it without either. In pixels from the event's
+ * top: where the circle ends, and its middle.
+ */
+type TextClear = { readonly under: number; readonly middle: number } | 'bare';
+
+/** An event or a to-do as a layout placed it. */
+type LaidItem = DayItem &
+  Grid.BlockSpan & {
+    contentX1Pct: number;
+    contentEndMin: number;
+    raised: boolean;
+    clear?: TextClear;
+  };
+
+/** What one group of a day is laid out into. */
+interface DayLayout {
+  placed: Array<LaidItem & { depth?: number }>;
+  overflows: Array<Grid.CascadeOverflow<DayItem>>;
+}
+
+/** The text of something nothing lies over. */
+const wholeText = ({ x1Pct, endMin }: Grid.BlockSpan) => ({
+  contentX1Pct: x1Pct,
+  contentEndMin: endMin,
+});
+
+/** What an event's text may not use of its width, and the least that shows a title. */
+const TEXT_AROUND_PX = 12;
+const TITLE_PX = 40;
+
+/** Whether two things are drawn at one time. */
+const meets = (a: Grid.LaneInput, b: Grid.LaneInput): boolean =>
+  a.startMin < b.endMin && b.startMin < a.endMin;
+
+/** Items by what is drawn together: each meets another of its own, and none of the others. */
+function togetherIn(items: DayItem[]): DayItem[][] {
+  const groups: DayItem[][] = [];
+  let end = -Infinity;
+  for (const item of [...items].sort((a, b) => a.startMin - b.startMin)) {
+    if (item.startMin >= end) groups.push([]);
+    groups[groups.length - 1].push(item);
+    end = Math.max(end, item.endMin);
+  }
+  return groups;
+}
+
+/**
+ * The layout of items drawn together where a to-do would take the room an event's title needs: the
+ * events stand as without the to-dos, which lie over them as circles at their end, and the events' text
+ * keeps clear of those. It goes beside the circles where that leaves a title's room, else under them
+ * where the event is tall enough, else beside them without what leads the title. A to-do that starts a
+ * line or more into the one event it lies over covers no title: it keeps its own, and ends the text
+ * above it.
+ *
+ * @param shared - Their layout with each to-do taking a share of the width
+ * @param members - The items
+ * @param share - Lays out items
+ * @param todos - The day's to-dos and its scale
+ * @param lanes - How many groups the day is divided into
+ * @param band - The visible band
+ * @param most - How many circles may stand side by side (`max_simultaneous_events`)
+ * @returns The layout, or undefined where the shared one stands: no event is the worse for a to-do, or
+ *   its to-dos are more than fit
+ */
+function circledLayout(
+  shared: DayLayout,
+  members: DayItem[],
+  share: (items: DayItem[]) => DayLayout,
+  { minutesPerPx, dayPx }: DayMarks,
+  lanes: number,
+  band: Grid.GridBand,
+  most: number,
+): DayLayout | undefined {
+  const width = dayPx / lanes;
+  const roomTo = (item: Grid.BlockSpan, endPct: number) =>
+    ((endPct - item.x0Pct) / 100) * width - TEXT_AROUND_PX;
+  const room = (item: LaidItem) => roomTo(item, item.contentX1Pct);
+  const tight = shared.placed.filter((item) => item.event && room(item) < TITLE_PX);
+  if (!tight.length) return undefined;
+  const alone = share(members.flatMap(({ event }) => (event ? [{ ...event, event }] : [])));
+  const gives = tight.some((item) =>
+    alone.placed.some(({ event, ...own }) => event === item.event && room(own) > room(item) + 1),
+  );
+  if (!gives) return undefined;
+
+  // An event as it is drawn, which its floor makes longer than it lasts.
+  const spans = new Map(members.map((item) => [item.event, item]));
+  const drawn = (item: LaidItem) => spans.get(item.event) ?? item;
+  const pxInto = (item: Grid.LaneInput, minute: number) =>
+    (minute - Math.max(item.startMin, band.startMin)) / minutesPerPx;
+  const circle = (100 * Overlaps.CIRCLE_PX) / width;
+  const circles: LaidItem[] = [];
+  const todos = members.filter(({ mark }) => mark);
+  for (const group of togetherIn(todos)) {
+    const { placed } = Grid.layoutLanes(group, Number.MAX_SAFE_INTEGER);
+    const under = alone.placed.filter((each) => group.some((item) => meets(drawn(each), item)));
+    const strips = alone.overflows.filter((each) => group.some((item) => meets(each, item)));
+    const end = Math.min(100, ...strips.map(({ x0Pct }) => x0Pct));
+    const isClear = placed.every(({ mark }) =>
+      under.every((each) => pxInto(each, mark!.minute) >= mark!.height),
+    );
+    const from = under.length === 1 ? under[0].x0Pct + Grid.CASCADE_INDENT_PCT : 0;
+    const count = placed[0].laneCount;
+    const own = isClear && under.length < 2 ? Math.max(circle, (end - from) / count) : circle;
+    const start = end - own * count;
+    if (count > most || start < -Number.EPSILON) return undefined;
+    for (const item of placed) {
+      const x0Pct = start + own * item.laneIndex;
+      const span = { ...item, x0Pct, x1Pct: x0Pct + own };
+      const raised = under.some((each) => meets(drawn(each), item));
+      circles.push({ ...span, ...wholeText(span), raised });
+    }
+  }
+
+  const events = alone.placed.map((item): LaidItem => {
+    const on = circles
+      .filter((each) => meets(drawn(item), each) && each.x0Pct < item.contentX1Pct)
+      .map(({ mark, x0Pct }) => ({ x0Pct, minute: mark!.minute, height: mark!.height }))
+      .sort((a, b) => a.minute - b.minute);
+    // The first a line or more down ends the text; those before it stand beside its first lines.
+    const at = on.findIndex(({ minute, height }) => pxInto(item, minute) >= height);
+    const beside = at < 0 ? on : on.slice(0, at);
+    const contentEndMin = at < 0 ? item.contentEndMin : Math.min(item.contentEndMin, on[at].minute);
+    if (!beside.length) return { ...item, contentEndMin };
+    const contentX1Pct = Math.min(...beside.map(({ x0Pct }) => x0Pct));
+    const text = { ...item, contentEndMin };
+    if (roomTo(item, contentX1Pct) >= TITLE_PX) return { ...text, contentX1Pct };
+    const [{ minute, height }] = beside;
+    const under = Math.max(...beside.map((each) => pxInto(item, each.minute) + each.height)) + 1;
+    return pxInto(item, contentEndMin) - under >= height
+      ? { ...text, clear: { under, middle: Math.max(0, pxInto(item, minute)) + height / 2 } }
+      : { ...text, contentX1Pct, clear: 'bare' };
+  });
+  return { placed: [...events, ...circles], overflows: alone.overflows };
+}
 
 /**
  * One day's timed to-dos, each with the minutes its marker takes as drawn, and as pressed: its
@@ -3446,6 +3614,8 @@ function dayMarks(marks: TodoGridMarks, column: number): DayMarks | undefined {
   return {
     marks: day.map((mark) => ({ ...mark, lasts: minutes(mark.height + TODO_MARKER_REACH_PX) })),
     floorMin: minutes(GRID_BLOCK_FLOOR_PX),
+    minutesPerPx: marks.minutesPerPx,
+    dayPx: marks.dayPx,
   };
 }
 
@@ -3580,85 +3750,81 @@ function layoutDayBlocks(
   const count = groups.length;
   let shares = false;
 
-  /** Lays out what shares one width: a lane's items or the day's, its shares moved by `at`. */
+  /** Lays items out over one width, a lane's or the day's. */
   const share = (
-    members: DayItem[],
-    { stripPct, readable }: ReturnType<typeof widths>,
+    items: DayItem[],
+    { stripPct, readable }: Partial<ReturnType<typeof widths>>,
+  ): DayLayout => {
+    if (!cascade) {
+      const { placed, overflows } = Grid.layoutLanes(items, maxLanes, stripPct, readable);
+      return {
+        placed: placed.map((item) => ({ ...item, ...wholeText(item), raised: false })),
+        overflows,
+      };
+    }
+    return Grid.layoutCascade(items, band, {
+      thresholdMin: CascadeThreshold.thresholdForScale(cascadeThresholdMin, 1),
+      hostThresholdMin: ({ event }) =>
+        event &&
+        CascadeThreshold.thresholdForScale(
+          cascadeThresholdMin,
+          TextScale.textScaleOf(event, config),
+        ),
+      onTop: (item) => item.mark !== undefined,
+      indentPct: Grid.CASCADE_INDENT_PCT,
+      maxDepth: Grid.CASCADE_MAX_DEPTH,
+      maxLanes,
+      stripPct,
+      readable,
+    });
+  };
+  /** Takes over what a layout placed, its shares moved by `at`. */
+  const take = (
+    { placed, overflows }: DayLayout,
     at: (pct: number) => number,
     lane?: { key: string; name: string },
   ) => {
-    const place = (
-      item: DayItem & { x0Pct: number; x1Pct: number },
-      raised: boolean,
-      horizontal: (span: Grid.BlockSpan) => BlockHorizontal,
-    ) => {
+    shares ||= placed.some(({ x0Pct, contentX1Pct }) => contentX1Pct - x0Pct < 100);
+    for (const item of placed) {
       const x0Pct = at(item.x0Pct);
       const x1Pct = at(item.x1Pct);
-      if (item.mark) marks.push({ ...item.mark, x0Pct, x1Pct, raised });
-      if (!item.event) return;
+      if (item.mark) marks.push({ ...item.mark, x0Pct, x1Pct, raised: item.raised });
+      if (!item.event) continue;
       const { startMin, endMin } = item.event;
       const span = { startMin, endMin, x0Pct, x1Pct };
-      laid.blocks.push({ event: item.event, horizontal: horizontal(span), span, lane });
-    };
-    const strip = (placed: Grid.CascadeOverflow<DayItem>) => {
-      const left = placed.hidden.flatMap(({ mark }) => (mark ? [mark] : []));
-      const overflow: DayStrip = {
-        startMin: placed.startMin,
-        endMin: placed.endMin,
-        hidden: placed.hidden.flatMap(({ event }) => (event ? [event] : [])),
-        todos: left.map((mark) => mark.title),
-      };
-      const x0Pct = at(placed.x0Pct);
-      const x1Pct = at(placed.x1Pct);
+      const horizontal = cascadeHorizontal(
+        {
+          ...item,
+          ...span,
+          contentX1Pct: at(item.contentX1Pct),
+          contentEndMin: Math.min(item.contentEndMin, Math.max(endMin, band.startMin)),
+        },
+        band,
+      );
+      laid.blocks.push({
+        event: item.event,
+        horizontal: { ...horizontal, clear: item.clear },
+        span,
+        lane,
+      });
+    }
+    for (const strip of overflows) {
+      const left = strip.hidden.flatMap(({ mark }) => (mark ? [mark] : []));
+      const { startMin, endMin } = strip;
+      const x0Pct = at(strip.x0Pct);
+      const x1Pct = at(strip.x1Pct);
       laid.overflowBlocks.push({
-        overflow,
+        overflow: {
+          startMin,
+          endMin,
+          hidden: strip.hidden.flatMap(({ event }) => (event ? [event] : [])),
+          todos: left.map((mark) => mark.title),
+        },
         keys: left.map((mark) => mark.key),
         horizontal: spanHorizontal(x0Pct, x1Pct),
         widthPct: x1Pct - x0Pct,
-        span: { startMin: placed.startMin, endMin: placed.endMin, x0Pct, x1Pct },
+        span: { startMin, endMin, x0Pct, x1Pct },
       });
-    };
-
-    if (cascade) {
-      const layout = Grid.layoutCascade(members, band, {
-        thresholdMin: CascadeThreshold.thresholdForScale(cascadeThresholdMin, 1),
-        hostThresholdMin: ({ event }) =>
-          event &&
-          CascadeThreshold.thresholdForScale(
-            cascadeThresholdMin,
-            TextScale.textScaleOf(event, config),
-          ),
-        onTop: (item) => item.mark !== undefined,
-        indentPct: Grid.CASCADE_INDENT_PCT,
-        maxDepth: Grid.CASCADE_MAX_DEPTH,
-        maxLanes,
-        stripPct,
-        readable,
-      });
-
-      shares ||= layout.placed.some(({ x0Pct, contentX1Pct }) => contentX1Pct - x0Pct < 100);
-      for (const item of layout.placed) {
-        place(item, item.raised, (span) =>
-          cascadeHorizontal(
-            {
-              ...item,
-              ...span,
-              contentX1Pct: at(item.contentX1Pct),
-              contentEndMin: Math.min(item.contentEndMin, Math.max(span.endMin, band.startMin)),
-            },
-            band,
-          ),
-        );
-      }
-      layout.overflows.forEach(strip);
-    } else {
-      const layout = Grid.layoutLanes(members, maxLanes, stripPct, readable);
-
-      shares ||= layout.placed.some(({ laneCount }) => laneCount > 1);
-      for (const item of layout.placed) {
-        place(item, false, (span) => spanHorizontal(span.x0Pct, span.x1Pct));
-      }
-      layout.overflows.forEach(strip);
     }
   };
 
@@ -3670,14 +3836,18 @@ function layoutDayBlocks(
         ? dayItems(events, { ...todos, marks: own }, band)
         : events.map((event) => ({ startMin: event.startMin, endMin: event.endMin, event }));
     drawn.push(...members);
-    share(
-      members,
-      // Both are shares of the whole day, and the layouts share out one lane as though it were the
-      // day.
-      widths(count, headed ? lanes[laneIndex] : undefined),
-      (pct) => (count === 1 ? pct : Grid.intoLane(pct, laneIndex, count)),
-      lanes[laneIndex] && { key: lanes[laneIndex].key, name: lanes[laneIndex].name },
-    );
+    // Both are shares of the whole day, and the layouts share out one lane as though it were the day.
+    const room = widths(count, headed ? lanes[laneIndex] : undefined);
+    const read = (items: DayItem[]) => share(items, room);
+    const at = (pct: number) => (count === 1 ? pct : Grid.intoLane(pct, laneIndex, count));
+    const lane = lanes[laneIndex] && { key: lanes[laneIndex].key, name: lanes[laneIndex].name };
+    for (const items of todos && own.length ? togetherIn(members) : [members]) {
+      // A to-do gives way as a circle before anything is left out for want of a title's room.
+      const plain = todos && own.length ? share(items, { stripPct: room.stripPct }) : undefined;
+      const circled =
+        plain && todos && circledLayout(plain, items, read, todos, count, band, maxLanes);
+      take(circled || read(items), at, lane);
+    }
   });
 
   // A to-do whose list has no lane lies across them all, where no lane holds anything then; else it
@@ -3692,7 +3862,7 @@ function layoutDayBlocks(
     );
     const across = new Set(free.map(({ mark }) => mark));
     laid.lifted = everyone.filter((mark) => !across.has(mark)).map(({ key }) => key);
-    share(free, widths(1), (pct) => pct);
+    take(share(free, widths(1)), (pct) => pct);
   }
 
   // Once every block is placed, since what ends at a to-do's minute decides its clearance.

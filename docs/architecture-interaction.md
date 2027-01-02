@@ -144,11 +144,14 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   The message about it (`Notice.movedTodo`) goes once the card that says it no longer shows the to-do or may not change
   it (`TodoRuntime.offersMove`); its Undo writes through the card that opened a full size closed since.
 - **Still ground.** A press reads days and hours off the page, so nothing it draws may move them (`_groundMoved` ends it
-  otherwise). Grid's to-dos never make room for what a press draws, and keep their places while it is drawn (backlog
-  item 1128).
+  otherwise). What a press draws takes no part in a day's layout, so the events and the to-dos keep their places while it
+  is drawn, and the scale they are laid out by stays (backlog item 1128).
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
   and `groupEventsByDay` (`GridEditsController._newEventByDay`), so it looks like the real event, inside an element the
-  structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own
+  structure observer skips (`NEW_EVENT_HOST_CLASS`). While a press holds it, and a to-do's marker or pill alike, that
+  element carries `data-lifted`, by which the stylesheet rings it in its own color and floats it over the now line, and the
+  start time as a CSS string (`_sayStart`), drawn after the title of a to-do and of a block its fit left no time row
+  (`carried-time.ts`). After a save it stays until the save's own
   refresh brings the real event (`GridEditsController.newArrived`).
 
 ### Clicks & Focus
@@ -624,7 +627,7 @@ the same intent.
 - **Rings on dense lines.** A Month line, a Grid pill or a Grid marker is one target for a finger,
   so a press there opens the to-do's details; a mouse click on its ring checks it off instead
   (`ring.ts` › `ringClicked`), on a hit area clipped to the line (`ringBox`), so it never reaches a
-  neighbor. A marker standing for several to-dos opens the Day Panel.
+  neighbor.
 
 ### The Lock
 

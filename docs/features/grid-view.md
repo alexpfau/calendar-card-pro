@@ -266,6 +266,9 @@ stand side by side.
 Where a day is too narrow for that many titles, fewer are drawn and the rest is counted. A longer event's text keeps to
 the part nothing covers.
 
+A [to-do](/features/todos#on-calendar-days) with a time shares the width as an event would. Where a day or a lane is too
+narrow for both, the event keeps its title, and the to-do is its circle alone at the event's end. A press on it opens it.
+
 ### Side by Side Instead
 
 ```yaml
@@ -429,6 +432,8 @@ Take a timed event and move it to another time or day:
 - **It moves in quarter hours** and is saved when you let go. A message in the card says where it went and offers **Undo**
   for 8 seconds, and as long as the pointer is on it. The Tab key goes straight to it.
 - **A repeating event** opens its details first, which ask whether to move this one or all that follow.
+- **While you drag,** it is outlined in its own color. One too short for its times says when it starts after its title,
+  such as "Dentist · 13:15".
 - **To leave it where it was,** drag it off the card, well below the last hour, or over the [to-do sidebar](/features/todos#the-sidebar), and let go; the
   block is back in its place as you leave the days. Escape, a second finger, or letting go where it started changes nothing
   either. Just past the edge still counts.
@@ -449,7 +454,7 @@ Grid as you take an event:
 
 - **With a mouse,** press and drag. **With a finger,** hold the to-do for half a second until it lifts, then drag.
 - **A to-do with a time** stands among the hours. It moves in quarter hours and from day to day, and shows its new time
-  while you drag.
+  after its title while you drag.
 - **A to-do with only a date** stands in the row above the hours. Let it go over another day, at whatever hour: it gets that
   day and stays without a time.
 - **Its new due date is saved when you let go.** A message in the card says where it went and offers **Undo**.
@@ -463,7 +468,7 @@ A tap still opens the to-do, and a click on its circle still checks it off.
 - Its list has to let due dates be changed, and times for a to-do with a time; see
   [What Each List Can Do](/features/todos#what-each-list-can-do). With
   [`allow_edit: false`](/features/todos#locking-a-wall-tablet) no to-do can be dragged.
-- Checked-off to-dos, today's count of overdue ones, and to-dos gathered as **+1 more** stay where they are. Open one of
+- Checked-off to-dos, today's count of overdue ones, and to-dos counted in a **+1** or **+1 more** stay where they are. Open one of
   those from there and change its date in its details.
 - If someone else changes its due date or checks it off while you drag, or Home Assistant refuses the new one, the to-do
   goes back and the message says why.

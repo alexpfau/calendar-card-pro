@@ -551,7 +551,7 @@ describe('among lanes', () => {
     point(haCard(), 'pointermove', [X(0), at]);
     card.hass!.callWS = (() => new Promise(() => {})) as never;
     await letGo([X(0), at]);
-    card.requestUpdate();
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
     await settle([card]);
     expect([all('.grid-new-event').length, raised()]).toEqual([1, over]);
   });
