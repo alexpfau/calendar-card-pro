@@ -587,6 +587,9 @@ const hostStyles = css`
     /* The room a box keeps at the inline edges where it cuts its text, resolved in each box's
        own font; see "Marks above and below the line". */
     --calendar-card-inline-room: 1px;
+    /* Each card's own: one inside another's events area would take that one's. Unset rather than 0,
+       so what a rule falls back to holds. */
+    --calendar-card-pinned-head-height: initial;
   }
 
   /* Every gate admitting round() or overflow: clip for the marks also asks for
