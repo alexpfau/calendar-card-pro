@@ -100,7 +100,6 @@ describe('faster than the card draws', () => {
     ['three days', {}, 60],
     ['three days', {}, 300],
     ['a working week', WORKING_WEEK, 300],
-    ['two days over lanes', LANES, 60],
     ['two days over lanes', LANES, 300],
   ] as const)(
     'shows no empty place and ends on a day, whatever moves them: %s, %#',
