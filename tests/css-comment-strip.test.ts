@@ -279,7 +279,8 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(386_000);
+    expect(saved).toBeLessThan(387_000);
+    // The notes on what has a browser style whole days anew (backlog item 1172) move it to 387,000.
     // The notes on lanes whose days scroll on (backlog item 1137) move it to 386,000.
     // The note on the month's name beside the chips (backlog item 1102) moves it to 384,000.
     // Those on Grid's all-day rows as they come and go with their day (backlog item 1119) move it to 385,000.

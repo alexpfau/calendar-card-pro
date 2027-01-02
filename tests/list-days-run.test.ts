@@ -605,6 +605,29 @@ describe('a List with lanes', () => {
     expect(parts(card)[1].firstElementChild!.matches('.separator')).toBe(true);
   });
 
+  it('notes on each day what the next one begins with, and again as days come in', async () => {
+    const card = await lanes({ week_separator_width: '2px', month_separator_width: '2px' });
+    const under = () =>
+      Object.fromEntries(parts(card).map(({ dataset }) => [dataset.day, dataset.under ?? 'rule']));
+    expect(under()).toMatchObject({
+      '2026-06-18': 'rule',
+      '2026-06-20': 'week',
+      '2026-06-30': 'month',
+    });
+    const last = Object.keys(under()).pop()!;
+    expect(under()[last]).toBe('rule');
+    const week = parts(card).find(({ dataset }) => dataset.day === '2026-06-20')!;
+    week.nextElementSibling!.remove();
+    card.requestUpdate();
+    await settle(card);
+    expect(week.dataset.under).toBeUndefined();
+    document.body.replaceChildren();
+    const plain = await lanes({ day_separator_width: '0px' });
+    const marks = parts(plain).map(({ dataset }) => dataset.under);
+    expect(marks.pop()).toBeUndefined();
+    expect(marks).toContain('near');
+  });
+
   it('has the names and the lines between the lanes stand while a turn takes the days along', async () => {
     recordArrivals();
     const card = await lanes();

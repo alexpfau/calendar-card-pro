@@ -66,6 +66,41 @@ function templates(path: string): string[] {
   return out;
 }
 
+/** A selector's compounds and combinators, in order, `:is()` and its like held whole. */
+function compounds(selector: string): string[] {
+  const out = [''];
+  let depth = 0;
+  for (const char of selector) {
+    if ('(['.includes(char)) depth++;
+    else if (')]'.includes(char)) depth--;
+    if (depth > 0 || !/[\s>+~]/.test(char)) out[out.length - 1] += char;
+    else if (out[out.length - 1]) out.push('');
+  }
+  return out.filter(Boolean);
+}
+
+/** A compound without what it holds in `:not()`, `:has()` and its like. */
+const bare = (compound: string): string => {
+  let rest = compound;
+  while (/\([^()]*\)/.test(rest)) rest = rest.replace(/:[\w-]+\([^()]*\)|\([^()]*\)/g, '');
+  return rest;
+};
+
+/** Whether a compound says by a name of any kind what it is for: a class, an id, an attribute or a tag. */
+function isNamed(compound: string): boolean {
+  const any = /:(?:is|where)\(([^()]*(?:\([^()]*\)[^()]*)*)\)/.exec(compound);
+  return (
+    /[.#[]|^[a-z]/i.test(bare(compound)) ||
+    (any !== null && any[1].split(/,(?![^(]*\))/).every((each) => isNamed(compounds(each).pop()!)))
+  );
+}
+
+/** Whether a selector asks `:has()` of something above its subject, and then takes whatever is there. */
+function takesAll(selector: string): boolean {
+  const all = compounds(selector);
+  return all.slice(0, -1).some((each) => /:has\(/i.test(each)) && !isNamed(all[all.length - 1]);
+}
+
 describe(':has() in selector lists', () => {
   it('stands apart from every selector a browser without it can parse', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
@@ -100,5 +135,42 @@ describe(':has() in selector lists', () => {
     expect(verdict('.a, :where(.b:has(.c)) > .d')).toBe(0);
     expect(verdict('.a:has(.b), .c:has(.d)')).toBe(0);
     expect(verdict('.a, .b')).toBe(0);
+  });
+
+  // Chromium keeps one list for the whole card of what stands behind any `:has()`, and styles each of
+  // those anew below whatever an answer may have changed on. One `*` among them is everything: a day
+  // that came into a List with lanes had the 2,700 elements of all its days styled, for rules of Grid's.
+  it('names what stands behind one', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.ts') && !name.startsWith(join('rendering', 'editor')))
+      .map((name) => join('src', name));
+    const selectors = files.flatMap((file) =>
+      templates(file).flatMap((sheet) => declarations(sheet).flatMap((each) => each.selectors)),
+    );
+    expect([...new Set(selectors.filter(takesAll))]).toEqual([]);
+    expect(selectors.filter((each) => /:has\(.*\) /.test(each)).length).toBeGreaterThan(50);
+  });
+
+  it('knows a name from none', () => {
+    const verdict = (selectors: string[]) => selectors.map(takesAll);
+    expect(
+      verdict([
+        '.a:has(> .b) .c *',
+        '.a:has(> .b) > :has(+ .c)',
+        '.a:not(:has(.b)) *::before',
+        '.a:has(.b) > :not(.c)',
+        '.a:has(.b) > :is(.c, *)',
+      ]),
+    ).toEqual([true, true, true, true, true]);
+    expect(
+      verdict([
+        '.a:has(> .b) .c',
+        '.a:has(> .b) > :is(.c, .d:hover):has(+ .e)',
+        '.a:has(.b) td::before',
+        '.a:has(.b) > [data-c]',
+        '.a * > .b:has(.c)',
+        '.a > :has(.b)',
+      ]),
+    ).toEqual([false, false, false, false, false, false]);
   });
 });
