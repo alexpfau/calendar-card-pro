@@ -27,21 +27,12 @@ describe('the week over a day', () => {
     [8, ['03-02', '03-03', '03-04', '03-05', '03-06', '03-07', '03-08']],
     [29, ['03-23', '03-24', '03-25', '03-26', '03-27', '03-28', '03-29']],
     [36, ['03-30', '03-31', '04-01', '04-02', '04-03', '04-04', '04-05']],
-  ])('holds every date once in the week of March %i, and turns by seven', async (day, week) => {
+  ])('holds every date once in the week of March %i', async (day, week) => {
     const card = await cardWithDays({ view: 'month' });
     card.element._day.openDay(new Date(2026, 2, day));
     await card.settle();
     const dates = () =>
       [...card.root.querySelectorAll<HTMLElement>('.week-day')].map((each) => each.dataset.day);
-    const open = () =>
-      card.root.querySelector<HTMLElement>('.week-day[aria-pressed="true"]')!.dataset.day;
     expect(dates()).toEqual(week.map((each) => `2026-${each}`));
-    const at = open();
-    card.element._day.turnDay(1, 7);
-    await card.settle();
-    expect(new Date(`${open()}T12:00`).getDay()).toBe(0);
-    card.element._day.turnDay(-1, 7);
-    await card.settle();
-    expect(open()).toBe(at);
   });
 });

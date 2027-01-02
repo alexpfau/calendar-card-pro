@@ -1,11 +1,10 @@
 /**
  * Swiping the card to another page: where a swipe may start, its nudge under the finger, its spring
  * back, and the short slide a page, a view or a body beside the sidebar arrives with. The week over a
- * single day goes along where it turns (`week-slide.ts`).
+ * single day takes a finger on it itself (`week-slide.ts`).
  */
 
 import { MotionOwner, type MotionTicket } from './motion-ticket';
-import type { WeekSlide } from './week-slide';
 import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
@@ -166,16 +165,14 @@ export interface SwipeHost {
   scrollsSideways(): boolean;
   /** Whether Grid's days slide under the finger themselves, and so have no edge to turn at. */
   gridSlides(): boolean;
-  /** Which way those days came to the page just drawn, as they slid there: 0 where they did not. */
-  gridCame(): -1 | 0 | 1;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
   /** Whether a month turns by sliding up or down, whatever turns it (`MonthController.turnsDown`). */
   monthTurnsDown(): boolean;
   /** Whether a finger up or down on its weeks turns it too (`MonthController.swipesDown`). */
   monthSwipesDown(): boolean;
-  /** The week over a single day, which turns with it. */
-  weekSlide(): WeekSlide;
+  /** The days just drawn come in from the side, as the week over a single one does where it is another. */
+  daysArrive(): void;
 }
 
 /**
@@ -211,8 +208,7 @@ export class SwipeController {
 
   /**
    * The content container the active swipe nudges, while its days follow the finger, and the
-   * offset last written, with the week over it while that goes along. Written straight onto their
-   * styles, which no render binds.
+   * offset last written. Written straight onto its style, which no render binds.
    */
   private _swipeNudge: {
     readonly element: HTMLElement;
@@ -220,10 +216,9 @@ export class SwipeController {
     offset: number;
     /** Which way it is moved: sideways, or up and down on a month a finger turns that way too. */
     axis: 'X' | 'Y';
-    week: HTMLElement | null;
   } | null = null;
 
-  /** The motion last started on the content container, and the week over it: a spring-back or an arrival. */
+  /** The motion last started on the content container: a spring-back or an arrival. */
   private _swipeMotion: Motion | null = null;
 
   readonly motionOwner = new MotionOwner();
@@ -505,11 +500,9 @@ export class SwipeController {
       if (!element) return;
       this.bodyArrival = undefined;
       nudge = this.motionOwner.wrap(
-        (ticket) => (this._swipeNudge = { element, ticket, offset: 0, axis: 'X', week: null }),
+        (ticket) => (this._swipeNudge = { element, ticket, offset: 0, axis: 'X' }),
         () => {
-          if (!nudge || nudge.offset === 0) return;
-          shift(element, 0);
-          if (nudge.week) shift(nudge.week, 0);
+          if (nudge && nudge.offset !== 0) shift(element, 0);
         },
       );
     }
@@ -524,16 +517,6 @@ export class SwipeController {
     nudge.offset = offset;
     if (offset !== 0) nudge.axis = axis;
     shift(nudge.element, offset, nudge.axis);
-    if (nudge.axis === 'Y') {
-      if (nudge.week) shift(nudge.week, 0);
-      nudge.week = null;
-      return;
-    }
-    const forward = offset < 0 !== this._host.cardRightToLeft();
-    const week = offset === 0 ? null : this._host.weekSlide().turnsToo(forward ? 1 : -1);
-    if (nudge.week && nudge.week !== week) shift(nudge.week, 0);
-    if (week) shift(week, offset);
-    nudge.week = week;
   }
 
   /** Springs the days a swipe moved back to where they belong, as its gesture ends. */
@@ -542,8 +525,7 @@ export class SwipeController {
     if (!nudge) return;
     this._swipeNudge = null;
     if (this.motionOwner.current !== nudge.ticket) return;
-    const { element, offset, axis, week } = nudge;
-    const moved = week ? [element, week] : [element];
+    const { element, offset, axis } = nudge;
     if (offset === 0 || this._host.isBeingEdited()) {
       this.motionOwner.end(nudge.ticket);
       return;
@@ -551,17 +533,15 @@ export class SwipeController {
 
     const motion = this._begins(() => {
       if (typeof element.animate !== 'function' || prefersReducedMotion()) return null;
-      const motions = moved.map((part) =>
-        part.animate(
-          [
-            { transform: `translate${axis}(${offset.toFixed(1)}px)` },
-            { transform: `translate${axis}(0)` },
-          ],
-          { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
-        ),
+      const motion = element.animate(
+        [
+          { transform: `translate${axis}(${offset.toFixed(1)}px)` },
+          { transform: `translate${axis}(0)` },
+        ],
+        { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
       );
-      for (const each of motions) each.finished?.catch(() => undefined);
-      return (this._swipeMotion = together(motions));
+      motion.finished?.catch(() => undefined);
+      return (this._swipeMotion = motion);
     });
     if (!motion) return;
     for (const running of element.getAnimations?.() ?? []) {
@@ -580,21 +560,14 @@ export class SwipeController {
    * a page rather than a jump: the days that followed the finger are gone by then, and the new
    * ones come in from the other side.
    *
-   * Days that slide are there by themselves, and only the week over one of them comes in after it.
+   * Days that slide are there by themselves.
    *
    * Through the Web Animations API, so nothing is added to the card's DOM or attributes: the
    * observers that refit the grid when its structure changes see nothing.
    */
   syncSwipeArrival(): void {
     const arrival = this.swipeArrival;
-    const came = this._host.gridCame();
-    if (!arrival) {
-      const week = came === 0 ? [] : this._host.weekSlide().arrivesToo;
-      const from =
-        (this._host.cardRightToLeft() ? -came : came) * Constants.UI.SWIPE_ARRIVAL_OFFSET;
-      if (week.length > 0) this._play(week, (part) => arrive(part, from, 'X'));
-      return;
-    }
+    if (!arrival) return;
     // A page the arrows asked for slides in wherever they do, a crammed grid's included.
     if (arrival.step ? this._host.isBeingEdited() : !this._mayTurn(arrival.edge)) {
       this.swipeArrival = null;
@@ -617,8 +590,8 @@ export class SwipeController {
     const offset =
       arrival.from *
       (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
-    const parts = [element, ...this._host.weekSlide().arrivesToo];
-    this._play(parts, (part) => arrive(part, offset, arrival.down ? 'Y' : 'X'));
+    this._play([element], (part) => arrive(part, offset, arrival.down ? 'Y' : 'X'));
+    this._host.daysArrive();
   }
 
   /** What stands under the toolbar's row now, if the card is drawn. */

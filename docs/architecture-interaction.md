@@ -225,8 +225,8 @@ popover to open at.
 
 `SwipeController` owns one `MotionOwner` per card. A swipe, a page or a change of view takes a
 ticket before it paints, and whatever begins next ends the one before with all it holds.
-Timers and effect completions act only on their own ticket. A swipe's ticket clears both its body and
-week offsets when another motion takes over.
+Timers and effect completions act only on their own ticket. A swipe's ticket clears its body's offset
+when another motion takes over. Days and weeks that slide are on tracks of their own (`GridTrack`).
 
 A view and the day or the month opened under it give way to one another by the
 [relay](/architecture-rendering#an-opened-day), which has no ticket: it ends whatever the owner holds as it

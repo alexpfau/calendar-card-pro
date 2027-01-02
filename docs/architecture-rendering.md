@@ -1039,7 +1039,7 @@ state on the card and nowhere else.
   them under a finger: one that comes in with more of them says "+N more" until it is on its way to rest. In lanes each day drawn has a
   band of its own over them (`.grid-band-lanes`).
 - **An arrow says the dates it leads to, a finger doesn't** (`adoptPage`'s `asked`), and a finger leaves the hours where they
-  are (`GridRoom.stay`). The week over a single day marks the one they go to as they set off (`daysSetOff`), and one of another week brings its row along (`GridRun.takeCame`). What is
+  are (`GridRoom.stay`). The week over a single day marks the one they go to as they set off (`daysSetOff`), and one of another week takes that week along (`dayBetween`, `dayGoes`). What is
   beside the days in view stays out of reach of Tab, screen readers and whatever looks for a day by its place (`veil.ts` › `seenIn`).
 - **Nothing scrolls the area sideways** (`GridTrack.keep`). A browser does so by itself to what has focus, and WebKit while a mouse
   holds an event past its edge, so the area is put back at once, and `follow` does before it reads a day, or the event would
@@ -1057,17 +1057,23 @@ state on the card and nowhere else.
   before `.content-container` after each update (`_drawWeek`): outside the area that scrolls, so it stays while
   days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
   configuration. Grid's own day (`_gridDay`) is named in the heading as an opened one is, so it draws no date of its own, whether
-  or not the week has room, and what a date's header says besides is drawn where that was (`_datedByHeading`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
-  alone, which turns seven days (`_pressedWeek`). A card held to a height, or grown to its cap, has to leave the days 160 px under it
+  or not the week has room, and what a date's header says besides is drawn where that was (`_datedByHeading`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for nothing. A card held to a height, or grown to its cap, has to leave the days 160 px under it
   (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together and what the cap still leaves,
   so going never brings it back, and heard as the days change their size (`WeekRowController._fit`). What the card has
   loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
   nothing waits for them, and one that holds nothing says so only where every calendar answered. A calendar that did not
   answer the card for a day is drawn as it answered the week. At another width the row is drawn once to be measured.
-  Where another day is of another week, the row turns with it (`week-slide.ts`). Over days that slide it stays under a
-  finger and comes in from the same side with the draw they bring (`SwipeController.syncSwipeArrival`), their own slide
-  being `GridTrack`'s. Under a swipe over the heading, or over the row itself, it goes along, springs back and comes in as a second part
-  of the one motion `SwipeController` owns, so whatever ends that ends both. Until that day has loaded it keeps the week drawn, as the days do. Within a week only its mark moves.
+- **That week slides as the days do** (`week-slide.ts`), on a track of the same kind (`GridTrack`) on which a place is a week.
+  From a touch until it rests, three weeks are drawn over the row's own dates (`WeekPage`), each one layer that is moved and
+  faded by one motion; the row's buttons stay under them for focus and a screen reader, and the weekdays over the
+  numbers stand still. On a wide card, where they are beside the numbers, they go along. At rest nothing of it is there.
+  - **A finger or a wheel on the week** moves the week alone. Left for another one, it goes on by itself, and the day turns
+    by one page to the same weekday (`GridRun.turnWeeks`): the day in view keeps its place and its date until it is out
+    of view (`_kept`), and every other place is numbered from the day turned to. That day is drawn once the browser has
+    the week's motion, and its events are asked for as the finger comes down. Days that don't slide come in as a page does.
+  - **A day that goes over the week's edge**, by a finger, a wheel or an arrow, takes the week along, as far and as fast by its
+    own width. One that comes in with no slide of its own has the week slide in beside it (`arrives`).
+  - **A click after such a swipe** opens no date, nor does one that only stopped the week.
 - **A view and what opens under it give way to one another by a relay** (`relay.ts`): a year and its month, and any
   view and its day, in both directions, Grid's own change between several days and one included. The view one goes
   deeper from lies over the one it opens and parts at what was pressed. On the way back it closes over it. Every way in and

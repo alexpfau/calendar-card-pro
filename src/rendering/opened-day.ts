@@ -746,14 +746,13 @@ export class OpenedDayController {
   }
 
   /**
-   * Turns to the next day or the one before, for a swipe, or by a week for one over the week.
+   * Turns to the next day or the one before, for a swipe.
    *
    * @param direction - `-1` for back, `1` for forward
-   * @param days - How far
    * @returns Whether it turned
    */
-  turnDay(direction: -1 | 1, days = 1): boolean {
-    return this.showDay(Dates.addDays(this.dayAsked ?? new Date(), direction * days));
+  turnDay(direction: -1 | 1): boolean {
+    return this.showDay(this._dayBeside(direction));
   }
 
   /**
