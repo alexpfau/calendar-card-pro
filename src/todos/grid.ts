@@ -26,7 +26,7 @@ import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar }
 import type { DayTodo } from './project';
 import { pressedRing, ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
-import { countNumber, timeText } from './text';
+import { countNumber } from './text';
 import { Zone } from './zone';
 import type {
   TodoGridHours,
@@ -273,7 +273,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
    */
-  const face = (session: Session, todo: DayTodo, labeled: boolean, extra?: string) => {
+  const face = (session: Session, todo: DayTodo, labeled: boolean) => {
     // An assigned shared to-do's faces take its list's label (backlog item 817, decision D11).
     const who = drawsPeople(session.model()) ? assigneesShown(session, todo.list, todo.row) : [];
     // The faces take the avatar's place, and the list's own label follows either.
@@ -290,8 +290,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // One binding after the ring, so a pill or marker without a label keeps its markup.
     return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
-      }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
-      >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
+      }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span>`;
   };
 
   /**
@@ -604,7 +603,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /**
    * A to-do a drag carries, as a pill or a marker draws it, but nothing in it takes a press: the
-   * card paints it over what is beneath (`.grid-new-event`).
+   * card paints it over what is beneath, rings it and says its time (`.grid-new-event`).
    */
   const carried = (
     session: Session,
@@ -612,13 +611,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     todo: DayTodo,
     input: TodoGridInput,
     place = '',
-    time?: string,
   ) =>
     html`<div
-      class=${classesOf(base, todo, false)}
+      class=${`${classesOf(base, todo, false)} grid-carried`}
       style=${`${place}--calendar-card-todo-ring: ${todo.list.ring}${scaledText(todo, input)}`}
     >
-      ${face(session, todo, input.showLabels, time)}
+      ${face(session, todo, input.showLabels)}
     </div>`;
 
   const lift = (session: Session, press: PointerEvent): TodoGridMove | undefined => {
@@ -657,9 +655,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const lane = input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '');
         const place = input.place(column, Zone.hours(at) * 60 + Zone.minutes(at), lane);
         if (!place) return nothing;
-        const time = ` · ${timeText(at.getTime(), session.clock())}`;
         return html`<div class="todo-grid-at" style=${placeText(session, todo, place)}>
-          ${carried(session, 'todo-grid-marker', todo, input, '', time)}
+          ${carried(session, 'todo-grid-marker', todo, input)}
         </div>`;
       },
       open: () => h.open(session, todo, element, false),

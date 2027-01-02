@@ -484,6 +484,9 @@ export function fittedGridDetailLines(
   return currentLines - Math.max(0, Math.ceil(mustRecoverPx / lineHeightPx));
 }
 
+/** When what a press in Grid holds starts, as a CSS string on what it is drawn into. */
+const CARRIED_TIME = '--calendar-card-grid-carried-time';
+
 /**
  * The disclosed grid detail rows, most expendable first, and how each one may be shortened.
  *
@@ -8949,6 +8952,7 @@ class CalendarCardPro extends LitElement {
     // Every pass starts with the gap in, so the title is measured the same way whatever the
     // last pass decided. The hand-back below would correct the outcome anyway, not the reads.
     for (const block of pending) {
+      block.removeAttribute('data-untimed');
       delete block.dataset.gridTitleGap;
       delete block.dataset.gridTitleAlone;
     }
@@ -9107,6 +9111,7 @@ class CalendarCardPro extends LitElement {
       const resumed = GridTitleFit.gridTitlesToRemeasure(titles);
       if (resumed.length) this._measureTitleScroll(resumed);
       this._titleMotion?.refresh();
+      this._markUntimed(pending);
     } finally {
       // Two frames: layout from the class toggle, then the RO notifications that follow it.
       if (this._gridDisclosureReleaseRaf !== null) {
@@ -11656,13 +11661,10 @@ class CalendarCardPro extends LitElement {
             GridUtils.computeNowLinePct(now, band) !== null
               ? GridUtils.minutesFromMidnight(now)
               : null;
-          const raised = this._coversAnEvent(
-            plane,
-            extent.startMin,
-            extent.endMin,
-            band,
-            lane?.key,
-          );
+          // What a press holds stands on a ground of its own wherever it is.
+          const raised =
+            (!shown.saved && !shown.inPopover) ||
+            this._coversAnEvent(plane, extent.startMin, extent.endMin, band, lane?.key);
           wanted.set(
             plane,
             GridRender.renderNewTimedEvent(
@@ -11696,13 +11698,72 @@ class CalendarCardPro extends LitElement {
       } else {
         litRender(template, host, { host: this });
       }
-      // While a drag carries an event it floats over the now line (.grid-new-event).
-      host.toggleAttribute('data-lifted', !!(shown.moving ?? shown.todo) && !shown.saved);
+      // While a press holds it, drawing or moving it, it floats over the now line, ringed in its own
+      // color, and says when it starts where it has no time row (.grid-new-event).
+      host.toggleAttribute('data-lifted', !shown.saved && !shown.inPopover);
+      this._sayStart(host, holder, shown.times);
       // Home Assistant has taken what it stands for.
       host.toggleAttribute('data-written', shown.writeGeneration !== undefined);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
+  }
+
+  /**
+   * Hands the stylesheet when what a press holds starts, which a block too short for a time row
+   * draws after its title (`_markUntimed`), and a to-do's marker, which has none, always: on the
+   * day it starts on alone, and never for one without a time, which the all-day band holds.
+   *
+   * @param host - What it is drawn into
+   * @param holder - The day's plane, or the all-day band
+   * @param times - Its times
+   */
+  private _sayStart(host: HTMLElement, holder: Element, times: Times.EventTimes): void {
+    const slot = Activation.daySlotOn(holder.parentElement);
+    const here =
+      slot?.kind === 'time' &&
+      GridDraft.dayOf(slot.timestamp) === GridDraft.dayOf(times.start.getTime());
+    const config = this.effectiveConfig;
+    const words = FormatUtils.formatTime(
+      times.start,
+      FormatUtils.resolveTimeFormat24h(config, this.safeHass),
+      config.time_two_digit_hours,
+      this.effectiveLanguage,
+    );
+    if (here && !times.allDay) host.style.setProperty(CARRIED_TIME, JSON.stringify(words));
+    else host.style.removeProperty(CARRIED_TIME);
+  }
+
+  /**
+   * Marks the blocks a press holds whose fit left them no time row, for the stylesheet to draw when
+   * they start after their titles. Once they are fitted, so the title was given the whole line; it
+   * gives way to the time then, cut with its ellipsis.
+   *
+   * @param blocks - The blocks just fitted
+   */
+  private _markUntimed(blocks: Iterable<HTMLElement>): void {
+    const held = [...blocks].filter((block) => block.parentElement?.matches('[data-lifted]'));
+    const untimed = held.map(
+      (block) => !block.querySelector('.time-actual')?.getClientRects().length,
+    );
+    const late = held.filter((_, index) => untimed[index]);
+    for (const block of late) {
+      // The time takes the size the title was fitted at.
+      const title = block.querySelector<HTMLElement>('.summary');
+      block.style.setProperty(
+        '--calendar-card-grid-carried-scale',
+        title?.style.getPropertyValue('--calendar-card-grid-title-scale') || '1',
+      );
+      block.dataset.untimed = '';
+    }
+    // A title left no room for a letter and its ellipsis gives way whole.
+    const alone = late.filter((block) => {
+      const title = block.querySelector<HTMLElement>('.event-title');
+      if (!title) return false;
+      const room = title.clientWidth;
+      return title.scrollWidth > room && room < 1.5 * parseFloat(getComputedStyle(title).fontSize);
+    });
+    for (const block of alone) block.dataset.untimed = 'alone';
   }
 
   /**

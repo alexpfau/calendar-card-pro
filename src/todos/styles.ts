@@ -6976,11 +6976,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       text-overflow: ellipsis;
     }
 
-    .todo-grid-extra {
-      flex: none;
-      color: var(--secondary-text-color);
-    }
-
     /* Each day's markers, over its time plane: the day body's own cell, its size to the pixel,
        taking no press but its markers'. Its font is its body's, the one an event block has, so a
        marker's place, an event block's at its minute written by the card (placeAtMinute in
@@ -7047,6 +7042,22 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
     }
 
+    /* One a drag carries, too narrow for its title and its time: its ring and the time. */
+    @container calendar-card-todo-marker (max-width: 5.5em) {
+      .todo-grid-marker.grid-carried {
+        gap: 2px;
+        padding-inline: 2px;
+      }
+
+      .todo-grid-marker.grid-carried > :is(.todo-grid-title, .todo-grid-label, .todo-priority) {
+        display: none;
+      }
+
+      .todo-grid-marker.grid-carried::after {
+        content: var(--calendar-card-grid-carried-time);
+      }
+    }
+
     /* The to-do an open add form is adding, drawn as it will be: no press lands on it, as none
        lands on the new event's block in its place (backlog item 930). */
     .todo-grid-pill[data-add-draft],
@@ -7055,8 +7066,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* A to-do a drag carries (backlog item 1129): over what it passes, which shows through a
-       marker's and a pill's own wash, so it is drawn on the card's ground, ringed in its list's
-       color as an event carried is in its own. What it is lifted from fades where it was. */
+       marker's and a pill's own wash, so it is drawn on the card's ground. The card rings it and
+       says its time as it does an event it carries (.grid-new-event[data-lifted]). What it is
+       lifted from fades where it was. */
     .grid-new-event > .todo-grid-at,
     .grid-new-event > .todo-grid-pill {
       z-index: 3;
@@ -7067,7 +7079,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       background:
         linear-gradient(var(--todo-carried-wash), var(--todo-carried-wash)),
         var(--calendar-card-background-color, var(--card-background-color));
-      box-shadow: 0 0 0 1px var(--calendar-card-todo-ring);
       --todo-carried-wash: var(
         --calendar-card-todo-marker,
         color-mix(in srgb, var(--secondary-text-color) 14%, transparent)

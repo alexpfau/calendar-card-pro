@@ -863,8 +863,9 @@ The event follows the pointer in quarter hours, keeping its length and the minut
 within its quarter, so one at 10:10 moves to 10:25 or 9:55. Drag sideways to move it to another
 of the days shown. It stays on the day you drop it on: an event that would run past midnight
 stops where it still ends by then. If the destination day is too short to fit the whole event,
-letting go puts it back without saving. While you drag, it is drawn where it would go, with its new
-times; let go, and it is saved there at once. Let go where it started, or press Escape, and
+letting go puts it back without saving. While you drag, it is drawn where it would go, outlined in
+its own color, with its new times; one too short to show its times says when it starts after its
+title, such as **Dentist · 13:15**. Let go, and it is saved there at once. Let go where it started, or press Escape, and
 nothing changes. A to-do the event is over waits beneath it, and shares the width with it
 once the event is saved there. If the hours move under your finger meanwhile, as when
 someone adds an all-day event that needs a row, the drag ends without saving anything; drag the
@@ -906,7 +907,7 @@ tomorrow if it didn't get done today. Press it with a mouse and drag, or hold it
 half a second until it lifts, then drag. Let go, and its new due date is saved at once.
 
 - **A to-do with a time** stands among the hours. It moves like an event, in quarter hours and from
-  day to day, and shows its new time while you drag.
+  day to day, outlined in its list's color with its new time after its title, as a short event is.
 - **A to-do with only a date** stands in the row above the hours. Drag it to another day; it doesn't
   matter at which hour you let go, it stays without a time.
 

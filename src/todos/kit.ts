@@ -649,8 +649,8 @@ export interface TodoGridMove {
   /** The instant it is due, or the first moment of its day. */
   readonly start: Date;
   /**
-   * Draws it where a drag has it: a marker for a day's plane, with its time, or a pill for the
-   * all-day band, in the row it was lifted from.
+   * Draws it where a drag has it: a marker for a day's plane, or a pill for the all-day band, in the
+   * row it was lifted from. The card rings it and says its time, as it does an event's.
    *
    * @param at - Where the drag has it, as {@link start}
    * @param column - The day's place among those drawn
