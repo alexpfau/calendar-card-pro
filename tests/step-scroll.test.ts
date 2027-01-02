@@ -309,11 +309,13 @@ it('ends what a finger left the list with as a step takes it somewhere, and only
     to: (day + 1) * height,
     rows: () => [],
   }));
-  const scroll = new StepScroll(
-    () => ({ days, top: 0 }),
-    () => undefined,
-    () => undefined,
-  );
+  const stepper = () =>
+    new StepScroll(
+      () => ({ days, top: 0 }),
+      () => undefined,
+      () => undefined,
+    );
+  const scroll = stepper();
   const touch = (type: string) => {
     const ev = new Event(type, { bubbles: true });
     Object.assign(ev, { changedTouches: [{ identifier: 1, target: area }] });
@@ -401,30 +403,48 @@ it('ends what a finger left the list with as a step takes it somewhere, and only
   expect(area.scrollTop - heard).toBeCloseTo((5 / 16) * MOMENTUM.apple.behind, 0);
   await vi.advanceTimersByTimeAsync(1000);
   // On or back counts from there, never to a day the list is past by then.
-  for (const way of [1, -1] as const) {
-    scroll.step(area, 1);
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  for (const [way, at] of [
+    [1, 1000],
+    [-1, 1010],
+  ] as const) {
+    area.scrollTop = at - way * 20 * 16;
     await vi.advanceTimersByTimeAsync(1000);
     touch('touchstart');
+    touch('touchmove');
     await run(20 * way, 4);
     touch('touchend');
     await run(20 * way, 12);
-    const from = area.scrollTop;
     scroll.step(area, way);
-    expect((area.scrollTop - from) * way).toBeGreaterThan(0);
-    const put = area.scrollTop;
+    const went = [at, area.scrollTop];
+    for (let frame = 0; frame < 40; frame += 1) {
+      await vi.advanceTimersByTimeAsync(16);
+      went.push(area.scrollTop);
+    }
+    expect((went[1] - at) * way).toBeGreaterThan(0);
+    expect([...went].sort((one, other) => (one - other) * way)).toEqual(went);
+    // Where the same press leads to from rest there.
+    area.scrollTop = went[1];
+    const still = stepper();
+    still.step(area, way);
     await vi.advanceTimersByTimeAsync(1000);
-    expect((area.scrollTop - put) * way).toBeGreaterThanOrEqual(0);
+    expect(went[went.length - 1]).toBe(area.scrollTop);
+    still.leave();
   }
-  // Turned back by the finger, it goes on the way it went last.
-  touch('touchstart');
-  await run(20, 6);
-  await run(-20, 4);
-  touch('touchend');
-  await run(-20, 2);
-  const turned = area.scrollTop;
-  scroll.sent();
-  expect(area.scrollTop).toBeLessThan(turned);
-  await vi.advanceTimersByTimeAsync(1000);
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  // Turned back by the finger, it goes on the way it went last: heard of in scrolls, or only as it lifts.
+  for (const back of [4, 1]) {
+    touch('touchstart');
+    await run(20, 6);
+    if (back > 1) await run(-20, back);
+    else area.scrollTop -= 80;
+    touch('touchend');
+    if (back > 1) await run(-20, 2);
+    const turned = area.scrollTop;
+    scroll.sent();
+    expect(area.scrollTop).toBeLessThanOrEqual(turned);
+    await vi.advanceTimersByTimeAsync(1000);
+  }
   // Heard of all at once, as by a busy page, it would seem far too fast: then it ends where it was heard of.
   touch('touchstart');
   touch('touchend');

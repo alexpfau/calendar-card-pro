@@ -459,6 +459,9 @@ describe('a Summary in a height it is given', () => {
     // Heard of only once it has left again, as on a busy page.
     if (comes === 'after') {
       finger(card, 'touchstart');
+      // What waits is noted anew with a draw, which makes it no newer.
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle(card);
       finger(card, 'touchend');
     }
     expect(await on(4)).toBeLessThan(5);

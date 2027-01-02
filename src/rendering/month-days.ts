@@ -1409,7 +1409,8 @@ export class MonthDays {
     const { days, ends } = this._laid ?? {};
     if (!box || !days || !ends) return true;
     const last = days.filter((each) => each < day).length - 1;
-    return last >= 0 && ends[last] <= this._heads(box) + this._roomIn(box) - this._pale + 1;
+    const at = this._heads(box);
+    return last >= 0 && ends[last] <= at + this._roomIn(box) - this._paleAt(at) + 1;
   }
 
   /** Half the fade at the foot of days of any height: what lies in it is too pale to count as read. */
@@ -1418,17 +1419,17 @@ export class MonthDays {
     return this._host.parts?.bySteps === false ? Math.min(FADE, height / 3) / 2 : 0;
   }
 
-  /** How much of that there is now: none where the days end. */
-  private get _pale(): number {
+  /** How much of that there is where the list is scrolled so far: none where the days end. */
+  private _paleAt(at: number): number {
     const { box } = this;
     if (!box || !this.closes || !this._laid) return this._fade;
-    return box.scrollHeight - box.clientHeight - this._heads(box) <= 1 ? 0 : this._fade;
+    return box.scrollHeight - box.clientHeight - at <= 1 ? 0 : this._fade;
   }
 
   /** The last day wholly in view, by its place among those drawn, or the first in view where none is. */
   private _lastWhole(at: number): number {
     const { tops, ends } = this._laid!;
-    const foot = at + this._roomIn(this.box!) - this._pale;
+    const foot = at + this._roomIn(this.box!) - this._paleAt(at);
     let last = dayAt(tops, at + 1);
     while (last + 1 < ends.length && ends[last + 1] <= foot + 1) last += 1;
     return last;
@@ -1447,7 +1448,7 @@ export class MonthDays {
     if (!box || !this._laid) return null;
     const { days, bodies } = this._laid;
     const at = this._heads(box);
-    const foot = at + this._roomIn(box) - this._pale;
+    const foot = at + this._roomIn(box) - this._paleAt(at);
     let last = this._lastWhole(at);
     while (last + 1 < days.length && bodies[last + 1] + READABLE <= foot) last += 1;
     return days[last] ?? null;
@@ -1582,7 +1583,7 @@ export class MonthDays {
     if (!box || !this._laid?.days.length) return null;
     const { days, tops, ends } = this._laid;
     const at = this._leaves(box);
-    const isWhole = ends[dayAt(tops, at + 1)] <= at + this._roomIn(box) - this._pale + 1;
+    const isWhole = ends[dayAt(tops, at + 1)] <= at + this._roomIn(box) - this._paleAt(at) + 1;
     const left = box.scrollHeight - box.clientHeight - at;
     return {
       left,

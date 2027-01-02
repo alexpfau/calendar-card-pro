@@ -174,17 +174,6 @@ export class Landing {
     if (Math.abs(by) >= 1) [this._came, this._cameAt] = [Math.sign(by) as Way, this._host.at()];
     this._owes = true;
     this._heard = true;
-    if (this._observes) {
-      const at = this._host.at();
-      const [first, last] = [this._trail[0], this._trail[this._trail.length - 1]];
-      // What it did before it turned, or stood, says nothing of how fast it goes.
-      if (last && (at - last.at) * (last.at - first.at) < 0) this._trail = [last];
-      else if (last && now - last.time > LANDING.quiet) this._trail = [];
-      this._trail.push({ time: now, at });
-      while (this._trail.length > 2 && now - this._trail[1].time > LANDING.trail) {
-        this._trail.shift();
-      }
-    }
     this._sample(now);
     this._wait(this._isFlung ? this._momentum.quiet : LANDING.quiet);
     if (this._observes || !this._isFlung || this._seen.length < 2) return;
@@ -445,6 +434,18 @@ export class Landing {
       this._seen = [{ time: now - FRAME, at: last.at }];
     }
     this._look(now);
+    if (this._observes) this._note(now);
+  }
+
+  /** Hears the same for how far the screen is ahead (`ahead`), over longer. */
+  private _note(now: number): void {
+    const at = this._host.at();
+    const [first, last] = [this._trail[0], this._trail[this._trail.length - 1]];
+    // What it did before it turned, or stood, says nothing of how fast it goes.
+    if (last && (at - last.at) * (last.at - first.at) < 0) this._trail = [last];
+    else if (last && now - last.time > LANDING.quiet) this._trail = [];
+    this._trail.push({ time: now, at });
+    while (this._trail.length > 2 && now - this._trail[1].time > LANDING.trail) this._trail.shift();
   }
 
   /** How far it moved while it was looked at. */
