@@ -2472,7 +2472,7 @@ export function renderGridGroupedEvents(
   // last row for "+N more", which a banner holds, has the band laid out again keeping it; a kept
   // row only ever adds to the next, so this ends within one round per day.
   const seen = strip
-    ? gridDays.slice(Math.max(0, strip.first), strip.first + strip.inView)
+    ? gridDays.slice(Math.max(0, strip.first), Math.max(0, strip.first + strip.inView))
     : gridDays;
   const across = low ? undefined : bandLanes(seen, config, lanes);
   const leaves = todoLeavesOf(gridDays);

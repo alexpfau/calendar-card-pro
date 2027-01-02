@@ -461,7 +461,7 @@ export class GridRun {
       isRtl: this._host.cardRightToLeft(),
       from: from - this._from,
       columns: this._columns,
-      first: this._rests - from,
+      first: this._firstIn([from, until]) - from,
       inView: this._count,
       dayPx: step - gap,
       axisPx: axis,
@@ -471,6 +471,16 @@ export class GridRun {
       keys: says.map((_said, at) => this._keyOf(from + at)),
     };
     return { days, config, strip: this._strip };
+  }
+
+  /**
+   * The first day taken for the one in view, of those drawn: where they rest. Swipe upon swipe may have them
+   * far from there before they are heard to have come anywhere, and then it is where they are by now.
+   */
+  private _firstIn([from, until]: Span): number {
+    const last = until - this._count;
+    if (this._rests >= from && this._rests <= last) return this._rests;
+    return Math.max(from, Math.min(last, Math.round(this._track.at)));
   }
 
   /** The days at some places, with all they hold, or null where one of them has no column. */
