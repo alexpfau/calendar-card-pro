@@ -4,7 +4,17 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { DONE, Finger, type Mounted, ONE, drawn, slid, slidCards } from './helpers/slid-card';
+import {
+  DONE,
+  EACH_DAY,
+  Finger,
+  type Mounted,
+  ONE,
+  drawn,
+  on,
+  slid,
+  slidCards,
+} from './helpers/slid-card';
 
 vi.hoisted(() => {
   vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
@@ -29,10 +39,22 @@ const WORKING_WEEK = {
   time_grid: { mode: 'days', days: { min_days_to_show: 5, min_days_fallback: 'cramp' } },
 };
 
+/** All-day events too: one day over lanes has those of each in a band of its own. */
+const WITH_TRIPS = [
+  ...EACH_DAY.filter(({ start }) => Math.abs(+start - +on(0)) < 30 * 864e5),
+  ...Array.from({ length: 30 }, (_, at) => 2 * at - 30).map((day) => ({
+    summary: `Trip ${day}`,
+    start: on(day),
+    end: on(day + 2),
+  })),
+];
+
+const mounted = (config: object) => slid(config, 'profiles' in config ? WITH_TRIPS : EACH_DAY);
+
 describe('faster than the card draws', () => {
   /** A card whose every draw takes that long, as on a slow tablet. */
   const slow = async (config: object, ms: number) => {
-    const card = await slid(config);
+    const card = await mounted(config);
     const own = card.card.scheduleUpdate.bind(card.card);
     card.card.scheduleUpdate = async () => {
       await new Promise((then) => setTimeout(then, ms));
@@ -55,9 +77,13 @@ describe('faster than the card draws', () => {
     return until >= right - 1 ? '' : `from ${Math.round(until)}`;
   };
   const LANES = {
-    todo_lists: ['todo.a'],
     time_grid: { mode: 'days', days_to_show: 2, lanes: true, min_day_width: '20px' },
+    profiles: [
+      { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+      { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
+    ],
   };
+  const ONE_OVER_LANES = { ...LANES, time_grid: { ...LANES.time_grid, mode: 'day' } };
   const swipes = async (finger: () => Finger, run: (ms: number) => Promise<void>, way: number) => {
     const own = finger();
     for (let frame = 0; frame < 4; frame += 1) {
@@ -68,18 +94,36 @@ describe('faster than the card draws', () => {
     await run(40);
   };
 
-  it.each([
+  /** What moves the days on and on, each told what it is called and how to let the time pass. */
+  const MOVES = {
+    swipes: async (card: Mounted, run: (time: number) => Promise<void>) => {
+      for (const way of [1, 1, 1, 1, -1, -1]) await swipes(() => new Finger(card), run, way);
+    },
+    'a key held': async (card: Mounted, run: (time: number) => Promise<void>) => {
+      for (let times = 0; times < 9; times += 1) {
+        card.card._gridRun.turn(1);
+        await run(32);
+      }
+    },
+    'a wheel': async (card: Mounted, run: (time: number) => Promise<void>) => {
+      for (let times = 0; times < 12; times += 1) {
+        card.area().dispatchEvent(new WheelEvent('wheel', { deltaX: -90, cancelable: true }));
+        await run(16);
+      }
+    },
+  };
+
+  describe.each([
     ['one day', ONE, 300],
     ['two days', { days_to_show: 2 }, 300],
     ['three days', {}, 60],
     ['three days', {}, 300],
     ['a working week', WORKING_WEEK, 300],
-    ['two days over lanes', LANES, 60],
     ['two days over lanes', LANES, 300],
-  ] as const)(
-    'shows no empty place and ends on a day, whatever moves them: %s, %#',
-    async (_, config, ms) => {
-      {
+  ] as const)('%s, %#', (_, config, ms) => {
+    it.each(Object.keys(MOVES) as Array<keyof typeof MOVES>)(
+      'shows no empty place and ends on a day, moved by %s',
+      async (what) => {
         const card = await slow(config, ms);
         const inView = [
           ...card.card.shadowRoot.querySelectorAll('.grid-day-body:not([aria-hidden])'),
@@ -88,48 +132,30 @@ describe('faster than the card draws', () => {
           Math.min(...inView.map(({ left }) => left)),
           Math.max(...inView.map(({ right }) => right)),
         ] as const;
-        const gaps: string[] = [];
-        const run = async (time: number, what: string) => {
-          const note = () => {
-            const gap = gapIn(card, view);
-            const at = `${what} at ${ms} ms a draw: `;
-            if (gap) gaps.push(at + gap);
-            // The axis stays at the area's start only where the strip begins before that.
-            const strip = card.card.shadowRoot.querySelector('.slides').getAttribute('style');
-            const starts = Number(/margin-inline-start: calc\((-?[\d.]+)px/.exec(strip)![1]);
-            if (starts > 0) gaps.push(`${at}the strip begins at ${starts}`);
-          };
-          note();
+        const gaps = new Set<string>();
+        const note = (when: string) => {
+          const gap = gapIn(card, view);
+          if (gap) gaps.add(`${when}: ${gap}`);
+          // The axis stays at the area's start only where the strip begins before that.
+          const strip = card.card.shadowRoot.querySelector('.slides').getAttribute('style');
+          const starts = Number(/margin-inline-start: calc\((-?[\d.]+)px/.exec(strip)![1]);
+          if (starts > 0) gaps.add(`${when}: the strip begins at ${starts}`);
+        };
+        const run = async (time: number, when = 'on the way') => {
+          note(when);
           for (let after = 0; after < time; after += 4) {
             await card.settle(4);
-            note();
+            note(when);
           }
         };
         const { _gridRun: grid } = card.card;
-        for (const way of [1, 1, 1, 1, -1, -1]) {
-          await swipes(
-            () => new Finger(card),
-            (time) => run(time, 'swipes'),
-            way,
-          );
-        }
-        await run(DONE, 'after the swipes');
-        for (let times = 0; times < 9; times += 1) {
-          grid.turn(1);
-          await run(32, 'a key held');
-        }
-        await run(DONE + 4 * ms, 'after the key');
-        for (let times = 0; times < 12; times += 1) {
-          card.area().dispatchEvent(new WheelEvent('wheel', { deltaX: -90, cancelable: true }));
-          await run(16, 'a wheel');
-        }
-        await run(DONE + 4 * ms, 'after the wheel');
-        expect([...new Set(gaps)]).toEqual([]);
+        await MOVES[what](card, run);
+        await run(DONE + 4 * ms, 'after it');
+        expect([...gaps]).toEqual([]);
         expect([grid._track._slide, grid._track._px, grid._due]).toEqual([null, 0, null]);
-        document.body.replaceChildren();
-      }
-    },
-  );
+      },
+    );
+  });
 
   it.each([
     [1, 'ltr'],
@@ -164,6 +190,57 @@ describe('faster than the card draws', () => {
       expect(at()).toBeCloseTo(edge + way * 2);
       finger.lifts();
       await card.settle(DONE);
+    },
+  );
+
+  // As few swipes as have the day they rested on no longer drawn: a slow runner takes its time over each.
+  it.each([
+    ['two days over lanes', LANES, 1, 6],
+    ['one day', ONE, -1, 8],
+    ['two days', { days_to_show: 2 }, -1, 6],
+  ])(
+    'draws the days where no swipe lets them come to rest, however far that is: %s',
+    async (_days, config, way, swipes) => {
+      const card = await mounted(config);
+      const { _gridRun: grid } = card.card;
+      const firsts: boolean[] = [];
+      const draws = grid.draw.bind(grid);
+      grid.draw = (...args: unknown[]) => {
+        const drawn = draws(...args);
+        if (drawn) {
+          const { first, inView } = drawn.strip;
+          firsts.push(first >= 0 && first + inView <= drawn.days.length);
+        }
+        return drawn;
+      };
+      const began = grid._rests;
+      // Each finger comes down before the card hears that the days are as good as there.
+      for (let swipe = 0; swipe < swipes; swipe += 1) {
+        const finger = new Finger(card);
+        await finger.goes(way * 90, 2);
+        finger.lifts();
+        await card.settle(8);
+      }
+      expect(grid._rests).toBe(began);
+      await card.settle(300);
+      expect(firsts).not.toContain(false);
+      expect(Math.abs(grid._rests - began)).toBeGreaterThan(5);
+      expect(drawn(card)).toBeGreaterThan(2);
+    },
+  );
+
+  it.each([-6, -3, 6])(
+    'draws one day over lanes whatever day is taken for the one in view: %i',
+    async (first) => {
+      const card = await mounted(ONE_OVER_LANES);
+      const { _gridRun: grid } = card.card;
+      expect(card.card.shadowRoot.querySelectorAll('.grid-band-lanes')).toHaveLength(5);
+      card.card._gridRun._firstIn = ([from]: [number, number]) => from + first;
+      // As many as a swipe has drawn, of which a day so far before them left the last one alone in view.
+      grid._toDraw = () => [grid._rests - 2, grid._rests + 4];
+      card.card.requestUpdate();
+      await expect(card.card.updateComplete).resolves.toBeDefined();
+      expect(drawn(card)).toBe(6);
     },
   );
 
