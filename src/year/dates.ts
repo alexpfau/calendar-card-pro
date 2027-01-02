@@ -1019,11 +1019,10 @@ export class YearDates {
    * wholly in view.
    *
    * @param by - -1 for back, 1 for on
-   * @param glides - Whether the list is scrolled there, rather than being there at once
    * @returns Whether there was more of it that way
    */
-  step(by: -1 | 1, glides = true): boolean {
-    const stepped = this._steps.step(this._area, by, glides);
+  step(by: -1 | 1): boolean {
+    const stepped = this._steps.step(this._area, by);
     if (!stepped) return false;
     this._reveal = undefined;
     this._isRead = true;

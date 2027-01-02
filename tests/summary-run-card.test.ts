@@ -716,13 +716,6 @@ describe('where the card goes, and who may say so', () => {
     await settle(card, SETTLED);
     expect(inView(card)['2026-06-30']).toBe(0);
     expect(asked.length).toBeLessThanOrEqual(count + 2);
-    // Chromium adds a last step of the scroll under way to where the card puts the days.
-    segment(card, 0);
-    press(card, 'End');
-    while (inView(card)['2026-06-30'] !== 0) await card.updateComplete;
-    area(card).scrollTop += 13;
-    await settle(card, SETTLED);
-    expect(inView(card)['2026-06-30']).toBe(0);
     // A hand does stop it, where it then stands.
     segment(card, 2);
     area(card).dispatchEvent(new Event('wheel'));

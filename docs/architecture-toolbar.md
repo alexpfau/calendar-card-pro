@@ -119,8 +119,8 @@ the configuration.
   (`ListColumnsController.turnColumns`; see [Column List](/architecture-rendering#column-list)).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
-- **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
-  finger came from; one the arrows, Home or the picker asked for slides in the shorter
+- **Arriving.** A page a swipe over Day Cards asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
+  finger came from; one the arrows, Home, the picker or any other swipe asked for slides in the shorter
   `UI.STEP_ARRIVAL_OFFSET` (`PagesController.slidePage`), from the inline end going forward in time and the
   inline start going back, crammed days that take no swipe included. Either starts at
   `UI.ARRIVAL_OPACITY`, so the days are never blank for a frame, and plays once the page is drawn
@@ -151,6 +151,8 @@ the configuration.
     The page a turn leads to next is loaded as an arrow is pressed, as a stroke goes its way and once a turn is over
     (`readAhead`). Events that come while it slides are drawn into it. Only a list that runs on has them wait for
     its end or for another turn, as they change how tall its days are.
+  - **List and Summary that scroll on** slide to where ‹, ›, a swipe or Today leads by the same turn
+    (`MonthDays.slideTo`), and read the day there as after any scroll. A hand that takes them meanwhile scrolls on top.
 - **Motion goes the way the view scrolls,** and from the side the goal lies on. Where the card scrolls up and down
   (`scrollsDown`: every Month, List and Summary that scroll on or through a page without lanes, and
   Year's Dates by `YearController._arrive`), what is asked for comes from below or above. Everything else turns
@@ -158,9 +160,8 @@ the configuration.
   screen now, never by a page asked for in between. Days that scroll on are often put somewhere without the page
   being another, and say so (`DaysRun.takePut`). Weeks that scroll and are turned more than `FOLLOW.turns` weeks on
   slide over the last one alone.
-  A swipe keeps the finger's axis but in Month, and what would slide or scroll up and down for an arrow is there at once
-  (`MonthDays.atOnce`, `StepScroll.step` for more of the same page or year, which `PageSteps.takePut`
-  reports, since no page changes). Search and a return to the start slide nothing.
+  A swipe turns as an arrow does (`SwipeController.swipeEnded` › `turnByArrow`), but over Day Cards, which keep the
+  finger's side. Search and a return to the start slide nothing.
 - **A step deeper or back out.** What is opened inside the card, a day over any view or a month out of
   Year, comes up in the opening the view behind it parts for at what was pressed, and that closes over it on the
   way back (`Relay`; see [An Opened Day](/architecture-rendering#an-opened-day)). Every pair of a

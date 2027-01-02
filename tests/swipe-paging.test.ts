@@ -446,7 +446,7 @@ describe('a swipe across the days', () => {
   });
 
   it('pages nothing once the browser takes the gesture for a scroll or a pinch', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     swipe(content(card), ...LEFT, { lift: 'pointercancel' });
     // A pointer-up the browser may still deliver for the canceled pointer finds no gesture.
     pointer(content(card), 'pointerup', 480, 310);
@@ -455,7 +455,7 @@ describe('a swipe across the days', () => {
   });
 
   it('pages nothing once the card has lost the pointer', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     pointer(content(card), 'pointerdown', 600, 300);
     pointer(content(card), 'pointermove', 540, 300);
     pointer(haCard(card), 'lostpointercapture', 540, 300);
@@ -640,6 +640,10 @@ describe('a swipe beside the taps and the hold', () => {
   });
 });
 
+/** The last finger lifting, as a browser says it. */
+const lifted = () =>
+  Object.assign(new Event('touchend', { bubbles: true, composed: true }), { touches: [] });
+
 describe("the card's ripple after a swipe", () => {
   /**
    * Home Assistant's ripple, for its press alone: it follows one primary press at a time through
@@ -690,7 +694,7 @@ describe("the card's ripple after a swipe", () => {
   async function afterLift(card: CardUnderTest, origin: Element, kind: PointerKind): Promise<void> {
     await card.updateComplete;
     if (kind === 'touch') {
-      origin.dispatchEvent(new Event('touchend', { bubbles: true, composed: true }));
+      origin.dispatchEvent(lifted());
     } else if (origin.isConnected) {
       origin.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     }
@@ -702,7 +706,7 @@ describe("the card's ripple after a swipe", () => {
     const next = root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2];
     pointer(next, 'pointerdown', 700, 40, { id: 1 });
     pointer(next, 'pointerup', 700, 40, { id: 1 });
-    next.dispatchEvent(new Event('touchend', { bubbles: true, composed: true }));
+    next.dispatchEvent(lifted());
     next.click();
   }
 
@@ -753,7 +757,7 @@ describe("the card's ripple after a swipe", () => {
     const origin = firstDay(card);
     swipe(origin, ...RIGHT, { id: 2 });
     await card.updateComplete;
-    origin.dispatchEvent(new Event('touchend', { bubbles: true, composed: true }));
+    origin.dispatchEvent(lifted());
     expect(origin.isConnected).toBe(false);
 
     // The next finger, before the task that would have ended the swipe's press.
@@ -1268,7 +1272,7 @@ describe('what a card that swipes declares to the browser', () => {
   });
 });
 
-describe('the motion of a swipe', () => {
+describe('the motion of a swipe over Day Cards', () => {
   interface Asked {
     element: Element;
     keyframes: Keyframe[];
@@ -1315,7 +1319,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('lets the days follow the finger with resistance, never past the cap', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     const days = content(card);
     const cap = Constants.UI.SWIPE_NUDGE_MAX;
 
@@ -1341,7 +1345,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('keeps the days still while the finger goes mostly up or down', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     const days = content(card);
 
     pointer(days, 'pointerdown', 600, 300);
@@ -1356,7 +1360,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('springs the days back as the gesture ends, and leaves no style behind', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     const days = content(card);
     expect(days.hasAttribute('style')).toBe(false);
 
@@ -1376,7 +1380,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('slides the new page in from the side the finger came from, once it is drawn', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     const release = holdAnswers();
 
     swipe(content(card), ...LEFT);
@@ -1415,7 +1419,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('turns a page already loaded at once: its arrival takes over from the spring-back', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     swipe(content(card), ...LEFT);
     await settle(card);
     const before = asked.length;
@@ -1504,7 +1508,7 @@ describe('the motion of a swipe', () => {
     // around the update that starts an arrival. In Chromium and WebKit that transition outlived
     // its class once the arrival animated the same opacity, and dropped the days to half opacity
     // for 50 to 75 ms as the arrival ended. happy-dom runs no transition, so one stands in for it.
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     swipe(content(card), ...LEFT);
     await settle(card);
     const days = content(card);
@@ -1540,7 +1544,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('slides nothing in once the card no longer swipes, home included', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     swipe(content(card), ...LEFT);
     await settle(card);
     const before = asked.length;
@@ -1568,7 +1572,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('slides nothing in when reduced motion is asked for before the page arrives', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     const release = holdAnswers();
     swipe(content(card), ...LEFT);
     await settle(card);
@@ -1663,7 +1667,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('lets a page asked for since take the arrival with it', async () => {
-    const card = await mount();
+    const card = await mount({ view: 'column' });
     const release = holdAnswers();
     const arrow = (which: 0 | 2) =>
       root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[which].click();

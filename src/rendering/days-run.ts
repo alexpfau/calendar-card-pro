@@ -568,16 +568,26 @@ export class DaysRun {
   // WHAT IS DRAWN
   //---------------------------------------------------------------------------
 
-  /** Whether enough days are drawn around one. */
-  private _isEnough(at: number): boolean {
+  /**
+   * From a day to the one the card is on its way to, by their places: a turn leaves the list where it was
+   * until it is over, and the next one goes on from where it leads.
+   */
+  private _wayFrom(at: number): readonly [from: number, to: number] {
+    const going = this._going === null ? at : this._indexOf(this._going);
+    return [Math.min(at, going), Math.max(at, going)];
+  }
+
+  /** Whether enough days are drawn around one, and around the one the card is on its way to. */
+  private _isEnough(day: number): boolean {
     if (!this._drawn) return false;
     if (this._ends) return true;
+    const [at, to] = this._wayFrom(day);
     const { known, from, until } = this._drawn;
     // A turn that waits takes a whole view more.
     const least = this._due ? RUN.beyond : RUN.spare;
     const spare = this._wide ? least * this._view : 0;
-    const after = known.days.length - (at + this._view);
-    return at - from >= Math.min(spare, at) && until - (at + this._view) >= Math.min(spare, after);
+    const after = known.days.length - (to + this._view);
+    return at - from >= Math.min(spare, at) && until - (to + this._view) >= Math.min(spare, after);
   }
 
   /** Works out what to draw, by the card's page and the days known. */
@@ -609,10 +619,11 @@ export class DaysRun {
       if (edges) this._more = [0, 0];
       const beyond = this._wide ? Math.ceil(RUN.beyond * this._view) : 0;
       const [before, after] = this._more;
+      const [start, to] = this._wayFrom(at);
       this._drawn = {
         ...this._drawn,
-        from: Math.max(0, at - beyond - before),
-        until: Math.min(days.length, at + this._view + Math.max(1, beyond) + after),
+        from: Math.max(0, start - beyond - before),
+        until: Math.min(days.length, to + this._view + Math.max(1, beyond) + after),
       };
     }
     const { from, until } = this._drawn;
@@ -1088,6 +1099,7 @@ export class DaysRun {
     const { known } = this._drawn!;
     const { days, first, end } = known;
     const at = this._indexOf(this._read);
+    const [back, on] = this._wayFrom(at);
     const read = Paging.pageStart(this._read);
     const perDay = days.length / Math.max(1, getCalendarDayDiff(first, end)) / this._view;
     // Those after a long one of List's may be many to a screen.
@@ -1095,7 +1107,7 @@ export class DaysRun {
     for (const direction of [this._onward, this._onward > 0 ? -1 : 1] as const) {
       const hurries = this._moved && direction === this._onward;
       const screens = hurries ? RUN.onward : RUN.behind;
-      const left = direction > 0 ? days.length - at - this._view : at;
+      const left = direction > 0 ? days.length - on - this._view : back;
       const past = direction > 0 ? getCalendarDayDiff(read, end) : getCalendarDayDiff(first, read);
       // On a quiet calendar a screen may be years, of which one is far enough ahead, unless what was asked
       // for lies there.
@@ -1116,9 +1128,9 @@ export class DaysRun {
       return day && (to < at ? day > limit : day < limit) ? day : limit;
     };
     this._days.keep(
-      farthest(at - kept, addDays(read, -RUN_LOADS.quiet - 1)),
+      farthest(back - kept, addDays(read, -RUN_LOADS.quiet - 1)),
       farthest(
-        at + this._view + kept,
+        on + this._view + kept,
         addDays(read, (this.daysInView?.days ?? 0) + RUN_LOADS.quiet + 1),
       ),
     );
@@ -1178,10 +1190,9 @@ export class DaysRun {
    * Turns by the days in view, once those to go to are there.
    *
    * @param direction - `-1` for back, `1` for forward
-   * @param slides - Whether they are scrolled there; after a swipe they come in sideways instead
    * @returns Whether it does; false where no Summary scrolls on
    */
-  turnColumns(direction: -1 | 1, slides = true): boolean {
+  turnColumns(direction: -1 | 1): boolean {
     if (!this._drawn || !this.runs || this._host.isBeingEdited()) return false;
     if (this._widens) this._widen();
     this._onward = direction;
@@ -1189,10 +1200,8 @@ export class DaysRun {
     const wish = this._due;
     const owed = wish && 'turns' in wish ? wish.turns : 0;
     const waits = owed !== 0 || this._awaitsPage || this._turning;
-    this._list.atOnce = !slides;
     const day = waits ? null : this._turn(direction);
-    this._list.atOnce = false;
-    if (day && !(this._slides && slides)) this._placed = direction;
+    if (day && !this._slides) this._placed = direction;
     if (day) this._goes(this._slides ? day : null);
     else this._goes(this._going, owed + direction === 0 ? null : { turns: owed + direction });
     this._host.requestUpdate();
@@ -1251,8 +1260,11 @@ export class DaysRun {
     const { known, until } = this._drawn!;
     const from = this._list.stands;
     const last = this._trail[this._trail.length - 1] as (typeof this._trail)[number] | undefined;
+    const isLast = until === known.days.length && known.after.edge !== 'more';
     this._slides = true;
     if (last && last.way !== direction) {
+      // What is under it is still to be drawn: it would slide into an empty list, and end short of there.
+      if (!this._ends && !isLast && !this._list.fillsFrom(last.day, last.within)) return null;
       this._trail = this._trail.slice(0, -1);
       const day = this._turnBack(last);
       if (day) return day;
@@ -1260,7 +1272,6 @@ export class DaysRun {
     }
     const span = this._span?.day;
     const upTo = this._edges?.[1];
-    const isLast = until === known.days.length && known.after.edge !== 'more';
     const day = this._ends ? this._turnOver(direction) : this._list.turnDays(direction, isLast);
     if (day && from) {
       const { day: read, within, into } = from;
@@ -1352,8 +1363,9 @@ export class DaysRun {
     const wish = this._due;
     const direction = this._wishes;
     if (!wish || direction === 0 || this._awaitsPage || this._turning) return;
-    // A turn goes on from where the scroll under way ends. An end of a month is nothing it leads to.
-    if (this._list.scrolls && 'turns' in wish) return;
+    // A turn goes on from where a hand's scroll ends, or bends a slide under way on. An end of a month is
+    // nothing it leads to.
+    if (this._list.scrolls && !this._list.turns && 'turns' in wish) return;
     const { before, after } = this._drawn!.known;
     const isMore = (direction > 0 ? after : before).edge === 'more';
     if ('monthEnd' in wish) {

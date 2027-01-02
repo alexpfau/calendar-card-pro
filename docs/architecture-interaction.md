@@ -74,8 +74,9 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   card's heading do, under `swipe-head`. Days of Grid that slide follow a finger by themselves (`GridTrack`), so there the pager has
   the heading alone (`SwipeController.headSwipeAvailable`), and a swipe over it leads where an arrow does. The swipe's motion runs through the Web
   Animations API, so the grid's structure observers see nothing.
-- **A month follows no finger.** It [turns up and down](/architecture-toolbar#month-paging), so a finger sideways has
-  nothing to take along. A clear flick, `UI.SWIPE_MIN_DISTANCE` within `TIMING.FLICK`, turns it at once, a slower one as
+- **Only Day Cards and Grid follow a finger sideways.** Everything else turns as its arrows do
+  (`SwipeController.turnsAlone`), most of it [up and down](/architecture-toolbar#month-paging), so nothing of it is
+  the finger's to take along. A clear flick, `UI.SWIPE_MIN_DISTANCE` within `TIMING.FLICK`, turns it at once, a slower one as
   it lifts, until which it may be taken back, and a touch turns once (`SwipeController._flicks`). One that goes up or
   down first is the scroll's for the rest of the touch.
 - **Full Month turns for a finger up or down as well.** Where the card

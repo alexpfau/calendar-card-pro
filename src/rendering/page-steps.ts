@@ -62,10 +62,6 @@ export class PageSteps {
   );
   /** How many presses wait for the page asked for, less than 0 for those back. */
   private _owed = 0;
-  /** Whether the last of those scrolls there, as an arrow's does and a swipe's doesn't. */
-  private _slides = true;
-  /** Whether the last turn put the list further on in the page at once, until asked (`takePut`). */
-  private _wasPut = false;
   /** The page as last drawn or asked for, whose days a step holds. */
   private _page: string | null = null;
   /** The page turned to, and whether it is to open at its end. */
@@ -104,20 +100,16 @@ export class PageSteps {
    * and one the other way takes the last of them back: what it holds is not known before.
    *
    * @param direction - `-1` for back, `1` for forward
-   * @param slides - Whether the page is scrolled there, rather than being there at once
    * @returns Whether it does; false for a card that shows all of its page
    */
-  turn(direction: -1 | 1, slides = true): boolean {
-    this._wasPut = false;
-    this._slides = slides;
+  turn(direction: -1 | 1): boolean {
     if (!this._isBound || this._host.isBeingEdited()) return false;
     if (this._owed !== 0 || this._isAway || this._turned) {
       this._owed += direction;
       return true;
     }
-    const stepped = this._scroll.step(this._area, direction, slides);
+    const stepped = this._scroll.step(this._area, direction);
     if (stepped) {
-      this._wasPut = !slides;
       this._say(stepped);
       this._host.stepRead();
       this._host.requestUpdate();
@@ -136,13 +128,6 @@ export class PageSteps {
     // One at hand is the card's at once, and drawn only with the next update.
     if (page !== was) this._turned = { page, atEnd: direction < 0 };
     return true;
-  }
-
-  /** Whether the list was put further on in its page since this was last asked, rather than scrolled there. */
-  takePut(): boolean {
-    const wasPut = this._wasPut;
-    this._wasPut = false;
-    return wasPut;
   }
 
   /** After every update, once the page's days stand where they go. */
@@ -175,7 +160,7 @@ export class PageSteps {
     const direction = this._owed > 0 ? 1 : -1;
     const left = this._owed - direction;
     this._owed = 0;
-    this._host.slidePage(() => this.turn(direction, this._slides));
+    this._host.slidePage(() => this.turn(direction));
     this._owed += left;
     if (left !== 0) this._host.requestUpdate();
   }

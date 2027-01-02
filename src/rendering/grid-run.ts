@@ -54,6 +54,9 @@ const MORE = 3;
  */
 const TIDIES = 1000;
 
+/** How much of a day may be in view, from 0 to 1, where another takes its place. */
+const EDGE = 0.1;
+
 /** What the run asks of the card. */
 export interface GridRunHost extends GridDaysHost {
   /** Makes a day the start of the card's page without another load (`PagesController.adoptPage`). */
@@ -163,6 +166,9 @@ export class GridRun {
     rests: () => this._stood(),
     startOf: (day) => this._startOf(day),
     pressHeld: () => this._host.pressHeld(),
+    wheels: () => {
+      if (!this._track.held && !this._isWeekDue) this._settles();
+    },
     held: (isHeld) => {
       if (isHeld) {
         // A week turned over them is, whatever a finger does with them now: they follow once it lifts.
@@ -171,6 +177,7 @@ export class GridRun {
         this._waits = null;
         // Where a hand left them for a day still to be drawn, the finger now on them decides anew.
         if (this._dueSlide !== undefined) this._due = null;
+        this._settles();
       } else if (this._due !== null) this._goTo(this._due, this._dueSlide);
       else this.fill();
     },
@@ -180,8 +187,10 @@ export class GridRun {
         (start, direction) => this._turnedFrom(start, direction),
       );
       if (!this._isWeekDue) return day;
-      // From the day of the week turned to, which has yet to set off.
-      return day === from ? this._due! : this._turnedFrom(this._due!, day < from ? -1 : 1);
+      // From the day of the week turned to, which has yet to set off; or back to the one in view.
+      if (day === from) return this._due!;
+      const turn = day < from ? -1 : 1;
+      return turn === Math.sign(from - this._due!) ? from : this._turnedFrom(this._due!, turn);
     },
     slide: (day, ms, speed) => this._goTo(day, { ms, speed }),
   });
@@ -837,6 +846,25 @@ export class GridRun {
     // For a hand that sets off no fewer than it can go without another draw.
     const beside = Math.max(count, SPARE + 1);
     return [rests - beside, rests + count + beside];
+  }
+
+  /**
+   * A hand takes the days: whether the one a week's turn leaves is the next one on its side for as long as the
+   * hand has them, or the day the calendar has there. It is the one that is in view, so that none of them
+   * changes, and that undoes the turn; with next to nothing of it in view, the calendar's takes its place.
+   */
+  private _settles(): void {
+    const { goal, took } = this._track;
+    const isOther = (place: number): boolean =>
+      1 - Math.abs(place - took) > EDGE &&
+      +this._dayOf(place) !== +addDays(this._dayOf(goal), place - goal);
+    const first = Math.floor(took);
+    if (this._kept.size > 0 && !isOther(first) && !isOther(first + 1)) this._unkeep(goal);
+    // The hand may go either way, and is held by what isn't drawn: just arrived, they have none beside them.
+    const beside: Span = [goal - 1, goal + this._count + 1];
+    if (!this._isOut || !this._drawn || this._hasDrawn(beside)) return;
+    this._drawn = joined(this._drawn, beside);
+    this._host.requestUpdate();
   }
 
   /** Hears where a hand has the days. */
