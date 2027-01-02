@@ -2513,6 +2513,8 @@ export class MonthController {
     clearTimeout(this._taking);
     if (this._onItsPage()) return;
     this._taking = setTimeout(() => {
+      // A turn takes the page once it is over: a draw in the middle would show in Safari.
+      if (this._days.turns || this._turnsTo) return;
       this._takePage();
       this._endAtPage();
     }, TIMING.READING_SETTLED);

@@ -797,6 +797,20 @@ describe('a list that runs on under the weeks', () => {
     }
   });
 
+  it('makes the month it turned to the card’s page only once it stands, as that draws the card', async () => {
+    lab.areaPx = 900;
+    const card = await mount({ mode: 'full_month' }, 480, { card_height: '900px' });
+    await turn(card, 'next', 0);
+    const pages: Array<string | null> = [];
+    for (let at = 0; at < 60; at += 1) {
+      await settle(card, 16);
+      if (sliding(card, '.month-days-day').length > 0) pages.push(card._pages.pageShown);
+    }
+    expect(pages.length).toBeGreaterThan(15);
+    expect(new Set(pages)).toEqual(new Set([null]));
+    expect(card._pages.pageShown).toBe('2026-12-01');
+  });
+
   it('turns it by its page where less motion is asked for', async () => {
     lab.areaPx = 900;
     const card = await mount({ mode: 'full_month' }, 480, { card_height: '900px' });
