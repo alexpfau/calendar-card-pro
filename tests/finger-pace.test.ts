@@ -111,7 +111,36 @@ describe('on a page too busy to hear of it', () => {
     pass(200);
     for (const then of frames.splice(0)) then(now());
     expect(goes(260)).toBeCloseTo(200, 0);
-    expect(speed()).toBeCloseTo(0.2, 2);
+    expect(speed()).toBeCloseTo(40 / (200 - FRAME), 2);
+  });
+
+  it.each([
+    [70, 120],
+    [113, 152],
+    [153, 156],
+  ])('takes no frame that came after %i ms for one it stood until: %i px', (late, px) => {
+    const { goes, speed } = down();
+    pass(2 * FRAME);
+    goes(290);
+    isBusy = true;
+    pass(late);
+    for (const then of frames.splice(0)) then(now());
+    // Heard right after that frame, and not by it.
+    vi.advanceTimersByTime(10);
+    goes(290 - px);
+    expect(speed()).toBeLessThan((1.3 * px) / (late + 10));
+  });
+
+  it('knows one that stood on a page all of whose frames are late', () => {
+    const { goes, speed } = down();
+    for (let times = 0; times < 15; times += 1) {
+      vi.advanceTimersByTime(40);
+      for (const then of frames.splice(0)) then(now());
+    }
+    vi.advanceTimersByTime(10);
+    goes(240);
+    // Since the last one was due, rather than since it came down.
+    expect(speed()).toBeCloseTo(60 / (40 - FRAME + 10), 1);
   });
 
   /** So many places every so often, each so much on. */

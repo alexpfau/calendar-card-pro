@@ -2,6 +2,7 @@
  * How fast a finger goes, by its own times rather than by when a page heard of it. A page that is busy hears
  * nothing for a while and then where the finger is by now, just as one hears of a finger that stood and then
  * went on. What tells them apart is what the page drew meanwhile: with nothing heard by then, it still stood.
+ * That holds for a frame that came when it was due. Just after a late one, all that happened meanwhile is heard.
  */
 
 import { LANDING } from './landing';
@@ -19,7 +20,7 @@ export class FingerPace {
   private _seen: Point[];
   /** Where it was since it was last heard of, where the browser kept that. */
   private _between: Point[] = [];
-  /** When the page drew since, the last time of all, and how long that one took to come. */
+  /** By when nothing was heard, as the page drew; when it drew last, and how long that one took to come. */
   private _drawn: number[] = [];
   private _drew = performance.now();
   private _took = 0;
@@ -38,8 +39,9 @@ export class FingerPace {
     const draws = (): void => {
       const time = performance.now();
       this._took = time - this._drew;
+      // One that came late knows only of when it was due: what came after may still wait to be heard.
+      this._drawn.push(Math.min(time, this._drew + FRAME));
       this._drew = time;
-      this._drawn.push(time);
       this._frame = requestAnimationFrame(draws);
     };
     this._frame = requestAnimationFrame(draws);

@@ -1021,9 +1021,10 @@ state on the card and nowhere else.
   the days would leap to where they should be by then. So they go on as they went for as long as the page took to show the
   slide before, or left a finger unheard.
 - **A finger is as fast as its own times say** (`finger-pace.ts`), not as the page hears of it. After a silence it stood
-  where the page drew meanwhile, and set off a frame ago. Where the page was too busy to draw, it goes by the points the
-  browser kept (`getCoalescedEvents`), and without any the finger went all along, which is the slower of the two: a day too
-  few is better than one too many.
+  as long as the page drew with nothing heard, and a frame that came late says so only for when it was due: what the finger
+  did meanwhile is heard just after it. Where the page was too busy to draw, it goes by the points the browser kept
+  (`getCoalescedEvents`), and without any the finger went all along, which is the slower of the two: a day too few is better
+  than one too many.
 - **However fast the days go, all in view is drawn.** From where they are to where they come to (`GridTrack.span`) is drawn
   in one, and only what the page has by now counts (`GridRun._there`), not what the card was asked to draw. A hand takes
   them no farther than that (`reach`). Once more days are there, they go on from where the last one drawn held them, and
