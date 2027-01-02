@@ -319,6 +319,8 @@ export class StepScroll {
         this._wrote = true;
         this._landing.moved(at - this._aimed);
         this._set(area, at);
+        // Once: another draw may come before the scroll this makes is heard of.
+        this._aimed = at;
       } else if (hasMoved) this._note(area);
       this._watchSizes(area);
       return;

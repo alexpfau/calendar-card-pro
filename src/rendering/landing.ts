@@ -412,6 +412,7 @@ export class Landing {
     // An iPhone and an iPad may put a box that can't be scrolled back at its start: it stays where it was.
     const { scrollLeft: left, scrollTop: top } = box;
     const { clientWidth } = box;
+    const { boxSizing, paddingInlineEnd: end } = box.style;
     box.style.overflow = 'hidden';
     heldBoxes.add(box);
     // A scrollbar that takes room leaves it empty meanwhile, or everything in the box would wrap anew. Not by
@@ -430,10 +431,7 @@ export class Landing {
       clearTimeout(until);
       const [left, top] = [box.scrollLeft, box.scrollTop];
       box.style.removeProperty('overflow');
-      if (bar > 0) {
-        box.style.removeProperty('box-sizing');
-        box.style.removeProperty('padding-inline-end');
-      }
+      if (bar > 0) Object.assign(box.style, { boxSizing, paddingInlineEnd: end });
       heldBoxes.delete(box);
       // Nor does it put the box back anywhere as it may be scrolled again.
       if (box.scrollLeft !== left) box.scrollLeft = left;

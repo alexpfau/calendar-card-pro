@@ -437,15 +437,25 @@ describe('a press while a flung list runs out', () => {
 
   it('ends it all the same once the card kept the place as a day above grew', async () => {
     const card = await mount({}, 900, { toolbar: { show: true, navigation: false } });
+    const { _landing: landing } = (
+      card as unknown as { _month: { _days: { _landing: { readonly ahead: number } } } }
+    )._month._days;
     scroll(card, '2026-11-10');
     await settle(card, REST);
     const made = scrolling(card);
     await fling(card, 300);
-    const was = list(card).scrollTop;
-    lab.dayPx = (day) => (day === '2026-11-02' ? 1100 : 100);
-    card.requestUpdate();
-    await settle(card);
-    expect([list(card).scrollTop - was, made]).toEqual([1000, []]);
+    const [was, ahead] = [list(card).scrollTop, landing.ahead];
+    lab.dayPx = (day) => (day === '2026-11-02' ? 250 : 100);
+    // Two draws before the scroll that makes is heard of.
+    for (let draw = 0; draw < 2; draw += 1) {
+      card.requestUpdate();
+      await settle(card);
+    }
+    expect([list(card).scrollTop - was, made]).toEqual([150, []]);
+    list(card).scrollTop += 4;
+    list(card).dispatchEvent(new Event('scroll'));
+    // The correction is no way of the fling's.
+    expect(Math.abs(landing.ahead - ahead)).toBeLessThan(20);
     await press(card, '2026-11-25');
     await settle(card, REST);
     expect(made).toEqual(['hidden', '']);

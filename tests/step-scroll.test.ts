@@ -529,6 +529,8 @@ it.each([
     grown = by;
     if (kept) area.scrollTop += by;
     scroll.keep();
+    // Two draws in one frame are one correction.
+    scroll.keep();
     area.dispatchEvent(new Event('scroll'));
     await run(2);
     const was = area.scrollTop;
@@ -540,7 +542,7 @@ it.each([
   };
   const still = await fling(0);
   expect(still[1]).toBeGreaterThan(0);
-  for (const by of [1000, 100, -80]) expect(await fling(by)).toEqual(still);
+  for (const by of [1000, 100, 20, -80]) expect(await fling(by)).toEqual(still);
   area.remove();
 });
 
@@ -554,6 +556,9 @@ it('keeps a list it holds as wide as a scrollbar that takes room left it', async
     clientWidth: { get: () => 200 - bar() },
     scrollHeight: { value: 4000 },
   });
+  area.style.paddingInlineEnd = '8px';
+  area.style.boxSizing = 'content-box';
+  const written = area.getAttribute('style');
   const ends = new AbortController();
   const landing = watchFlings(area, ends.signal);
   for (const type of ['touchstart', 'touchend']) {
@@ -565,7 +570,7 @@ it('keeps a list it holds as wide as a scrollbar that takes room left it', async
   landing.sent();
   expect(area.style.paddingInlineEnd).toContain('16px');
   await vi.advanceTimersByTimeAsync(1000);
-  expect(area.getAttribute('style') ?? '').toBe('');
+  expect(area.getAttribute('style')).toBe(written);
   ends.abort();
   area.remove();
 });
