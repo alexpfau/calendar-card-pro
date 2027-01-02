@@ -6,6 +6,7 @@
 
 import { MotionOwner, type MotionTicket } from './motion-ticket';
 import * as Constants from '../config/constants';
+import type * as Types from '../config/types';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
@@ -167,8 +168,11 @@ export interface SwipeHost {
   gridSlides(): boolean;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
-  /** Whether a month is drawn, which slides up or down by itself whatever turns it (`MonthController`). */
-  monthTurns(): boolean;
+  effectiveView(): Types.EffectiveView;
+  /** Whether what is drawn has a turn of its own, which no finger sideways can take along. */
+  turnsAlone(): boolean;
+  /** Turns that as its arrow does. */
+  turnByArrow(direction: -1 | 1): void;
   /** Has the page that way at hand, as a stroke is about to turn there (`PagesController.readAhead`). */
   readAhead(direction: -1 | 1): void;
   /** Whether a finger up or down on its weeks turns it too (`MonthController.swipesDown`). */
@@ -427,21 +431,21 @@ export class SwipeController {
    * @param edge - Whether the swipe took over at a horizontal scroll edge
    */
   swipeEnded(deltaX: number, deltaY: number, edge: boolean): void {
-    // Read before the turn, which may draw another mode.
-    const down = this._host.monthTurns();
     const direction = this._swipeDirection(deltaX, deltaY);
     // Asked again rather than trusted from pointer-down: the configuration or the layout may
     // have taken swiping away while the finger was down.
     if (direction === 0 || !this._mayTurn(edge)) return;
 
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
+    if (this._host.turnsAlone()) {
+      this._host.turnByArrow(direction);
+      return;
+    }
     if (!this._host.turnPage(direction) || prefersReducedMotion()) return;
-    // A month comes in from below or above, whichever way the finger went.
     this.swipeArrival = {
       page: this._host.pageRequested(),
-      from: down ? direction : deltaX < 0 ? 1 : -1,
+      from: deltaX < 0 ? 1 : -1,
       ...(edge && { edge: true }),
-      ...(down && { down: true }),
     };
   }
 
@@ -499,7 +503,7 @@ export class SwipeController {
   nudgeSwipe(deltaX: number, deltaY: number): void {
     // Keep a retired nudge until the finger lifts, so another move of the same press can't take
     // ownership back from the transition that interrupted it.
-    if (this._host.monthTurns()) {
+    if (this._host.turnsAlone()) {
       this._flicks(deltaX, deltaY);
       return;
     }
@@ -536,9 +540,9 @@ export class SwipeController {
   }
 
   /**
-   * Turns a month as soon as a flick is clear, and not again in the same touch. It goes up or down while the
-   * finger goes sideways, so nothing of it follows the finger: a slower one is waited for to lift, and may
-   * still be taken back.
+   * Turns what has a turn of its own as soon as a flick is clear, and not again in the same touch. Nothing of
+   * it follows the finger, as a month goes up or down while that goes sideways: a slower one is waited for to
+   * lift, and may still be taken back.
    */
   private _flicks(deltaX: number, deltaY: number): void {
     if (!this.pointerSwipeable) return;
@@ -614,7 +618,7 @@ export class SwipeController {
   syncSwipeArrival(): void {
     const arrival = this.swipeArrival;
     // A month that turns is its own to slide in (`MonthController.syncTurn`).
-    if (!arrival || (arrival.down && this._host.monthTurns())) return;
+    if (!arrival || (arrival.down && this._host.effectiveView() === 'month')) return;
     // A page the arrows asked for slides in wherever they do, a crammed grid's included.
     if (arrival.step ? this._host.isBeingEdited() : !this._mayTurn(arrival.edge)) {
       this.swipeArrival = null;

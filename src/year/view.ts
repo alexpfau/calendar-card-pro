@@ -94,7 +94,7 @@ export interface YearHost {
     anchor: HTMLElement,
   ): void;
   /** Turns a year, as ‹ and › do. */
-  turnYear(by: -1 | 1, glides?: boolean): boolean;
+  turnYear(by: -1 | 1): boolean;
   /** Opens a month in Month, or undefined where viewers can't go there. */
   openMonth(): ((first: Date, keyboard: boolean, from: HTMLElement) => void) | undefined;
   /** Shows every calendar the filter hides. */
@@ -350,18 +350,17 @@ export class YearView {
    * Shows the next year or the one before. Months on a track turn by those in view.
    *
    * @param by - -1 for back, 1 for on
-   * @param glides - Whether a track or the dates are scrolled there, rather than being there at once
    * @returns Whether what comes slides in: a track is scrolled to it
    */
-  turn(by: -1 | 1, glides = true): boolean {
+  turn(by: -1 | 1): boolean {
     this._picked = undefined;
     if (this._tracked) {
-      if (!this._waits(by, () => this.turn(by, glides))) this._tracked.turn(by, glides);
+      if (!this._waits(by, () => this.turn(by))) this._tracked.turn(by);
       return false;
     }
     const isList = this.drawsDates;
-    if (isList && this._waits(by, () => void this._host.turnYear(by, glides))) return false;
-    if (isList && this._dates.step(by, glides)) return false;
+    if (isList && this._waits(by, () => void this._host.turnYear(by))) return false;
+    if (isList && this._dates.step(by)) return false;
     // Back to the year before where it goes over into this one.
     const [first] = this._months();
     this._go(this._turned + by, isList && by < 0 ? addDays(firstOf(first), -1) : undefined);

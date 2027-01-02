@@ -239,11 +239,10 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
    * Turns a page of the months in view.
    *
    * @param by - -1 for back, 1 for on
-   * @param glides - Whether it is scrolled to, rather than there at once
    */
-  turn(by: -1 | 1, glides = true): void {
+  turn(by: -1 | 1): void {
     this._lay();
-    this._track.turn(by, glides);
+    this._track.turn(by);
   }
 
   /** Whether that was sure as the ways on were last said, until the months are drawn. */

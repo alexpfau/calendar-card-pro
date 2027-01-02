@@ -115,7 +115,7 @@ function byHand(heights: number[]) {
     left,
     hand: () => area.dispatchEvent(new Event('wheel')),
     /** The toolbar's step forward, there at once. */
-    step: () => scroll.step(area, 1, false),
+    step: () => scroll.step(area, 1),
     /** The browser's momentum carries the list on, as no write of the card's does. */
     goes(to: number) {
       top = to;
@@ -240,7 +240,7 @@ it('waits no longer for what a browser dropped of a wheel once it lets go of the
     () => undefined,
   );
   const wheels = async (leaves: boolean) => {
-    scroll.step(area, 1, true);
+    scroll.step(area, 1);
     await vi.advanceTimersByTimeAsync(100);
     area.dispatchEvent(new WheelEvent('wheel', { deltaY: 50 }));
     const at = area.scrollTop;

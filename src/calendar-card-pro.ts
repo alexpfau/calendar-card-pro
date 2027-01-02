@@ -2716,8 +2716,15 @@ class CalendarCardPro extends LitElement {
       dayRunConfig: () => this._day.dayRunConfig,
       dayPending: () => this._day.dayPending,
       daysSetOff: () => this._sayWeekDay(),
+      // Day Cards and Grid turn sideways under the finger, and so does the week over one day.
+      turnsAlone: () =>
+        !this._day.dayIsOpen &&
+        (this._yearDrawn || this.effectiveView === 'month' || this.effectiveView === 'list'),
+      turnByArrow: (direction) => {
+        if (this._year.yearShown) this._year.turnYear(direction);
+        else this._pages.slidePage(() => this._pages.turnPage(direction));
+      },
       readAhead: (direction) => this._pages.readAhead(direction),
-      monthTurns: () => this.effectiveView === 'month' && !this._day.dayIsOpen && !this._yearDrawn,
       dayBetween: (one, other, part) => {
         if (this._weekDrawn) this._weekSlide.dayBetween(one, other, part);
       },
@@ -2884,10 +2891,10 @@ class CalendarCardPro extends LitElement {
       columnListConfig: () => this._modes.columnListConfig,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
-      turnColumns: (direction, slides) =>
-        this._endless?.turnColumns(direction, slides) === true ||
+      turnColumns: (direction) =>
+        this._endless?.turnColumns(direction) === true ||
         this._gridRun.turn(direction) ||
-        this._steps.turn(direction, slides),
+        this._steps.turn(direction),
       turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       lanesDrawnIn: (view) => this._layoutView === view && lanesOn(this._layoutConfig, view),
@@ -3023,17 +3030,10 @@ class CalendarCardPro extends LitElement {
       daysArrive: () => this._weekSlide.arrives(),
       turnPage: (direction) => {
         if (this._day.dayIsOpen) return this._day.turnDay(direction);
-        if (this._year.yearShown) return this._year.turnYear(direction, false);
         const before = this._pages.pageRequested;
         this._pages.sayDates();
-        this._daysRun?.takePut();
-        this._pages.turnPage(direction, false);
-        // Days that scroll on turn without the page being another, and so does a page higher than its room.
-        return (
-          this._pages.pageRequested !== before ||
-          !!this._daysRun?.takePut() ||
-          this._steps.takePut()
-        );
+        this._pages.turnPage(direction);
+        return this._pages.pageRequested !== before;
       },
       syncTitleScroll: () => this._syncTitleScroll(),
       fitDays: (days) => this._fitDays(days),

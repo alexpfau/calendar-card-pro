@@ -153,7 +153,7 @@ export class YearController {
       armDay: (cell) => this._host.setSpaceArmedOn(cell),
       listEvents: (events, title, from, anchor) =>
         this._host.openEventsPanel(events, title, from, anchor),
-      turnYear: (by, glides) => this.turnYear(by, glides),
+      turnYear: (by) => this.turnYear(by),
       openMonth: () => this._host.monthOpener(),
       showCalendars: () => this._host.showEveryCalendar(),
       // Read off the card, which may be drawn before its observer has said a width.
@@ -442,12 +442,11 @@ export class YearController {
    * Shows the next year or the one before.
    *
    * @param direction - `-1` for back, `1` for forward
-   * @param slides - Whether it slides in; a swipe has a motion of its own
    * @returns Whether there was a year to turn
    */
-  turnYear(direction: -1 | 1, slides = true): boolean {
+  turnYear(direction: -1 | 1): boolean {
     if (!this._view || this._host.isBeingEdited()) return false;
-    if (this._view.turn(direction, slides) && slides) this._arrive(direction);
+    if (this._view.turn(direction)) this._arrive(direction);
     return true;
   }
 

@@ -386,23 +386,6 @@ describe('a List in a height it is given', () => {
     },
   );
 
-  it('keeps the row it was going to where a browser stops short of it', async () => {
-    many = (date) => (date === '2026-06-17' ? 30 : 1);
-    const card = await mount();
-    await come(card);
-    await turn(card, 2);
-    const box = area(card);
-    let into = 0;
-    vi.spyOn(box, 'scrollTo').mockImplementationOnce(((to: ScrollToOptions) => {
-      into = to.top! - topOf(parts(card).find((part) => part.dataset.day === '2026-06-17')!);
-      box.scrollTop = to.top! - 40;
-    }) as typeof box.scrollTo);
-    await turn(card, 2);
-    await settle(card, LANDED);
-    expect(into).toBeGreaterThan(200);
-    expect(inView(card)['2026-06-17']).toBe(-Math.round(into));
-  });
-
   it('keeps Tab, a screen reader and Enter to the rows in view of a day read on', async () => {
     many = () => 14;
     const card = await mount({ toolbar: { show: false } });
@@ -1536,6 +1519,54 @@ describe('a phone', () => {
 });
 
 describe('the way the days come in', () => {
+  it.each(['list', 'summary'])(
+    'leads where slow ones do with turns asked for while another is under way: %s',
+    async (mode) => {
+      recordArrivals();
+      if (mode === 'summary') size.row = 0;
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      const top = () => Object.keys(inView(card))[0];
+      const tops = [top()];
+      for (let turns = 0; turns < 2; turns += 1) {
+        await turn(card, 2);
+        await settle(card, LANDED);
+        tops.push(top());
+      }
+      const press = async (segment: 0 | 2) => {
+        root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[segment].click();
+        await settle(card, 60);
+      };
+      for (const segment of [0, 0] as const) await press(segment);
+      await settle(card, LANDED);
+      expect(top()).toBe(tops[0]);
+      for (const segment of [2, 0, 2, 2] as const) await press(segment);
+      await settle(card, LANDED);
+      expect(top()).toBe(tops[2]);
+    },
+  );
+
+  it.each(['list', 'summary'])(
+    'has the page after the one it goes to drawn before it is there, for a next turn: %s',
+    async (mode) => {
+      recordArrivals();
+      if (mode === 'summary') size.row = 0;
+      const card = await mount({ agenda: { mode } });
+      await come(card);
+      const view = Object.keys(inView(card)).length;
+      root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2].click();
+      await settle(card, 60);
+      const { _going: goal, _list: list } = (
+        card as unknown as { _daysRun: { _going: string; _list: { turns: boolean } } }
+      )._daysRun;
+      const drawn = [...root(card).querySelectorAll<HTMLElement>('.days-part')].map(
+        (each) => each.dataset.day,
+      );
+      expect(list.turns).toBe(true);
+      expect(drawn.length - drawn.indexOf(goal)).toBeGreaterThanOrEqual(1.75 * view);
+    },
+  );
+
   /** Picks a day in the date picker. */
   async function pick(card: Card, day: string): Promise<void> {
     pickHeadingDay(card, day);
@@ -1550,12 +1581,14 @@ describe('the way the days come in', () => {
       const card = await mount({ agenda: { mode } });
       await come(card);
       for (const segment of [2, 2, 2, 2] as const) await turn(card, segment);
-      // Those are scrolled to.
-      expect(arrived()).toEqual([]);
+      await settle(card, LANDED);
+      // Those are drawn already, and slide.
+      expect([...new Set(arrived())]).toEqual(['days-part from below']);
       await turn(card, 1);
       expect(arrived()).toEqual(['content-container from above']);
       for (const segment of [0, 0, 0, 0] as const) await turn(card, segment);
-      expect(arrived()).toEqual([]);
+      await settle(card, LANDED);
+      expect([...new Set(arrived())]).toEqual(['days-part from above']);
       await turn(card, 1);
       expect(arrived()).toEqual(['content-container from below']);
     },
@@ -1570,6 +1603,7 @@ describe('the way the days come in', () => {
       await come(card);
       // Picked right after Home, while that is still being confirmed.
       await turn(card, 0);
+      await settle(card, LANDED);
       await turn(card, 1);
       expect(
         (card._pages as unknown as { _homeConfirming: unknown })._homeConfirming,
@@ -1607,9 +1641,8 @@ describe('the way the days come in', () => {
       widen(390);
       const card = await mount({ agenda: { mode } });
       await come(card);
-      // Through those drawn it scrolls.
       for (let press = 0; press < 5; press += 1) await turn(card, 2);
-      expect(new Set(arrived())).toEqual(new Set(['content-container from below']));
+      expect([...new Set(arrived())]).toEqual(['content-container from below']);
       await turn(card, 1);
       expect(arrived()).toEqual(['content-container from above']);
       await turn(card, 0);
@@ -1619,26 +1652,27 @@ describe('the way the days come in', () => {
     },
   );
 
-  it('is the finger’s after a swipe, and an arrow goes on from there', async () => {
+  it('is the arrow’s after a swipe, and an arrow goes on from there', async () => {
     const arrived = recordArrivals();
     const card = await mount();
     await come(card);
-    const smooth = vi.spyOn(area(card), 'scrollTo');
-    const reference = await mount();
-    await come(reference);
-    await turn(reference, 2);
-    const once = inView(reference);
-    await turn(reference, 2);
-    const twice = inView(reference);
+    const at: unknown[] = [];
+    for (const press of [() => turn(card, 2), () => turn(card, 2)]) {
+      await press();
+      await settle(card, LANDED);
+      at.push(inView(card));
+    }
+    const other = await mount();
+    await come(other);
     arrived();
-    swipeAcross(area(card), 500, 330);
-    await settle(card, SETTLED);
-    expect(inView(card)).toEqual(once);
-    expect(arrived().slice(-1)).toEqual(['content-container from right']);
-    expect(smooth.mock.calls.map(([to]) => (to as ScrollToOptions).behavior)).toEqual(['instant']);
-    await turn(card, 2);
-    expect(inView(card)).toEqual(twice);
-    expect(arrived()).toEqual([]);
+    swipeAcross(area(other), 500, 330);
+    await settle(other, LANDED);
+    expect(inView(other)).toEqual(at[0]);
+    expect([...new Set(arrived())]).toEqual(['days-part from below']);
+    await turn(other, 2);
+    await settle(other, LANDED);
+    expect(inView(other)).toEqual(at[1]);
+    expect(at[0]).not.toEqual(at[1]);
   });
 
   it('is none for who wants less motion', async () => {

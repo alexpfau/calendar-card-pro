@@ -69,7 +69,7 @@ export interface PagesHost {
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
   /** Turns the page where List's days run in columns; false for any other view. */
-  turnColumns(direction: -1 | 1, slides?: boolean): boolean;
+  turnColumns(direction: -1 | 1): boolean;
   /** Whether List's columns scroll on without an end, and the days in view then. */
   columnsRun(): boolean;
   columnsInView(): Paging.PageRange | null;
@@ -847,10 +847,9 @@ export class PagesController {
    * is still loading. List's columns turn by the days read (`ListColumnsController.turnColumns`).
    *
    * @param direction - `-1` for back, `1` for forward
-   * @param slides - Whether days that scroll on are scrolled there, as by an arrow
    */
-  turnPage(direction: -1 | 1, slides = true): void {
-    if (!this._host.turnColumns(direction, slides)) this.turnWholePage(direction);
+  turnPage(direction: -1 | 1): void {
+    if (!this._host.turnColumns(direction)) this.turnWholePage(direction);
   }
 
   /**

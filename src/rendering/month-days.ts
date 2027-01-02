@@ -138,6 +138,8 @@ interface Stretch {
   days: HTMLElement[];
   /** The one that comes to the top, where it was turned to one of them. */
   goal?: HTMLElement;
+  /** How far down in it. */
+  within?: number;
 }
 
 /** The list's days as laid out, read once per layout so that a scroll only compares numbers. */
@@ -247,9 +249,6 @@ export class MonthDays {
   private _set: string | null = null;
   /** The day a scroll of the card's own ends at (`slideTo`), and how far down in it. */
   private _slides: { readonly day: string; readonly within: number } | null = null;
-  /** Whether the browser may still be at that scroll, and where the card put the list meanwhile. */
-  private _slid = false;
-  private _aim: number | null = null;
   /** Hears a hand's scrolls, which end where the browser ends them: nothing brings the list anywhere. */
   private readonly _landing = new Landing(
     { box: () => this.box, at: () => this.box?.scrollTop ?? 0 },
@@ -273,8 +272,12 @@ export class MonthDays {
 
   /** A turn to a day farther away: what is in view leaves, and that day comes right behind it. */
   private readonly _turn = new SheetSlide(() => this._turned());
-  /** The day it goes to, and how far the list was scrolled as it set off, which it stays until then. */
-  private _turnsTo: { readonly day: string; readonly from: number } | null = null;
+  /** The day it goes to, how far down in it, and how far the list was scrolled as it set off, which it stays. */
+  private _turnsTo: {
+    readonly day: string;
+    readonly within: number;
+    readonly from: number;
+  } | null = null;
   /** What a turn goes through, from the top down. */
   private _stretches: Stretch[] = [];
   /** How far down each day stands on the sheet that moves, and how far it was moved for that since it joined. */
@@ -315,11 +318,12 @@ export class MonthDays {
    * over, which is no reading.
    *
    * @param day - The day, `YYYY-MM-DD`
+   * @param within - How far down in it, for one taller than the list
    * @returns Whether it does; not to a day that isn't drawn
    */
-  turnTo(day: string): boolean {
+  turnTo(day: string, within = 0): boolean {
     const { box } = this;
-    if (!box?.clientHeight || this._host.parts) return false;
+    if (!box?.clientHeight) return false;
     if (this._turn.runs && !this._laid) return false;
     // First what a draw just made moved.
     this._keep(this._stood);
@@ -327,10 +331,11 @@ export class MonthDays {
     const { days } = this._measure(box);
     const index = days.indexOf(day);
     if (index < 0) return false;
-    this._ready(box, this._laid!.tops[index]);
+    this._ready(box, this._laid!.tops[index] + within);
     const from = this._turnsTo?.from ?? box.scrollTop;
-    const at = this._turnsTo ? this._laid!.tops[days.indexOf(this._turnsTo.day)] : from;
-    const goal = this._laid!.tops[index];
+    const at = this._turnsTo ? this._goalOf(box) : from;
+    this._turnsTo = { day, within, from };
+    const goal = this._goalOf(box);
     const [leaves, comes] = [this._inView(at), this._inView(goal)];
     const away = goal - at;
     const most =
@@ -340,9 +345,7 @@ export class MonthDays {
     this._stopLanding();
     this._slides = null;
     this._isUnheard = false;
-    const isOn = this._turn.runs;
-    this._turnsTo = { day, from };
-    if (!isOn) {
+    if (!this._turn.runs) {
       this._isHeld = false;
       this._stretches = [{ days: leaves }];
       // Only what moves is seen: with the days left gone, others would stand where the list is scrolled to.
@@ -361,13 +364,25 @@ export class MonthDays {
     const last = on(leaves.find((each) => this._turn.has(each))) ?? this._stretches[0];
     const to = known ?? (Math.abs(away) <= most ? last : undefined);
     const comesTo = this._laid!.sections[index];
-    if (to) to.goal = comesTo;
+    if (to) Object.assign(to, { goal: comesTo, within });
     else {
       const beside = this._stretches.indexOf(last) + (away > 0 ? 1 : 0);
-      this._stretches.splice(beside, 0, { days: [], goal: comesTo });
+      this._stretches.splice(beside, 0, { days: [], goal: comesTo, within });
     }
     this._hold(true);
     return true;
+  }
+
+  /** How far the list is scrolled where a turn ends. */
+  private _goalOf(box: HTMLElement): number {
+    const { days, tops } = this._laid!;
+    const { day, within } = this._turnsTo!;
+    return this._atMost(box, tops[days.indexOf(day)] + within);
+  }
+
+  /** As far as the list goes, which ends with its last day but for a month's. */
+  private _atMost(box: HTMLElement, at: number): number {
+    return this._host.parts ? Math.min(at, box.scrollHeight - box.clientHeight) : at;
   }
 
   /**
@@ -386,14 +401,17 @@ export class MonthDays {
     const [stands, turn] = [this._stands, this._turn];
     const placeOf = (each: HTMLElement) => this._placeOfDay(each);
     const tallOf = (each: HTMLElement) => this._placeOfDay(each, true) - placeOf(each);
-    const gone = [turn.seen, turn.soon].sort((one, other) => one - other);
-    const isSeen = (each: HTMLElement) => {
-      const at = stands.get(each);
-      return at !== undefined && at < gone[1] + box.clientHeight && at + tallOf(each) > gone[0];
-    };
+    const isIn =
+      ([from, until]: readonly [number, number]) =>
+      (each: HTMLElement) => {
+        const at = stands.get(each);
+        return at !== undefined && at < until + box.clientHeight && at + tallOf(each) > from;
+      };
+    const [isSeen, isPassed] = [isIn(turn.shows), isIn(turn.passes)];
     const taken = new Set(this._stretches.flatMap((each) => each.days));
     for (const stretch of this._stretches) {
-      const top = stretch.goal && sections.includes(stretch.goal) ? placeOf(stretch.goal) : null;
+      const isLaid = stretch.goal && sections.includes(stretch.goal);
+      const top = isLaid ? this._atMost(box, placeOf(stretch.goal!) + (stretch.within ?? 0)) : null;
       const view = top === null ? [] : this._inView(top);
       if (stretch.goal === goal || stretch.days.length === 0) {
         stretch.days.push(...view.filter((each) => !taken.has(each)));
@@ -404,7 +422,7 @@ export class MonthDays {
       // It is no longer than it has to be: without what grew out of the view it goes to before it was seen.
       // Nor does what has focus go, which would lose it unseen.
       const isIdle = (each: HTMLElement) =>
-        !view.includes(each) && !isSeen(each) && !each.matches(':focus-within');
+        !view.includes(each) && !isPassed(each) && !each.matches(':focus-within');
       while (top !== null && stretch.days.length > 1) {
         const [first, last] = [stretch.days[0], stretch.days[stretch.days.length - 1]];
         if (isIdle(last)) stretch.days.pop();
@@ -437,13 +455,13 @@ export class MonthDays {
       }
       this._moveOn(each, off - turn.offOf(each));
     }
-    const more = stands.get(goal)! - turn.way;
+    const more = stands.get(goal)! + this._goalOf(box) - placeOf(goal) - turn.way;
     if (Math.abs(more) >= 1 || (isNew && turn.runs)) turn.go(more);
     else if (isNew) this._turned();
   }
 
   private _run(box: HTMLElement | null): HTMLElement | null {
-    return box?.querySelector<HTMLElement>(':scope > .month-days-run') ?? null;
+    return box?.querySelector<HTMLElement>(':scope > .month-days-run, :scope > .days-run') ?? null;
   }
 
   private _joins(day: HTMLElement, off: number): void {
@@ -506,15 +524,18 @@ export class MonthDays {
   private _turned(): void {
     const { box } = this;
     const { day, from } = this._turnsTo ?? {};
+    const index = box && day !== undefined ? (this._laid?.days.indexOf(day) ?? -1) : -1;
     const by = box && this._isHeld ? box.scrollTop - (from ?? 0) : 0;
+    const at = index >= 0 ? this._goalOf(box!) + by : 0;
     this._endTurn();
     if (!box || day === undefined || !this._laid) return;
-    const index = this._laid.days.indexOf(day);
-    if (index >= 0) {
+    if (index >= 0 && this._host.parts) {
+      // Read there as after any scroll.
+      box.scrollTop = at;
+    } else if (index >= 0) {
       const { tops, bodies } = this._laid;
       const top = bodies[index];
       const { put = null } = this._place ?? {};
-      const at = tops[index] + by;
       const height = tops[index + 1] - top;
       this._set = day;
       this._place = { box, selection: READ, put, day, top, height, at };
@@ -559,7 +580,7 @@ export class MonthDays {
 
   /** Whether a reader's scroll has not come to rest yet. */
   get scrolls(): boolean {
-    return this._settling !== undefined;
+    return this._settling !== undefined || (this.turns && this._host.parts !== undefined);
   }
 
   /** The list, where one is drawn. */
@@ -603,16 +624,21 @@ export class MonthDays {
     );
     const last = sections[sections.length - 1];
     const { parts } = this._host;
-    // Where the list has it, whatever a turn makes of that.
-    const placeOf = (each: HTMLElement): number => each.offsetTop - (this._moved.get(each) ?? 0);
+    // Where the list has it, whatever a turn makes of that. A day that moves is what its own parts are placed in.
+    const downTo = (each: HTMLElement): number => {
+      const day = each.offsetParent;
+      const isIn = day !== box && day instanceof HTMLElement && box.contains(day);
+      const moved = this._moved.get(isIn ? day : each) ?? 0;
+      return each.offsetTop + (isIn ? day.offsetTop : 0) - moved;
+    };
     const topOf = (section: HTMLElement): number =>
-      placeOf((parts && section.querySelector<HTMLElement>(parts.top)) || section);
-    const endOf = (each: HTMLElement): number => placeOf(each) + each.offsetHeight;
+      downTo((parts && section.querySelector<HTMLElement>(parts.top)) || section);
+    const endOf = (each: HTMLElement): number => downTo(each) + each.offsetHeight;
     const tops = sections.map(topOf);
     const scale = drawnScale(box);
     const from = box.getBoundingClientRect().top - box.scrollTop * scale;
     const restOf = (each: HTMLElement): number => {
-      const rest = (each.getBoundingClientRect().top - from) / scale - each.offsetTop;
+      const rest = (each.getBoundingClientRect().top - from) / scale - downTo(each);
       return Math.abs(rest) < 1 ? rest : NaN;
     };
     const own = parts ? sections.map((each) => (each.lastElementChild ?? each) as HTMLElement) : [];
@@ -622,10 +648,10 @@ export class MonthDays {
       sections,
       days: sections.map(dayOf),
       tops: [...tops, ...(last ? [endOf(last)] : [])],
-      bodies: parts ? own.map((each) => each.offsetTop) : tops,
+      bodies: parts ? own.map(downTo) : tops,
       rests: (parts ? own : sections).map(restOf),
       ends: own.map(endOf),
-      foot: parts ? (foot ? endOf(foot) : 0) : last ? placeOf(last) : 0,
+      foot: parts ? (foot ? endOf(foot) : 0) : last ? downTo(last) : 0,
       waits: new Set(sections.filter((each) => each.hasAttribute('data-waits')).map(dayOf)),
       // The tallest, as today's is where a to-do entry goes under its name.
       name: Math.max(
@@ -829,15 +855,16 @@ export class MonthDays {
       this._lead = ends ? 0 : LEAD_PX;
       this._place = null;
     }
+    const was = this._place;
+    const same = was !== null && was.put === put && was.day === day;
     // On its way, it stays where it is, and goes where it was told last: on to a day pressed meanwhile.
-    if (this._turnsTo) {
-      const isPressed = selection !== READ && day !== this._turnsTo.day;
+    if (this._turnsTo && (same || !this._host.parts)) {
+      const isPressed = !this._host.parts && selection !== READ && day !== this._turnsTo.day;
       if (!isPressed || !this.turnTo(day)) this._keep(stood);
       return;
     }
+    if (this._turnsTo) this._endTurn();
     this._leave(box);
-    const was = this._place;
-    const same = was !== null && was.put === put && was.day === day;
     if (was && same && was.box === box && was.selection === selection) {
       this._keep(stood);
       return;
@@ -1095,11 +1122,8 @@ export class MonthDays {
     this._isUnheard ||= !isAt(this._place?.at) && !isAt(this._put);
   }
 
-  /** Set while it goes there at once, as the days come in sideways after a swipe. */
-  atOnce = false;
-
   /**
-   * Scrolls to a day drawn, which is read on the way there as by a hand.
+   * Slides to a day drawn (`turnTo`), which is read there as after a hand's scroll.
    *
    * @param day - The day, `YYYY-MM-DD`
    * @param within - How far down in it, for one taller than the list
@@ -1112,26 +1136,25 @@ export class MonthDays {
     const index = days.indexOf(day);
     if (index < 0) return false;
     this._stopLanding();
+    const turns = !prefersReducedMotion() && this.turnTo(day, within);
     this._slides = { day, within };
-    this._slid = true;
-    this._aim = null;
-    const behavior = this.atOnce || prefersReducedMotion() ? 'instant' : 'smooth';
-    box.scrollTo?.({ top: tops[index] + within, behavior });
+    if (turns) return true;
+    box.scrollTop = tops[index] + within;
     this._settle();
     return true;
   }
 
   /**
-   * Has a scroll of the card's own end where it is: a hand has the list.
+   * Has what the card itself slides to be nowhere to go any more: a hand has the list. What is left of the
+   * slide goes on under what that scrolls.
    *
-   * @param ev - What it did: a wheel is ignored by a browser until such a scroll has ended
+   * @param ev - What it did
    */
   halt(ev: Event): void {
-    this._slides = this._aim = null;
+    this._slides = null;
     const { box } = this;
     if (!box) return;
-    if (ev.type === 'wheel') box.scrollTo?.({ top: box.scrollTop, behavior: 'instant' });
-    // It goes on from there, and which way is told by what the hand does.
+    // Which way it goes on is told by what the hand does.
     this._landing.takenOver(Math.sign(notchOf(box, ev)) as Way);
     if (!this._touched) this._landing.byHand();
   }
@@ -1220,6 +1243,15 @@ export class MonthDays {
     const day = days[Math.max(0, to)] as string | undefined;
     if (day === undefined || !this.slideTo(day)) return null;
     return day;
+  }
+
+  /** Whether days enough are drawn to fill the list from some depth of a day on, where that is drawn. */
+  fillsFrom(day: string, within: number): boolean {
+    const { box } = this;
+    const { days, tops, ends } = this._laid ?? {};
+    const index = days?.indexOf(day) ?? -1;
+    if (!box || index < 0) return true;
+    return tops![index] + within + box.clientHeight <= ends![days!.length - 1] + 1;
   }
 
   /** Whether a day is taller than the list. */
@@ -1700,7 +1732,6 @@ export class MonthDays {
     if (Math.abs(box.scrollTop - top) >= 1) box.scrollTop = top;
     this._put = this._isUnheard ? null : box.scrollTop;
     this._landing.stop();
-    if (this._slid) this._aim = this._put;
     this._note(box);
     this._pin(box);
   }
@@ -1804,14 +1835,6 @@ export class MonthDays {
       this._keep();
       return;
     }
-    const aim = this._aim;
-    this._aim = null;
-    if (aim !== null && Math.abs(box.scrollTop - aim) >= 1) {
-      // Chromium adds the last step of a scroll under way to where the list was put instead.
-      this._scrollTo(box, aim);
-      this._aim = null;
-      return;
-    }
     const at = box.scrollTop;
     // At its very start it may have been hidden.
     if (this._gone || (at === 0 && box.clientHeight === 0)) return;
@@ -1838,8 +1861,7 @@ export class MonthDays {
       const box = this._place?.box;
       const arrived = !box || !this._laid || Math.abs(this._heads(box) - box.scrollTop) < 1;
       const into = this._slidesInto;
-      this._slides = this._aim = null;
-      this._slid = false;
+      this._slides = null;
       this.even();
       this._host.settled(arrived, into);
       this.restFar();
