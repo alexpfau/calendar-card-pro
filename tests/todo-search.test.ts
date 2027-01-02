@@ -740,13 +740,18 @@ describe('to-dos in a calendar layout’s search', () => {
   });
 
   /** A Grid card with neither list surface, on the 24th, its to-dos as given. */
-  async function gridCard(at: Home, chores: unknown[], grid: Record<string, unknown> = {}) {
+  async function gridCard(
+    at: Home,
+    chores: unknown[],
+    grid: Record<string, unknown> = {},
+    from = '2026-11-24',
+  ) {
     const card = await mount(
       {
         ...LIST_CARD,
         view: 'grid',
         days_to_show: 2,
-        start_date: '2026-11-24',
+        start_date: from,
         time_grid: grid,
         toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['grid', 'list'] },
         todos: { sidebar: 'closed' },
@@ -810,23 +815,26 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
   });
 
-  it('rings a Grid to-do inside a collapsed marker in its day’s panel', async () => {
+  it('rings a Grid to-do a "+N" strip counts in its day’s panel', async () => {
     const unlayOut = layOutGrid();
     try {
       const at = home();
-      // Three timed to-dos at one minute collapse into one marker.
-      const card = await gridCard(at, [
-        pushed('t1', 'Feed the cat', { due: '2026-11-24T10:00:00Z' }),
-        pushed('b1', 'Buy a watering can', { due: '2026-11-24T10:00:00Z' }),
-        pushed('t2', 'Water the plants', { due: '2026-11-24T10:00:00Z' }),
-      ]);
+      // Two at one minute, with room for one beside the other: the strip counts the second.
+      const card = await gridCard(
+        at,
+        [
+          pushed('t1', 'Feed the cat', { due: '2026-11-24T10:00:00Z' }),
+          pushed('b1', 'Buy a watering can', { due: '2026-11-24T10:00:00Z' }),
+        ],
+        { max_simultaneous_events: 1 },
+      );
       await settle([card]);
-      expect($(card, '.todo-grid-group')).not.toBeNull();
       expect($(card, '.todo-cal[data-key*="b1"]')).toBeNull();
-      const group = $(card, '.todo-grid-group');
+      const strip = $(card, 'button.grid-event-overflow-label');
+      expect(strip).not.toBeNull();
       const order = recordOrder(card);
       await pickCan(card);
-      expect(order.slice(-2)).toEqual([group, DAY_PANEL_TAG]);
+      expect(order.slice(-2)).toEqual([strip, DAY_PANEL_TAG]);
 
       const panel = await showPanel(card, at);
       const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
@@ -835,6 +843,27 @@ describe('to-dos in a calendar layout’s search', () => {
     } finally {
       unlayOut();
     }
+  });
+
+  it('rings an event a "+N" strip counts beside a to-do in its day’s panel', async () => {
+    const at = home();
+    // Due just before Water polo: with room for one, the strip counts the event.
+    const card = await gridCard(
+      at,
+      [pushed('t1', 'Pack the towels', { due: '2026-11-21T15:50:00Z' })],
+      { max_simultaneous_events: 1 },
+      '2026-11-21',
+    );
+    const strip = $(card, 'button.grid-event-overflow-label');
+    expect(strip?.parentElement?.title).toBe('Water polo');
+    const order = recordOrder(card);
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('water polo').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+    expect(order.slice(-2)).toEqual([strip, DAY_PANEL_TAG]);
+    const panel = await showPanel(card, at);
+    expect(panel.shadowRoot!.querySelector('.search-ring')?.textContent).toContain('Water polo');
   });
 
   it.each(['a press', 'a key', 'focus moved'])(

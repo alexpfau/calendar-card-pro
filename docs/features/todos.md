@@ -73,8 +73,10 @@ without a time comes after the all-day events. Times are written as those of eve
 - **Completed** ones stay on their day, dimmed. `todos → show_completed: false` hides them.
 - **A long title** follows `title_max_lines` and [`scroll_long_titles`](/features/event-content#scrolling-long-titles) in
   List and Day Cards, as an event's does. In Grid it stays on one line, and scrolls where a timed event's does.
-- **In Grid,** a to-do that finds no room between the events goes into the day's "+2".
+- **In Grid,** a to-do with a time stands [beside the events](/features/grid-view#overlapping-events) of its hour, or is
+  counted in the "+2" there. One outside the hours shown is counted over them.
 - **On the small lines** of Month and Grid, a mouse can press the circle. A finger opens the to-do, and checks it off there.
+  Where Grid shows the circle alone, a mouse opens the to-do from the sidebar or the To-dos view.
   ::: details When a To-do Shows Twice
   Some integrations, such as Todoist and Habitica, put their tasks on a calendar as well. `show_in_calendar: false` on the
   list leaves the days to that calendar. The visual editor points it out where it can tell.
