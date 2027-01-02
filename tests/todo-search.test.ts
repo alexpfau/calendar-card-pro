@@ -847,7 +847,14 @@ describe('to-dos in a calendar layout’s search', () => {
 
   it('rings an event a "+N" strip counts beside a to-do in its day’s panel', async () => {
     const at = home();
-    // Due just before Water polo: with room for one, the strip counts the event.
+    // With room for one, the strip counts the event that starts later, and the to-do with it.
+    EVENTS.push({
+      summary: 'Fair',
+      start: { dateTime: '2026-11-21T15:45:00Z' },
+      end: { dateTime: '2026-11-21T18:00:00Z' },
+      uid: 'fair',
+    });
+    onTestFinished(() => void EVENTS.pop());
     const card = await gridCard(
       at,
       [pushed('t1', 'Pack the towels', { due: '2026-11-21T15:50:00Z' })],
@@ -855,7 +862,7 @@ describe('to-dos in a calendar layout’s search', () => {
       '2026-11-21',
     );
     const strip = $(card, 'button.grid-event-overflow-label');
-    expect(strip?.parentElement?.title).toBe('Water polo');
+    expect(strip?.parentElement?.title).toBe('Water polo\nPack the towels');
     const order = recordOrder(card);
     const opened = await openSearch(card);
     opened.params.source.pick(opened.params.source.find('water polo').groups[0].hits[0].row.id);
