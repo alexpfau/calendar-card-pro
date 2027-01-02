@@ -12,7 +12,7 @@
  */
 
 import { drawnScale } from './edge-fade';
-import { FingerPace, type FingerPoint, pointsOf, timeOf } from './finger-pace';
+import { FingerPace } from './finger-pace';
 import { notchOf, paceOf } from './glide';
 import { stripStart } from './grid';
 import { LANDING, type Way, landsOn } from './landing';
@@ -139,8 +139,6 @@ interface Stroke {
   /** How much larger than laid out the days are drawn, which a way on the screen is divided by to be theirs. */
   scale: number;
   readonly pace: FingerPace;
-  /** Where it was since it was last heard of, where the browser says so. */
-  between: readonly FingerPoint[];
 }
 
 export class GridTrack {
@@ -754,8 +752,8 @@ export class GridTrack {
     // Where the days are on their way, the finger has them from the first pixel on.
     this._forgets();
     if (isAlone) {
-      const pace = new FingerPace({ time: timeOf(ev), x });
-      this._stroke = { id, x, y, axis: null, from: x, scale: 1, pace, between: [] };
+      const pace = new FingerPace(ev, x);
+      this._stroke = { id, x, y, axis: null, from: x, scale: 1, pace };
     }
     if (isFirst) this._host.held(true);
   };
@@ -768,20 +766,18 @@ export class GridTrack {
 
   /** The browser tells more of a finger's way by its pointer, right before the touch. */
   private readonly _pointed = (ev: PointerEvent): void => {
-    if (this._stroke && ev.isPrimary && ev.pointerType === 'touch') {
-      this._stroke.between = pointsOf(ev);
-    }
+    if (ev.isPrimary && ev.pointerType === 'touch') this._stroke?.pace.hears(ev);
   };
 
   private readonly _stroked = (ev: TouchEvent): void => {
     const touch = Array.from(ev.changedTouches).find(
       (each) => each.identifier === this._stroke?.id,
     );
-    if (touch && !this._isPressed) this._follow(touch, timeOf(ev));
+    if (touch && !this._isPressed) this._follow(touch, ev);
   };
 
   /** Has the days follow the finger, once that goes across them. */
-  private _follow({ clientX: x, clientY: y }: Touch, time: number): void {
+  private _follow({ clientX: x, clientY: y }: Touch, ev: TouchEvent): void {
     const stroke = this._stroke!;
     const [across, upright] = [Math.abs(x - stroke.x), Math.abs(y - stroke.y)];
     if (stroke.axis === null && Math.max(across, upright) >= SLOP) {
@@ -791,8 +787,7 @@ export class GridTrack {
         this._px === 0 && !this._slide ? stroke.x + Math.sign(x - stroke.x) * SLOP : stroke.x;
       if (stroke.axis === 'x') stroke.scale = drawnScale(this._area!);
     }
-    const held = stroke.pace.goes({ time, x }, stroke.between);
-    stroke.between = [];
+    const held = stroke.pace.goes(ev, x);
     // What a page so busy is told next is as late on the screen.
     if (held > 0) this._lag = Math.min(LAGS, held - FRAME);
     if (stroke.axis !== 'x') return;
@@ -817,20 +812,20 @@ export class GridTrack {
     if (own && ev.type === 'touchcancel') this._forgets();
     // Where it lifted is where it last went, which no move may have said.
     else if (own && !this._isPressed && own.clientX !== this._stroke!.pace.x) {
-      this._follow(own, timeOf(ev));
+      this._follow(own, ev);
     }
     if (this._contacts.size > 0) return;
     const stroke = this._stroke;
     this._forgets();
     // A finger that held an event leaves the days where its steps took them, or are taking them.
     const isMoved = this._hand || this._caught !== 0;
-    if (!this._isPressed && isMoved) this._release(stroke, timeOf(ev));
+    if (!this._isPressed && isMoved) this._release(stroke, ev);
     this._caught = 0;
     this._host.held(false);
   };
 
   /** Where the last finger leaves the days, they go on by themselves. */
-  private _release(stroke: Stroke | null, time: number): void {
+  private _release(stroke: Stroke | null, ev: TouchEvent): void {
     const { at } = this;
     let day = this._from;
     let speed = 0;
@@ -838,7 +833,7 @@ export class GridTrack {
     if (!stroke && this._hand) day = Math.round(at);
     // Nor does one that moved nothing keep them from where they were going.
     else if (stroke && this._hand && stroke.axis !== 'y') {
-      const pace = stroke.axis === null ? 0 : stroke.pace.speed(time);
+      const pace = stroke.axis === null ? 0 : stroke.pace.speed(ev);
       speed = pace === 0 ? 0 : (-this._sign * pace) / stroke.scale;
       const way = (Math.sign(speed) || Math.sign(at - this._down) || this._caught) as Way;
       day = this._host.swiped(this._from, this._down, at, speed, way);

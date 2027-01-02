@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FingerPace, type FingerPoint, pointsOf, timeOf } from '../src/rendering/finger-pace';
+import { FingerPace } from '../src/rendering/finger-pace';
 import { LANDING } from '../src/rendering/landing';
 
 const FRAME = 16;
@@ -34,11 +34,25 @@ const pass = (ms: number): void => {
   }
 };
 
+/** What is told of a finger, at a time by its own clock. */
+const at = (time: number, x = 0) => ({ timeStamp: time, clientX: x }) as unknown as PointerEvent;
+
+type Points = ReadonlyArray<readonly [time: number, x: number]>;
+
 /** A finger that came down at 300, and goes to the left. */
-const down = () => {
-  const pace = new FingerPace({ time: now(), x: 300 });
-  const goes = (x: number, between?: FingerPoint[]) => pace.goes({ time: now(), x }, between);
-  return { pace, goes, speed: () => -pace.speed(now()) };
+const down = (clock = 0) => {
+  const pace = new FingerPace(at(now() + clock), 300);
+  return {
+    pace,
+    /** It is heard to be at a place, by now or since a time, and by way of some others. */
+    goes: (x: number, between: Points = [], time = now()) => {
+      const each = between.map(([when, where]) => at(when + clock, where));
+      if (each.length > 0)
+        pace.hears({ getCoalescedEvents: () => each } as unknown as PointerEvent);
+      return pace.goes(at(time + clock), x);
+    },
+    speed: (time = now()) => -pace.speed(at(time + clock)),
+  };
 };
 
 describe('on a page that draws', () => {
@@ -46,7 +60,7 @@ describe('on a page that draws', () => {
     'a finger that stood and then went %i px in a frame was that fast',
     (px) => {
       const { goes, speed } = down();
-      pass(500);
+      pass(31 * FRAME);
       expect(goes(300 - px)).toBe(0);
       expect(speed()).toBeCloseTo(px / FRAME, 1);
     },
@@ -91,32 +105,56 @@ describe('on a page too busy to hear of it', () => {
     expect(speed()).toBeCloseTo(px / ms, 2);
   });
 
-  it('goes by what the browser kept of the way: a slow drag, and a flick after it stood', () => {
-    const drag = down();
+  it('knows that just as well where the page draws before it hears', () => {
+    const { goes, speed } = down();
     isBusy = true;
-    const began = now();
     pass(200);
-    const way = (from: number, step: number, px: number) =>
-      Array.from({ length: (200 - from) / step }, (_, at) => ({
-        time: began + from + at * step,
-        x: 300 - px * (at + 1),
-      }));
-    drag.goes(256, way(0, 20, 4));
-    expect(drag.speed()).toBeCloseTo(0.2, 1);
+    for (const then of frames.splice(0)) then(now());
+    expect(goes(260)).toBeCloseTo(200, 0);
+    expect(speed()).toBeCloseTo(0.2, 2);
+  });
 
-    const flick = new FingerPace({ time: began, x: 300 });
-    flick.goes({ time: now(), x: 240 }, way(152, FRAME, 20));
-    expect(-flick.speed(now())).toBeGreaterThan(0.9);
+  /** So many places every so often, each so much on. */
+  const way = (from: number, every: number, count: number, px: number): Points =>
+    Array.from({ length: count }, (_, nth) => [from + nth * every, 300 - px * (nth + 1)]);
+
+  it('goes by what the browser kept of the way: a slow drag, and a flick after it stood', () => {
+    const [drag, flick] = [down(), down()];
+    const began = now();
+    isBusy = true;
+    pass(200);
+    drag.goes(256, way(began, 20, 10, 4));
+    expect(drag.speed()).toBeCloseTo(0.2, 1);
+    flick.goes(220, way(began + 152, FRAME, 3, 20));
+    // 60 px in 48 ms, and before that 20 px in 152 ms: nothing was drawn to tell that it stood until then.
+    expect(flick.speed()).toBeCloseTo((60 + (20 * FRAME) / 152) / LANDING.look, 2);
   });
 
   it('goes by when the finger was there, where all of it is heard at once', () => {
-    const { pace, speed } = down();
-    isBusy = true;
+    const { goes, speed } = down();
     const began = now();
-    pass(160);
-    // Ten moves in a row, of a finger that went 2 px a frame.
-    for (let at = 1; at <= 10; at += 1) pace.goes({ time: began + at * FRAME, x: 300 - 2 * at });
-    expect(speed()).toBeCloseTo(2 / FRAME, 2);
+    isBusy = true;
+    pass(200);
+    // Nothing was drawn between the two of them.
+    for (const time of [100, 200]) goes(300 - time / 5, [], began + time);
+    expect(speed()).toBeCloseTo(0.2, 2);
+  });
+
+  it('knows a finger for one that stood by what was drawn before the silence', () => {
+    const { goes, speed } = down();
+    // It held for long, over a page that was busy for a moment now and then.
+    for (let times = 0; times < 5; times += 1) {
+      pass(900);
+      isBusy = true;
+      pass(90);
+      isBusy = false;
+    }
+    pass(200);
+    for (const x of [280, 260, 240]) {
+      goes(x);
+      pass(FRAME);
+    }
+    expect(speed()).toBeGreaterThan(1);
   });
 
   it('takes one that stood while the page was busy for the slower of the two', () => {
@@ -126,17 +164,47 @@ describe('on a page too busy to hear of it', () => {
     goes(240);
     expect(speed()).toBeCloseTo(0.3, 2);
   });
+
+  it('takes a time for what it is, however long ago, and never for when it was heard', () => {
+    const { goes, speed } = down();
+    const began = now();
+    isBusy = true;
+    pass(1500);
+    const points: Points = [200, 300, 400].map((time) => [began + time, 300 - time / 5]);
+    goes(220, points, began + 400);
+    expect(speed(began + 400)).toBeCloseTo(0.2, 2);
+  });
 });
 
-it('reads the time of an event only by the same clock', () => {
-  pass(5000);
-  const at = (timeStamp: number) => timeOf({ timeStamp } as Event);
-  expect(at(now() - 120)).toBe(now() - 120);
-  for (const other of [0, now() + 50, Date.now()]) expect(at(other)).toBe(now());
-  expect(pointsOf({} as PointerEvent)).toEqual([]);
-  const each = { timeStamp: now() - 30, clientX: 12 };
-  const ev = { getCoalescedEvents: () => [each] } as unknown as PointerEvent;
-  expect(pointsOf(ev)).toEqual([{ time: now() - 30, x: 12 }]);
+describe('by another clock than the page’s', () => {
+  const CLOCKS = [
+    ['ahead of it, as one that counts from 1970', 1.8e12],
+    ['far behind, before 0', -1e7],
+  ] as const;
+
+  it.each(CLOCKS)('tells by what was drawn that it stood: %s', (_name, clock) => {
+    const { goes, speed } = down(clock);
+    pass(31 * FRAME);
+    goes(260);
+    expect(speed()).toBeCloseTo(40 / FRAME, 1);
+  });
+
+  it.each(CLOCKS)('goes by the times between: %s', (_name, clock) => {
+    const { goes, speed } = down(clock);
+    const began = now();
+    isBusy = true;
+    pass(1500);
+    const points: Points = [200, 300, 400].map((time) => [began + time, 300 - time / 5]);
+    goes(220, points, began + 400);
+    expect(speed(began + 400)).toBeCloseTo(0.2, 2);
+  });
+
+  it('has no speed where it tells no time at all', () => {
+    const pace = new FingerPace(at(0), 300);
+    pass(FRAME);
+    pace.goes(at(0), 240);
+    expect(pace.speed(at(0))).toBe(0);
+  });
 });
 
 it('hears of no frame any more once the finger is gone', () => {

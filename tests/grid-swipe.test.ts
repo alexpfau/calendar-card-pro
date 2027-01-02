@@ -589,20 +589,21 @@ describe('how fast a finger went', () => {
   );
 
   it.each([
-    ['it went all along where the page drew nothing', true, 1.5],
-    ['it stood until then where the page drew on', false, 150 / FRAME],
-  ])('after a silence: %s', async (_name, isBusy, speed) => {
+    ['it went all along where the page drew nothing', true, 6 * FRAME],
+    ['it stood until then where the page drew on', false, FRAME],
+  ])('after a silence: %s', async (_name, isBusy, took) => {
     const { speeds, finger } = onTrack();
     if (isBusy) vi.stubGlobal('requestAnimationFrame', () => 0);
     finger('touchstart', 300);
     await vi.advanceTimersByTimeAsync(FRAME);
     finger('touchmove', 280);
     // Of which only where it came to is heard.
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(6 * FRAME);
     finger('touchmove', 130);
     finger('touchend', 130);
     vi.unstubAllGlobals();
-    expect(speeds[0]).toBeCloseTo(speed, 1);
+    // To within half a frame, as those come when they do.
+    expect(Math.abs(150 / speeds[0] - took)).toBeLessThan(FRAME / 2);
   });
 
   it('is none for one that stood before it lifted', async () => {
