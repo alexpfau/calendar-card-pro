@@ -8,6 +8,8 @@
  * those numbers alone (`fitMonthList`), which is pure, so it is tested without a layout engine.
  */
 
+import { boxesIn } from './content-box';
+
 /**
  * The class of the hidden copy of the selected day's list the card fits the list from, drawn
  * beside the list and outside it, so nothing that reads the list's rows finds it.
@@ -166,7 +168,7 @@ export function verticalScale(element: Element, box: DOMRect): number {
  * @returns The overflow, from 0
  */
 function contentOverflow(content: HTMLElement, scale: number): number {
-  const children = [...content.children];
+  const children = boxesIn(content);
   if (children.length === 0) return 0;
   const style = getComputedStyle(content);
   const padding =

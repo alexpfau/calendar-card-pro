@@ -601,22 +601,24 @@ describe('the weeks browsed by hand', () => {
     expect(shown(card)).toEqual(HOME);
   });
 
-  it('go up and down as the list beside them fades in, and sideways as one after a swipe', async () => {
+  it('go up and down together with the list beside them, after a swipe as well', async () => {
     const arrived = recordArrivals();
     const card = await mount();
-    const both = (side: string) => ['month-days in place', `month-track-weeks from ${side}`];
+    const both = (side: string) => [
+      `month-days-day from ${side}`,
+      `month-track-weeks from ${side}`,
+    ];
+    const came = () => [...new Set(arrived())].sort();
     await turn(card, 'next');
-    expect(arrived()).toEqual(both('below'));
+    expect(came()).toEqual(both('below'));
     await turn(card, 'home');
-    expect(arrived()).toEqual(both('above'));
+    expect(came()).toEqual(both('above'));
     await turn(card, 'previous');
-    expect(arrived()).toEqual(both('above'));
+    expect(came()).toEqual(both('above'));
     await turn(card, 'home');
-    expect(arrived()).toEqual(both('below'));
+    expect(came()).toEqual(both('below'));
     await swipeOn(card);
-    const came = arrived();
-    expect(came.slice(-1)).toEqual(['content-container from right']);
-    expect(came.filter((one) => one.startsWith('month'))).toEqual([]);
+    expect(came()).toEqual(both('below'));
   });
 
   it('are let go of by a hand as Home is pressed', async () => {

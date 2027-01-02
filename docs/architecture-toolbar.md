@@ -126,17 +126,40 @@ the configuration.
   `UI.ARRIVAL_OPACITY`, so the days are never blank for a frame, and plays once the page is drawn
   (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
-  class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
+  class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing. Month
+  comes in by none of this.
+- **A month turns by all of it** (backlog item 1137), as if somebody had scrolled there quickly: up to the next one
+  and down to the one before, its weeks and its days as one sheet, whatever turns it (‹ and ›, a swipe, a key, Home
+  or the picker), in `TURN.ms`. `SheetSlide` (`sheet-slide.ts`) plays it by the browser's own animation, so a card busy
+  drawing what comes holds nothing up. It sets off once the next frame was shown, since Safari's clock runs while it
+  paints new layers, which cost the first 40% of the way, and on a busy page all of it. What moves is put there for good only once it is over, in one
+  go with the transforms' end, so a finger may scroll meanwhile. Another turn bends the same effects on
+  (`slide-path.ts`): one that is stopped or replaced jumps back in Safari, and two on one property of an element are
+  never to be.
+  - **Where the month runs on** (`MonthController.turnTo`) the day it goes to is read at once, as after a scroll, and
+    the page follows as it is over. The weeks between are drawn for as long as it takes (`MonthRun.keepTurn`, up to
+    `FOLLOW.turns` weeks), or the weeks it leaves right beside those it goes to, where that is farther. The list
+    slides by the days in view, those it leaves and those it comes to right behind (`MonthDays.turnTo`). Events that
+    come meanwhile make days taller: what is seen stays where it is on its way, and the days after it stay right
+    under it, moved by their boxes rather than by the slide (`_hold`).
+  - **Where one page is drawn** (`page-turn.ts`) what goes is taken out of the card before the next page is drawn,
+    the elements themselves, into an inert root beside them, and goes along on a layer of its own: Safari draws one for all
+    of them anew once it is too tall, and shows nothing meanwhile. A week both pages hold is drawn once. At rest the pane and the sheet have no boxes (`display: contents`): whatever reads what an area lays out
+    asks `boxesIn`.
+  - **What is at hand is there from the first frame.** The page is drawn before its events are in
+    (`PagesController._drawAhead`), with what the one before holds of it, and no day is called free until they are.
+    The page a turn leads to next is loaded as an arrow is pressed, as a stroke goes its way and once a turn is over
+    (`readAhead`). Events that come while it slides are drawn into it. Only a list that runs on has them wait for
+    its end or for another turn, as they change how tall its days are.
 - **Motion goes the way the view scrolls,** and from the side the goal lies on. Where the card scrolls up and down
-  (`scrollsDown`: List and Summary that scroll on or through a page without lanes, Weeks, a Day List that runs on, and
+  (`scrollsDown`: every Month, List and Summary that scroll on or through a page without lanes, and
   Year's Dates by `YearController._arrive`), what is asked for comes from below or above. Everything else turns
   sideways, which alone right to left mirrors. The side is told by where the page asked for starts and what is on
   screen now, never by a page asked for in between. Days that scroll on are often put somewhere without the page
-  being another, and say so (`DaysRun.takePut`). Weeks don't arrive as a whole: their track slides
-  (`MonthTrack.jump`), all of the way up to `WEEKS_DRAWN.beyond` weeks and from farther over the last one alone.
-  A Day List beside its small weeks fades in place while those slide, since moving it cost a slowed browser frames.
-  A swipe keeps the finger's axis, and what would slide or scroll up and down for an arrow is there at once
-  (`MonthDays.atOnce`, `MonthRun.jumpRun`, `StepScroll.step` for more of the same page or year, which `PageSteps.takePut`
+  being another, and say so (`DaysRun.takePut`). Weeks that scroll and are turned more than `FOLLOW.turns` weeks on
+  slide over the last one alone.
+  A swipe keeps the finger's axis but in Month, and what would slide or scroll up and down for an arrow is there at once
+  (`MonthDays.atOnce`, `StepScroll.step` for more of the same page or year, which `PageSteps.takePut`
   reports, since no page changes). Search and a return to the start slide nothing.
 - **A step deeper or back out.** What is opened inside the card, a day over any view or a month out of
   Year, comes up in the opening the view behind it parts for at what was pressed, and that closes over it on the

@@ -23,6 +23,7 @@ import { type DirectiveResult, type ElementPart, directive } from 'lit/directive
 
 import { cardGround, setSurfaceColor } from './surface';
 import * as Localize from '../translations/localize';
+import { boxesIn } from '../utils/content-box';
 import { onceBoxed, watchSizes } from '../utils/rests';
 
 /** How long a fade is where content scrolls, in CSS pixels. */
@@ -402,7 +403,7 @@ class Region {
     const element = this._element;
     if (typeof ResizeObserver === 'undefined' || !element.isConnected) return;
     const sizes = (this._sizes ??= watchSizes(() => this.measure()));
-    const children = this._options.off ? [] : [...element.children];
+    const children: Element[] = this._options.off ? [] : boxesIn(element);
     for (const child of this._children) if (!children.includes(child)) sizes.unobserve(child);
     for (const child of children) if (!this._children.includes(child)) sizes.observe(child);
     this._children = children;

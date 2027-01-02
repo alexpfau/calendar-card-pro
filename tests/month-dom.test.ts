@@ -1009,7 +1009,7 @@ describe('the rows’ height', () => {
     expect(rule('.month-week')['border-block-start']).toBe(
       '1px solid var(--calendar-card-month-rule)',
     );
-    expect(rule('.month-weekdays + .month-week')).toEqual({
+    expect(rule('.month-weekdays + .month-pane > .month-sheet > .month-week:first-child')).toEqual({
       'border-block-start-color': 'var(--calendar-card-month-header-rule)',
     });
     // Without color-mix() both are the theme's divider as it is, never an invalid mix that

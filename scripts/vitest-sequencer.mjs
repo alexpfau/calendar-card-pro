@@ -94,7 +94,7 @@ export const WEIGHTS = {
   'tests/todo-dock-month-press-1.test.ts': 60,
   'tests/todo-dock-month-press-4.test.ts': 59,
   'tests/month-modes.test.ts': 57,
-  'tests/week-slide.test.ts': 55,
+  'tests/week-slide.test.ts': 200,
   'tests/editor-gates.test.ts': 54,
   'tests/mode-menu-walk.test.ts': 52,
   'tests/tap-highlight.test.ts': 52,

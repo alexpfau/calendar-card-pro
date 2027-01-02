@@ -15,7 +15,17 @@ import { drawnScale } from './edge-fade';
 import { notchOf, paceOf } from './glide';
 import { stripStart } from './grid';
 import { LANDING, type Way, landsOn } from './landing';
-import { type Leg, bent, framesOf, lasts, moved, placeAt, scaled, speedAt } from './slide-path';
+import {
+  type Leg,
+  bent,
+  betweenFrames,
+  framesOf,
+  lasts,
+  moved,
+  placeAt,
+  scaled,
+  speedAt,
+} from './slide-path';
 import { swipeMs } from './swipe';
 import { prefersReducedMotion } from '../utils/media';
 
@@ -845,29 +855,4 @@ export class GridTrack {
     this._caught = 0;
     this._step = 0;
   }
-}
-
-/**
- * Does something once so many frames were drawn, between two of them: a browser takes over what is set off
- * then with the very next one, and what is set off within a frame only with the one after, which a long draw
- * holds up.
- *
- * @param count - How many
- * @param run - What
- * @returns Calls it off
- */
-export function betweenFrames(count: number, run: () => void): () => void {
-  let frame = 0;
-  let task: ReturnType<typeof setTimeout> | undefined;
-  const wait = (left: number): void => {
-    frame = requestAnimationFrame(() => {
-      if (left > 1) wait(left - 1);
-      else task = setTimeout(run);
-    });
-  };
-  wait(count);
-  return () => {
-    cancelAnimationFrame(frame);
-    clearTimeout(task);
-  };
 }

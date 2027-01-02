@@ -330,7 +330,7 @@ describe('a card too low for the day’s list', () => {
     heights = small(250);
     const card = await mount(undefined, 400, slot, 'grid');
     expect(find(card, '.month-day-list')).toBeNull();
-    expect(count(card, '.month-weeks > .month-week')).toBe(6);
+    expect(count(card, '.month-weeks .month-week')).toBe(6);
     expect(text(find(card, '.month-hint'))).toBe('Tap a date to see its events');
     expect(find(card, '.month-container')!.getAttribute('aria-description')).toBe(
       'Tap a date to see its events',
@@ -376,7 +376,7 @@ describe('a card too low for the day’s list', () => {
     const card = await alone({ day_tap_action: { action: 'none' } });
     expect(find(card, '.month-hint')).toBeNull();
     expect(find(card, '.month-container')!.hasAttribute('aria-description')).toBe(false);
-    expect(count(card, '.month-weeks > .month-week')).toBe(6);
+    expect(count(card, '.month-weeks .month-week')).toBe(6);
     await press(card, 19);
     expect(selected(card)).toContain('November 18');
     expect(dialogs).toEqual([]);
@@ -403,7 +403,7 @@ describe('a card too low for the day’s list', () => {
   it('keeps the week numbers’ gutter in the weeks that scroll', async () => {
     heights = small(250);
     const card = await mount(undefined, 400, { ...slot, show_week_numbers: 'iso' }, 'grid');
-    const week = find(card, '.month-weeks > .month-week')!;
+    const week = find(card, '.month-weeks .month-week')!;
     const gutters = declarations(cardStyles.cssText).filter(
       ({ property, value }) =>
         property === 'grid-template-columns' && value.includes('--calendar-card-month-week-gutter'),
@@ -1330,33 +1330,40 @@ describe('the Day List beside the weeks', () => {
     expect(said()).toBe('');
   });
 
-  it('says the day somebody turned to, once its page is there', async () => {
+  /** The Day List with a toolbar, turned by it, and what a screen reader is told of the days and the dates. */
+  const turning = async () => {
     EventUtils.clearPageStore();
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, { toolbar: { show: true } });
-    const said = () => find(card, '.month-days-status')!.textContent;
-    const dates = () => find(card, '.toolbar-range-text')!.textContent!.trim();
-    const turn = async (to: number) => {
-      find(card, `.date-navigation-segment:nth-of-type(${to})`)!.click();
-      await vi.advanceTimersByTimeAsync(300);
-      await settle(card);
+    return {
+      card,
+      said: () => find(card, '.month-days-status')!.textContent,
+      dates: () => find(card, '.toolbar-range-text')!.textContent!.trim(),
+      turn: async (to: number) => {
+        find(card, `.date-navigation-segment:nth-of-type(${to})`)!.click();
+        await vi.advanceTimersByTimeAsync(300);
+        await settle(card);
+      },
     };
+  };
+
+  it('says the day somebody turned to, as soon as its events are there', async () => {
+    const { card, said, dates, turn } = await turning();
     const home = dates();
     await press(card, 20);
-    let arrive = () => {};
-    const arrived = new Promise<void>((resolve) => (arrive = resolve));
-    const host = card as unknown as { hass: { callApi: (...args: unknown[]) => unknown } };
-    const { callApi } = host.hass;
-    host.hass.callApi = async (...args) => arrived.then(() => callApi(...args));
+    const host = card as unknown as { hass: { callApi: () => unknown } };
+    host.hass.callApi = () => new Promise(() => {});
     await turn(3);
-    expect([dates() === home, said()]).toEqual([false, '']);
-    arrive();
-    await vi.advanceTimersByTimeAsync(300);
-    await settle(card);
-    expect(said()).toMatch(/^Tuesday, December 1, 2026/);
-    await turn(2);
-    expect([dates(), said()]).toEqual([home, expect.stringMatching(/^Wednesday, November 18/)]);
-    // Read on in the same weeks, Home says the day it goes back to.
+    // November's weeks hold that day already, and its page is still to come.
+    expect([dates() === home, said()]).toEqual([
+      false,
+      expect.stringMatching(/^Tuesday, December 1, 2026/),
+    ]);
+  });
+
+  it('says the day Home goes back to, where the same weeks were read on in as well', async () => {
+    const { card, said, dates, turn } = await turning();
+    const home = dates();
     scroll(card, 10, '2026-11-20');
     await vi.advanceTimersByTimeAsync(300);
     await settle(card);

@@ -37,6 +37,7 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { TIMING } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { weeksLack } from '../src/rendering/month';
+import { TURN } from '../src/rendering/sheet-slide';
 import * as EventUtils from '../src/utils/events';
 
 vi.mock('../src/utils/logger', () => ({
@@ -99,7 +100,8 @@ describe('a list read on past the month', () => {
     expect(seen(card)).toEqual(['December 2026', '2026-12-04', '2026-11-09']);
     await turn(card, 'next');
     expect(seen(card)[0]).toBe('January 2027');
-    expect(lab.asked).toHaveLength(4);
+    // And the one a further turn leads to.
+    expect(lab.asked.slice(4)).toEqual(['2027-02-01']);
   });
 
   it('holds the next month near the end of its own, though nobody has scrolled', async () => {
@@ -592,7 +594,7 @@ describe('what a screen reader is told of the weeks', () => {
     await settle(card, TIMING.DATES_UNSAID);
     expect(range(card)).toEqual(['Nov 16 – Dec 27', 'polite']);
 
-    await turn(card, 'home');
+    await turn(card, 'home', REST + TURN.ms + TIMING.READING_SETTLED);
     expect([heard(card)[0], range(card)[0]]).toEqual(['2026-10-26', before]);
   });
 
@@ -1072,5 +1074,120 @@ describe('a card in another layout', () => {
     for (const heard of lab.widths) heard(820);
     await settle(card);
     expect(card._pages.pageRequested?.slice(-2)).toBe('01');
+  });
+});
+
+describe('a turn of the month and its list', () => {
+  const firsts = (card: CardUnderTest) =>
+    cells(card)
+      .filter((_cell, at) => at % 7 === 0)
+      .map(keyOf);
+
+  const cardDays = (card: CardUnderTest) => [
+    ...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-days-day'),
+  ];
+
+  it('has the weeks of a month far off right under those it leaves, from before it sets off', async () => {
+    const card = await mount();
+    const pages = card._pages as unknown as { goToPickedDate(day: string): void };
+    pages.goToPickedDate('2027-08-15');
+    await settle(card, 0);
+    const weeks = firsts(card);
+    expect(weeks.slice(0, 7)).toEqual([
+      '2026-10-26',
+      '2026-11-02',
+      '2026-11-09',
+      '2026-11-16',
+      '2026-11-23',
+      '2026-11-30',
+      '2027-07-26',
+    ]);
+    await settle(card, 2 * REST);
+    expect(seen(card)).toEqual(['August 2027', '2027-08-15', '2027-07-26']);
+    expect(firsts(card)).not.toContain('2026-11-02');
+  });
+
+  it.each([
+    ['next', '2027-10-01'],
+    ['previous', '2027-08-01'],
+  ] as const)(
+    'counts each arrow pressed on the way to a month far off: next, %s',
+    async (to, day) => {
+      const card = await mount();
+      const pages = card._pages as unknown as { goToPickedDate(day: string): void };
+      pages.goToPickedDate('2027-08-15');
+      await settle(card, 60);
+      await turn(card, 'next', 60);
+      await turn(card, to, 60);
+      await settle(card, 4 * REST);
+      expect(seen(card)[1]).toBe(day);
+    },
+  );
+
+  it('leaves the next month in view as the days before it grow with what comes in on the way', async () => {
+    const card = await mount();
+    for (let turns = 0; turns < 2; turns += 1) await turn(card, 'next', 100);
+    const first = () => dayOf(card, '2027-01-01');
+    const stood = first().offsetTop - list(card).scrollTop;
+    expect(first().style.transform).not.toBe('');
+    lab.dayPx = (day) => (day.startsWith('2026-12') ? 200 : 100);
+    card.requestUpdate();
+    await settle(card, 0);
+    // All of December is 3,100 px taller; what it goes through of that is the days about to be seen.
+    expect(first().offsetTop - list(card).scrollTop - stood).toBeLessThan(600);
+    await settle(card, 2 * REST);
+    expect([seen(card)[1], first().getAttribute('style')]).toEqual(['2027-01-01', null]);
+    expect(first().offsetTop).toBe(list(card).scrollTop);
+  });
+
+  it('shows nothing but the days that slide until it is over', async () => {
+    const card = await mount();
+    const hides = () =>
+      [...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-days-run, .month-days-day')]
+        .filter(({ style }) => style.visibility === 'hidden')
+        .map(({ className }) => className);
+    await turn(card, 'next', 60);
+    expect(hides()).toEqual(['month-days-run']);
+    const sliding = cardDays(card).filter(({ style }) => style.visibility === 'visible');
+    expect(sliding.length).toBeGreaterThan(0);
+    expect(sliding.every(({ style }) => style.transform !== '')).toBe(true);
+    await settle(card, 2 * REST);
+    expect(hides()).toEqual([]);
+    expect(cardDays(card).some(({ style }) => style.visibility !== '')).toBe(false);
+  });
+
+  it('ends at its day where the list was moved up on the way, as a shorter one is', async () => {
+    const card = await mount();
+    for (let turns = 0; turns < 2; turns += 1) await turn(card, 'next', 90);
+    // By the browser, as days under it were left out.
+    list(card).scrollTop -= 300;
+    list(card).dispatchEvent(new Event('scroll'));
+    await settle(card, 3 * REST);
+    expect(seen(card)[1]).toBe('2027-01-01');
+    expect(list(card).scrollTop).toBe(dayOf(card, '2027-01-01').offsetTop);
+  });
+
+  it('is off as the card is edited before it set off', async () => {
+    const card = await mount();
+    const edited = card as CardUnderTest & { editMode: boolean };
+    card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation-segment')[2].click();
+    edited.editMode = true;
+    await settle(card, 2 * REST);
+    expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-10-26']);
+    expect(words($(card, '.month-days-status'))).toBe('');
+  });
+
+  it('leaves a day found by search to be there at once, its event ringed', async () => {
+    const card = await mount();
+    const pages = card._pages as unknown as { goToDay(day: Date): void };
+    pages.goToDay(new Date(2026, 11, 20));
+    expect(card._pages.pageRequested).toBe('2026-12-01');
+  });
+
+  it('keeps focus in the weeks as its cell goes out of what is drawn', async () => {
+    const card = await mount();
+    cellOf(card, '2026-11-18').focus();
+    for (let turns = 0; turns < 3; turns += 1) await turn(card, 'next');
+    expect(keyOf(card.shadowRoot!.activeElement as HTMLElement)).toBe('2027-02-01');
   });
 });

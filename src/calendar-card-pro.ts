@@ -2716,13 +2716,14 @@ class CalendarCardPro extends LitElement {
       dayRunConfig: () => this._day.dayRunConfig,
       dayPending: () => this._day.dayPending,
       daysSetOff: () => this._sayWeekDay(),
+      readAhead: (direction) => this._pages.readAhead(direction),
+      monthTurns: () => this.effectiveView === 'month' && !this._day.dayIsOpen && !this._yearDrawn,
       dayBetween: (one, other, part) => {
         if (this._weekDrawn) this._weekSlide.dayBetween(one, other, part);
       },
       dayGoes: (day, ms, share) => {
         if (this._weekDrawn) this._weekSlide.dayGoes(day, ms, share);
       },
-      monthTurnsDown: () => this.effectiveView === 'month' && this._month.turnsDown,
       monthSwipesDown: () => this._monthSwipesDown,
       gridDaysConfig: () => this._gridDaysConfig(),
       daysScroll: () => this._scroll.daysScroll,
@@ -2747,9 +2748,14 @@ class CalendarCardPro extends LitElement {
       slideIn: (way) => this._pages.slideIn(way),
       stepRead: () => this._reading.stepped(),
       arrival: () => this._swipe.swipeArrival,
+      pageRests: () => this._pages.readAhead(),
+      turnToPage: (start) => this._pages.turnToPage(start),
+      tookArrival: () => {
+        this._swipe.swipeArrival = null;
+      },
       scrollsDown: () => {
-        // A month turns up or down as a whole in Full Month, whatever turns it (backlog item 1066).
-        if (this.effectiveView === 'month') return this._month.scrollsDown || this._month.turnsDown;
+        // A month turns up or down in every form, whatever turns it (backlog items 1066 and 1137).
+        if (this.effectiveView === 'month') return true;
         if (this._daysRun?.runs) return true;
         const isAcross = this._listColumns?.beside || this._lanes.lanesDrawn.length > 0;
         return !isAcross && this._steps.scrolls;
@@ -9100,6 +9106,7 @@ class CalendarCardPro extends LitElement {
       this._month.syncMonthListFit();
     }
     this._month.syncMonthDays();
+    this._month.syncTurn(this.isUpdatePending);
     this._followGridDate();
     const bring = this._itemToBring;
     this._itemToBring = null;
@@ -10417,11 +10424,14 @@ class CalendarCardPro extends LitElement {
     ) {
       return;
     }
+    // The one before never ended here, as where what it was on went with the month it turned.
+    if (ev.pointerId === this._activePointerId) this._endGesture();
     if (ev.isPrimary === false || this._activePointerId !== null) {
       return;
     }
 
     this._activePointerId = ev.pointerId;
+    this._hearsEndElsewhere(ev);
     this._pointerStart = { x: ev.clientX, y: ev.clientY };
     this._pointerMoved = false;
     this._holdTriggered = false;
@@ -11095,6 +11105,32 @@ class CalendarCardPro extends LitElement {
     if (at && event instanceof Element && this._yearDays) this._year.yearFocusUnder(event, at);
   }
 
+  /** Hears a finger's end that never comes to the card, until the gesture is over. */
+  private _endHeard?: AbortController;
+
+  /**
+   * Ends a finger's gesture where its end passes the card by, as what it went down on may leave the card
+   * with a month that turns under it. Without that, the next finger would be taken for a second one.
+   *
+   * @param down - Its pointer-down
+   */
+  private _hearsEndElsewhere(down: PointerEvent): void {
+    this._endHeard?.abort();
+    const pressed = down.composedPath?.()[0];
+    if (down.pointerType !== 'touch' || !pressed) return;
+    this._endHeard = new AbortController();
+    const options = { capture: true, signal: this._endHeard.signal };
+    const ends = (ev: Event): void => {
+      const { pointerId } = ev as PointerEvent;
+      if (pointerId !== this._activePointerId || ev.composedPath().includes(this)) return;
+      this._endGesture();
+    };
+    for (const target of new Set([window, pressed])) {
+      target.addEventListener('pointerup', ends, options);
+      target.addEventListener('pointercancel', ends, options);
+    }
+  }
+
   /**
    * Handle pointer cancel events to clean up an aborted gesture
    */
@@ -11116,6 +11152,7 @@ class CalendarCardPro extends LitElement {
    * lifted an event to move it, which guards that event's click however it ends (`_edits.endMove`).
    */
   private _endGesture(): void {
+    this._endHeard?.abort();
     if (this._holdTimer) {
       clearTimeout(this._holdTimer);
       this._holdTimer = null;
@@ -13284,7 +13321,9 @@ class CalendarCardPro extends LitElement {
     if (!hass || !this.hasUpdated || isDrawn) return;
     const loaded = this._pages.loadConfigForPage(page);
     const { start, days } = this._pages.loadWindow();
-    const raw = this._year.yearHolds(start, Dates.addDays(start, days));
+    const held = this._year.yearHolds(start, Dates.addDays(start, days));
+    // Of a month turned to, the one before holds the weeks they share.
+    const raw = held.length > 0 ? held : this._drawnRaw;
     const now = Date.now();
     const none = {
       events: [],

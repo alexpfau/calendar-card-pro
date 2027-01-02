@@ -67,6 +67,7 @@ import {
   weekIn,
 } from './relay-parts';
 import { TIMING } from '../config/constants';
+import { boxesIn } from '../utils/content-box';
 import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
 import { pageKey } from '../utils/paging';
@@ -1527,9 +1528,7 @@ const middleOf = (el: HTMLElement): number => {
 
 /** What of an area shows, which moves as one. */
 const childrenIn = (area: HTMLElement, port: Box): HTMLElement[] =>
-  [...(area.children as HTMLCollectionOf<HTMLElement>)].filter((el) =>
-    showsIn(port, el.getBoundingClientRect()),
-  );
+  boxesIn(area).filter((el) => showsIn(port, el.getBoundingClientRect()));
 
 /** Everything of an element but what goes by itself, in as few pieces as hold none of that. */
 const around = (el: HTMLElement, without: readonly HTMLElement[]): HTMLElement[] => {

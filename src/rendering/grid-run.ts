@@ -11,9 +11,10 @@
 
 import type { GridStrip } from './grid';
 import { GridDays, type GridDaysHost } from './grid-days';
-import { GridTrack, SETS_OUT, betweenFrames } from './grid-track';
+import { GridTrack, SETS_OUT } from './grid-track';
 import { HoursShift } from './hours-shift';
 import { GUTTER_PROPERTY } from './scroll-controller';
+import { betweenFrames } from './slide-path';
 import { swipeTo } from './swipe';
 import { FOCUSABLE, veil } from './veil';
 import type * as Types from '../config/types';
