@@ -1992,52 +1992,6 @@ export function renderLaneDay(
 const safeLength = (value: unknown): boolean =>
   String(value).trim() !== '' && !/var\(/i.test(String(value));
 
-/** What holds a list's lanes: the matrix's own classes and tracks, and what stands over its days. */
-interface LaneFrame {
-  readonly classes: string;
-  readonly style: Record<string, string>;
-  /** The lines between the lanes, and the row naming them. */
-  readonly top: TemplateResult;
-}
-
-/**
- * What holds a list's lanes, for a page of it and for days that scroll on (`days-run.ts`).
- *
- * @param lanes - The lanes, and whether they scroll
- * @param config - Card configuration
- * @returns It
- */
-export function laneFrame(lanes: ListLanes, config: Types.Config): LaneFrame {
-  // Where to-dos stand on the days, the track takes the room the to-do stylesheet sets as it is,
-  // whatever length the lane rule is written in. A size or a width that is blank or reads a custom
-  // property has no length the room's arithmetic can rely on, and would drop the tracks with it, so
-  // the fit's pixels stand there.
-  const narrowest = !lanes.scrolls
-    ? '0'
-    : config._todoDays &&
-        safeLength(config.event_font_size) &&
-        safeLength(config.lane_separator_width)
-      ? `calc(${config.min_lane_width}px + var(--calendar-card-lane-start-room, 0px))`
-      : `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`;
-
-  return {
-    classes: laneClasses(lanes),
-    style: {
-      gridTemplateColumns: `max-content repeat(${lanes.heads.length}, minmax(${narrowest}, 1fr))`,
-      '--calendar-card-lane-gap': `${Constants.UI.LANE_GAP}px`,
-      '--calendar-card-lane-date-justify': laneDateJustify(config),
-      ...LaneRender.laneRuleProperties(config),
-    },
-    top: html`${LaneRender.renderLaneRules(lanes.heads.length, config, (index) => ({
-        gridColumn: String(index + 2),
-      }))}
-      <div class="lane-heads">
-        <div class="lane-corner"></div>
-        ${lanes.heads.map((head, index) => LaneRender.renderLaneHeader(head, index))}
-      </div>`,
-  };
-}
-
 /** The classes of what holds a list's lanes, all of its days or one. */
 export const laneClasses = ({ scrolls }: ListLanes): string =>
   scrolls ? 'lane-matrix lane-matrix-scrolls' : 'lane-matrix';
@@ -2053,15 +2007,46 @@ export const laneClasses = ({ scrolls }: ListLanes): string =>
  * @param body - The days and the rules between them
  * @param lanes - The lanes, and whether they scroll
  * @param config - Card configuration
+ * @param run - The class of days that scroll on (`days-run.ts`), each a part of its own in it
  * @returns The matrix
  */
-function renderLaneMatrix(
+export function renderLaneMatrix(
   body: TemplateResult,
   lanes: ListLanes,
   config: Types.Config,
+  run?: string,
 ): TemplateResult {
-  const { classes, style, top } = laneFrame(lanes, config);
-  return html`<div class=${classes} style=${styleMap(style)}>${top}${body}</div>`;
+  // Where to-dos stand on the days, the track takes the room the to-do stylesheet sets as it is,
+  // whatever length the lane rule is written in. A size or a width that is blank or reads a custom
+  // property has no length the room's arithmetic can rely on, and would drop the tracks with it, so
+  // the fit's pixels stand there.
+  const narrowest = !lanes.scrolls
+    ? '0'
+    : config._todoDays &&
+        safeLength(config.event_font_size) &&
+        safeLength(config.lane_separator_width)
+      ? `calc(${config.min_lane_width}px + var(--calendar-card-lane-start-room, 0px))`
+      : `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`;
+
+  const classes = laneClasses(lanes);
+  return html`<div
+    class=${run ? `${run} ${classes}` : classes}
+    style=${styleMap({
+      gridTemplateColumns: `max-content repeat(${lanes.heads.length}, minmax(${narrowest}, 1fr))`,
+      '--calendar-card-lane-gap': `${Constants.UI.LANE_GAP}px`,
+      '--calendar-card-lane-date-justify': laneDateJustify(config),
+      ...LaneRender.laneRuleProperties(config),
+    })}
+  >
+    ${LaneRender.renderLaneRules(lanes.heads.length, config, (index) => ({
+      gridColumn: String(index + 2),
+    }))}
+    <div class="lane-heads">
+      <div class="lane-corner"></div>
+      ${lanes.heads.map((head, index) => LaneRender.renderLaneHeader(head, index))}
+    </div>
+    ${body}
+  </div>`;
 }
 
 /**

@@ -11,7 +11,6 @@
 
 import { type TemplateResult, html, noChange, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { styleMap } from 'lit/directives/style-map.js';
 
 import type * as Activation from './activation';
 import { drawnScale, offRest } from './edge-fade';
@@ -24,11 +23,11 @@ import {
   type ListLanes,
   acrossYears,
   laneClasses,
-  laneFrame,
   listDayLead,
   renderDay,
   renderDaySeparator,
   renderLaneDay,
+  renderLaneMatrix,
 } from './render';
 import { type SaidAbove, saidAbove, saidAgain, sayOnce } from './said-once';
 import { type SummaryDays, summaryDates } from './summary';
@@ -774,6 +773,10 @@ export class DaysRun {
     const after = days.length === 0 && known.before.edge === 'failed' ? known.before : known.after;
     // Where they end with the card, more may come after though nothing waits for it.
     const isLast = known.after.edge !== 'more' || this._lacks > 0;
+    const { lanes } = context;
+    // Held by something else, each is drawn in there first.
+    if (this.hasLanes !== (lanes !== undefined)) this._parts = new Map();
+    this.hasLanes = lanes !== undefined;
     const parts = new Map<string, DrawnFrom>();
     const shown = drawn.map((day, index) => {
       const at = from + index;
@@ -793,13 +796,7 @@ export class DaysRun {
       return renderPart(of, isStart, dates?.[at], context);
     });
     this._parts = parts;
-    const frame = context.lanes && laneFrame(context.lanes, config);
-    this.hasLanes = frame !== undefined;
-    return html`<div
-      class=${frame ? `days-run ${frame.classes}` : 'days-run'}
-      style=${frame ? styleMap(frame.style) : nothing}
-    >
-      ${frame?.top ?? nothing}
+    const all = html`
       <div class="days-run-room" aria-hidden="true"><div>${loading}</div></div>
       ${from === 0 && days.length > 0 && !this._ends ? note(known.before, known.first, true) : nothing}
       ${repeat(drawn, dayKey, (_day, index) => shown[index])}
@@ -810,7 +807,10 @@ export class DaysRun {
               ${note(after, addDays(known.end, -1), false)}
             </div>`
       }
-    </div>`;
+    `;
+    return lanes
+      ? renderLaneMatrix(all, lanes, config, 'days-run')
+      : html`<div class="days-run">${all}</div>`;
   }
 
   /**

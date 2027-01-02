@@ -35,7 +35,7 @@ todos: policy and lock: dom 1, activity 1
         <div class="content-container" role="region" aria-label="List">
           #comment "?lit$#$"
           <div class="lane-matrix" style="grid-template-columns:max-content repeat(2, minmax(0, 1fr));--calendar-card-lane-gap:12px;--calendar-card-lane-date-justify:center;--calendar-card-lane-separator-width:1px;--calendar-card-lane-separator-color:color-mix(in srgb, var(--divider-color) 75%, transparent);">
-            #comment "?lit$#$"
+            #text "\n    "
             #comment "?lit$#$"
             #comment ""
             <span aria-hidden="true" class="lane-rail" style="grid-column:2;">
@@ -43,11 +43,11 @@ todos: policy and lock: dom 1, activity 1
             #comment ""
             <span aria-hidden="true" class="lane-rule" style="grid-column:3;">
             #comment ""
-            #text "\n      "
+            #text "\n    "
             <div class="lane-heads">
-              #text "\n        "
+              #text "\n      "
               <div class="lane-corner">
-              #text "\n        "
+              #text "\n      "
               #comment "?lit$#$"
               #comment ""
               <div class="lane-header" data-lane="profile:anna" style="--calendar-card-lane-accent:var(--primary-color, #03a9f4);">
@@ -75,7 +75,8 @@ todos: policy and lock: dom 1, activity 1
                   #text "Ben"
                 #text "\n  "
               #comment ""
-              #text "\n      "
+              #text "\n    "
+            #text "\n    "
             #comment "?lit$#$"
             #text "\n    "
             #comment "?lit$#$"
@@ -950,6 +951,7 @@ todos: policy and lock: dom 1, activity 1
             #text "\n  "
             #text "\n      "
             #comment ""
+            #text "\n  "
             #text "\n  "
         #text "\n      "
         #comment "?lit$#$"
