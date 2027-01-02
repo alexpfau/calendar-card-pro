@@ -1156,6 +1156,18 @@ describe('a turn of the month and its list', () => {
     expect(cardDays(card).some(({ style }) => style.visibility !== '')).toBe(false);
   });
 
+  it('has its name come in once, with the press', async () => {
+    const card = await mount();
+    const text = $(card, '.toolbar-month-text');
+    const comes = vi.spyOn(text, 'animate');
+    await turn(card, 'next', 0);
+    expect(words(text)).toContain('December');
+    expect(comes).toHaveBeenCalledTimes(1);
+    await settle(card, 3 * REST);
+    expect(seen(card)[0]).toBe('December 2026');
+    expect(comes).toHaveBeenCalledTimes(1);
+  });
+
   it('ends at its day where the list was moved up on the way, as a shorter one is', async () => {
     const card = await mount();
     for (let turns = 0; turns < 2; turns += 1) await turn(card, 'next', 90);
