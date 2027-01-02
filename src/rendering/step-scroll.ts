@@ -162,6 +162,8 @@ export class StepScroll {
    */
   step(area: HTMLElement | null, direction: -1 | 1): Stepped | null {
     if (!area || !this.leadsOn(area, direction)) return null;
+    // From where a fling really ends, which a browser may round.
+    if (area === this._area) this._landing.sent();
     const read = this._measure(area);
     const { view, fade } = this._view(area, read, this._at(area));
     const step = direction > 0 ? stepOn : stepBack;

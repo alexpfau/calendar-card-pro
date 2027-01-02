@@ -273,14 +273,15 @@ export class Landing {
       const { ahead } = this;
       this._brake();
       const box = this._host.box();
-      if (box && Math.abs(ahead) >= 1) box.scrollTop += ahead;
+      if (box && ahead !== 0) box.scrollTop += ahead;
     }
     this.stop();
   }
 
   /**
    * How far on from where it was last heard of the screen has what is only watched, in pixels: what goes on
-   * from there by so much is reckoned from it, as the next days from those in view.
+   * from there by so much is reckoned from it, as the next days from those in view. Whole ones, as a browser
+   * may round where it is put.
    */
   get ahead(): number {
     const [first, last] = [this._trail[0], this._trail[this._trail.length - 1]];
@@ -289,7 +290,7 @@ export class Landing {
     if (!this.runsOn || took <= LANDING.look) return 0;
     // Nor does a page that heard nothing for longer know how far it went.
     const since = performance.now() - last.time + this._momentum.behind;
-    return ((last.at - first.at) / took) * Math.min(LANDING.quiet, since);
+    return Math.round(((last.at - first.at) / took) * Math.min(LANDING.quiet, since));
   }
 
   /** Whether what moves the box is no hand's, but came after a finger's, which has left it. */

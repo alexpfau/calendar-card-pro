@@ -407,6 +407,8 @@ it('ends what a finger left the list with as a step takes it somewhere, and only
   for (const [way, at] of [
     [1, 1000],
     [-1, 1010],
+    // A few pixels past a day's start, where a part of one decides how far back it goes.
+    [-1, 1066.5],
   ] as const) {
     area.scrollTop = at - way * 20 * 16;
     await vi.advanceTimersByTimeAsync(1000);
