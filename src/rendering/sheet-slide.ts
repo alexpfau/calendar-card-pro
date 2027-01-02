@@ -7,6 +7,7 @@
  */
 
 import { type Leg, bent, betweenFrames, framesOf, lasts, placeAt, speedAt } from './slide-path';
+import { dropAnchors, giveAnchors } from '../utils/moving';
 
 /** How long a turn takes, in milliseconds, and how fast it sets off, by its average speed (`carried`). */
 export const TURN = { ms: 320, pace: 0.6 } as const;
@@ -25,9 +26,6 @@ const FRAME = 16;
 
 /** After how long it is there on a page that shows nobody a frame, in milliseconds. */
 const UNSEEN = 2000;
-
-/** What the to-dos' stylesheet names its anchors by in place of their own names (`todos/styles.ts`). */
-const ANCHOR = '--calendar-card-moving-anchor';
 
 interface Part {
   /** How far from its own place it stands while nothing has gone yet. */
@@ -83,8 +81,7 @@ export class SheetSlide {
     // Its layer is painted where it is before anything moves, or the first of the way would go unseen.
     el.style.transform = this._at(part, this._gone(0));
     el.style.willChange = 'transform';
-    // WebKit leaves it to the page to move what holds an anchor, as the day line's rings are: a busy one stands.
-    if ((el.shadowRoot ?? el).querySelector('.todo-cell')) el.style.setProperty(ANCHOR, 'none');
+    dropAnchors(el);
     if (this._legs.length > 0) this._play(el, part);
   }
 
@@ -209,6 +206,7 @@ export class SheetSlide {
 
 /** Leaves something where it is laid out. */
 function letGo(el: HTMLElement): void {
-  for (const name of ['transform', 'will-change', ANCHOR]) el.style.removeProperty(name);
+  giveAnchors(el);
+  for (const name of ['transform', 'will-change']) el.style.removeProperty(name);
   if (!el.getAttribute('style')) el.removeAttribute('style');
 }
