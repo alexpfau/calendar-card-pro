@@ -763,12 +763,13 @@ sideways, the to-do lists and panels stay where they are left.
   read again as it lifts, so a page that tells of a scroll only once, before the lift or after it, still has a speed.
   After a finger stood a while, it is counted from a frame before the box moved again, not from where it stood. What it lost meanwhile is
   taken off, and close to the middle between two rests it waits for a clearer reading. A list that springs back from its end is left alone.
-- **A press ends a fling before it sends the list anywhere.** Safari on a phone writes its own movement over any place the
+- **A press ends a fling before it sends a list anywhere.** Safari on a phone writes its own movement over any place the
   box is put, in the next picture, so a day tapped, ‹, › or Today would be undone. `Landing.sent` ends it with `_brake`, and
   does nothing to a box that stands. Every list is sent through it: `MonthDays._stopLanding`, `StepScroll._go` and
-  `StepScroll.sent`; `leave` does the same where another page comes in the box. What only keeps a place (`_keepPlace`,
-  `StepScroll.keep`) never ends one. Giving scrolling back at once ends a fling on a light page but not in the card, whose
-  films decided for `LANDING.brake`.
+  `StepScroll.sent`, `MonthTrack`'s `moveTo`, `turnTo` and `jump`, and one day's rows that scroll (`watchFlings`). `leave` does
+  the same where another page comes in the box. What only keeps a place (`_keepPlace`, `StepScroll.keep`) never ends one.
+  Giving scrolling back at once ends a fling on a light page but not in the card, whose films decided for `LANDING.brake`.
+  Until then `heldBoxes` says that the box scrolls all the same (`verticalScrollerOf`).
 - **No slide takes longer than `LANDING.most`**, however slowly a hand let go or however far it carries: a slide that runs on
   for seconds reads as the card's own doing. It sets off at the hand's speed and eases in (`glide.ts` › `carried`).
 - **Anything else is waited for:** a wheel, a trackpad, keys and a finger that stood, whose last way still counts. A

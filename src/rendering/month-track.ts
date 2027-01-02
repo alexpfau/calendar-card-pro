@@ -557,7 +557,7 @@ export class MonthTrack {
     if (!this._turn.runs) {
       clearTimeout(this._later);
       clearTimeout(this._over);
-      this._landing.stop();
+      this._landing.sent();
       this._slide?.cancel();
       this._slide = null;
       this._driving = this._hand = this._taken = false;
@@ -704,7 +704,7 @@ export class MonthTrack {
     if ((top === this._top && !this._hand) || !this._box) return;
     clearTimeout(this._later);
     if (this._hand) {
-      this._landing.stop();
+      this._landing.sent();
       this._hand = false;
       this._taken = true;
     }
@@ -827,7 +827,7 @@ export class MonthTrack {
    */
   jump(slides = false, turns = slides): void {
     this._turnsNext = turns;
-    this._landing.stop();
+    this._landing.sent();
     this._anchor = null;
     if (!slides || prefersReducedMotion()) this._top = null;
     // Where a hand has them no week is on top, and the way goes on from there.

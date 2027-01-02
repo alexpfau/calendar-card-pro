@@ -412,13 +412,26 @@ describe('opening the overlay', () => {
     measureEdges(box);
     expect(box.style.getPropertyValue('mask-image')).toContain('calc(100% - 32px)');
 
+    // A finger leaves it running: that ends, or a phone would go on with it in the other day.
+    const made: string[] = [];
+    new MutationObserver(() => made.push(box.style.overflow)).observe(box, {
+      attributeFilter: ['style'],
+    });
+    const touch = (type: string) => {
+      const ev = new Event(type, { bubbles: true });
+      box.dispatchEvent(Object.assign(ev, { changedTouches: [{ identifier: 1, target: box }] }));
+    };
+    touch('touchstart');
     box.scrollTop = 100;
+    box.dispatchEvent(new Event('scroll'));
+    touch('touchend');
     (opened as unknown as { _month: { selectMonthDay(day: number): void } })._month.selectMonthDay(
       new Date(2026, 10, 19).getTime(),
     );
     await settle();
     expect(box.isConnected).toBe(true);
     expect(box.scrollTop).toBe(0);
+    expect(made).toContain('hidden');
   });
 
   it('opens on its own home from the card’s home', async () => {

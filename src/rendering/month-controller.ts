@@ -8,7 +8,7 @@ import type { TemplateResult } from 'lit';
 
 import * as Activation from './activation';
 import { tileOf } from './day-tile';
-import { LANDING } from './landing';
+import { LANDING, type Landing, watchFlings } from './landing';
 import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
 import { COVERED_NAME, MonthDays, READ } from './month-days';
@@ -1008,6 +1008,8 @@ export class MonthController {
 
   /** The day a narrow month's list that scrolls was last drawn for, which it scrolls back to the top on leaving. */
   private _monthListScrolledDay: string | null = null;
+  /** That list, and what hears a finger fling it. */
+  private _rowsFlung: { box: HTMLElement; ends: AbortController; landing: Landing } | null = null;
 
   /**
    * The row or "+N more" of a narrow month's list that had focus as the update began, which a
@@ -1703,8 +1705,15 @@ export class MonthController {
    */
   private _syncMonthListScroll(day: string): void {
     const box = this._monthListScroller;
-    if (!box || this._monthListScrolledDay === day) return;
+    if (!box) return;
+    if (this._rowsFlung?.box !== box) {
+      this._rowsFlung?.ends.abort();
+      const ends = new AbortController();
+      this._rowsFlung = { box, ends, landing: watchFlings(box, ends.signal) };
+    }
+    if (this._monthListScrolledDay === day) return;
     this._monthListScrolledDay = day;
+    this._rowsFlung.landing.sent();
     box.scrollTop = 0;
   }
 

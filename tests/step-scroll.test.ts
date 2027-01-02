@@ -366,6 +366,30 @@ it('ends what a finger left the list with as a step takes it somewhere, and only
     expect(made).toEqual([]);
   }
 
+  // The same list taken up again at once, as with its next page, stays held as long.
+  scroll.watch(area);
+  touch('touchstart');
+  await run(20, 4);
+  touch('touchend');
+  scroll.leave();
+  scroll.leave();
+  scroll.watch(area);
+  await vi.advanceTimersByTimeAsync(40);
+  expect(area.style.overflow).toBe('hidden');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(area.style.overflow).toBe('');
+
+  // What a wheel does to it later is no finger's any more.
+  touch('touchstart');
+  await run(20, 4);
+  touch('touchend');
+  await vi.advanceTimersByTimeAsync(1000);
+  area.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+  await run(20, 4);
+  scroll.step(area, 1);
+  expect(area.style.overflow).toBe('');
+  await vi.advanceTimersByTimeAsync(1000);
+
   // A page too busy to hear of the finger before it is gone hears of what it left the list with all the same.
   scroll.watch(area);
   touch('touchstart');

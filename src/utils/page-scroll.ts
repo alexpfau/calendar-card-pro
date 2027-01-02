@@ -14,6 +14,9 @@ export function hostOf(element: Element): Element | null {
   return root instanceof ShadowRoot ? root.host : null;
 }
 
+/** Boxes that can't be scrolled for a moment only, as what moved them by itself is ended (`Landing`). */
+export const heldBoxes = new WeakSet<Element>();
+
 /**
  * The nearest box around an element that scrolls up and down.
  *
@@ -26,7 +29,7 @@ export function verticalScrollerOf(element: Element): Element | null {
     if (node === document.body || node === document.documentElement) return null;
     if (
       node.scrollHeight > node.clientHeight &&
-      /auto|scroll/.test(getComputedStyle(node).overflowY)
+      (heldBoxes.has(node) || /auto|scroll/.test(getComputedStyle(node).overflowY))
     ) {
       return node;
     }

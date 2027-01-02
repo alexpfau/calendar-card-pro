@@ -10,6 +10,8 @@
  */
 
 import { STEEP } from './glide';
+import { watchFingers } from '../utils/fingers';
+import { heldBoxes } from '../utils/page-scroll';
 
 export const LANDING = {
   /** How long after the last scroll nothing more is taken to come, in milliseconds. */
@@ -135,7 +137,7 @@ export class Landing {
   private _owes = false;
   /** Whether a finger is on the box, and whether what moves is what one left it with. */
   private _isTouched = false;
-  /** Whether a finger was on it since the card last let go of it. */
+  /** Whether a finger was the last hand on it, since the card last let go of it. */
   private _wasTouched = false;
   /** Where the last reading of a fling's speed would have had it rest. */
   private _leads: number | undefined;
@@ -238,15 +240,15 @@ export class Landing {
 
   /** A wheel or a key scrolls it, which is waited for. A browser may have done so before it says so. */
   byHand(): void {
-    this._isFlung = false;
+    this._isFlung = this._wasTouched = false;
     this._release?.();
     if (this._owes) this._wait();
   }
 
   /** Lets go of the box, as it leaves the page or something else comes in it, which no fling is to move. */
   leave(): void {
+    // One let go of and taken up again at once stays held: it gives itself back.
     if (this._runsOn) this._brake();
-    else this._release?.();
     this.stop();
     this._isTouched = this._wasTouched = false;
   }
@@ -354,6 +356,7 @@ export class Landing {
     // An iPhone and an iPad may put a box that can't be scrolled back at its start: it stays where it was.
     const { scrollLeft: left, scrollTop: top } = box;
     box.style.overflow = 'hidden';
+    heldBoxes.add(box);
     if (box.scrollLeft !== left) box.scrollLeft = left;
     if (box.scrollTop !== top) box.scrollTop = top;
     const release = () => {
@@ -361,6 +364,7 @@ export class Landing {
       clearTimeout(until);
       const [left, top] = [box.scrollLeft, box.scrollTop];
       box.style.removeProperty('overflow');
+      heldBoxes.delete(box);
       // Nor does it put the box back anywhere as it may be scrolled again.
       if (box.scrollLeft !== left) box.scrollLeft = left;
       if (box.scrollTop !== top) box.scrollTop = top;
@@ -420,4 +424,22 @@ export function landsOn(part: number, at: number, way: Way, isStill: boolean): 0
   if (way > 0 && at > 0) return 1;
   if (way < 0 && at < 1) return 0;
   return part < 0.5 ? 0 : 1;
+}
+
+/**
+ * Hears a box the card only ever sends to its start, so that no fling goes on from there (`sent`).
+ *
+ * @param box - What scrolls up and down
+ * @param signal - Ends it, with everything it listens to
+ * @returns What ends a fling
+ */
+export function watchFlings(box: HTMLElement, signal: AbortSignal): Landing {
+  const landing = new Landing({ box: () => box, at: () => box.scrollTop }, true);
+  const on = { passive: true, signal };
+  watchFingers(box, signal, (down) => landing.finger(down));
+  box.addEventListener('scroll', () => landing.scrolled(), on);
+  for (const type of ['wheel', 'keydown'] as const) {
+    box.addEventListener(type, () => landing.byHand(), on);
+  }
+  return landing;
 }

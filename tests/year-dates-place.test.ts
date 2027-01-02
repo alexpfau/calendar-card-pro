@@ -305,6 +305,25 @@ it('opens the year before at its end, on the way back', () => {
   expect([dates.isSure, area.scrollTop]).toEqual([true, area.scrollHeight - 200]);
 });
 
+it('goes to a day asked for while a finger left the list running, in the list itself', async () => {
+  draw(EVENTS);
+  const touch = (type: string) => {
+    const ev = new Event(type, { bubbles: true });
+    Object.assign(ev, { changedTouches: [{ identifier: 1, target: area }] });
+    area.dispatchEvent(ev);
+  };
+  touch('touchstart');
+  for (const top of [40, 80, 120]) await scroll(top);
+  touch('touchend');
+  const moved = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+  dates.show(new Date(2027, 2, 10));
+  // A phone goes on with what a finger left a list with, unless that can't be scrolled for a moment.
+  expect(area.style.overflow).toBe('hidden');
+  area.style.overflowY = 'hidden';
+  draw([...EVENTS]);
+  expect([read()[0], moved.mock.calls.length]).toEqual(['2027-03-10', 0]);
+});
+
 it.each([
   [true, 1],
   [false, 0],
