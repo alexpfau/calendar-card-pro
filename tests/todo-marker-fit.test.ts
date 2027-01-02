@@ -27,8 +27,6 @@ interface Parts {
   title?: number;
   label?: number;
   priority?: number;
-  /** A collapsed marker, its count 60px as "· +1 more" and 15px as "+1". */
-  count?: boolean;
   rtl?: boolean;
   /** Whether its title scrolls; one that stands still is fitted only where it needs it. */
   scrolls?: boolean;
@@ -37,24 +35,13 @@ interface Parts {
 }
 
 /** A marker laid out at a width, and where everything it draws ends, past its padding or not. */
-function marker({
-  room,
-  title = 200,
-  label,
-  priority,
-  count,
-  rtl,
-  scale = 1,
-  scrolls = true,
-}: Parts) {
+function marker({ room, title = 200, label, priority, rtl, scale = 1, scrolls = true }: Parts) {
   const layer = document.createElement('div');
   layer.innerHTML = `<button class="todo-grid-marker${scrolls ? ' todo-grid-scrolls' : ''}" style="padding: 0 ${PADDING}px"><span class="todo-line-ring"></span>${
     label
       ? `<span class="todo-grid-label"><span class="todo-label" style="font-size: ${FONT}px"></span></span>`
       : ''
-  }${priority ? '<span class="todo-priority"></span>' : ''}<span class="todo-grid-title" style="font-size: ${FONT}px">Call the electrician</span>${
-    count ? '<span class="todo-grid-extra"></span>' : ''
-  }</button>`;
+  }${priority ? '<span class="todo-priority"></span>' : ''}<span class="todo-grid-title" style="font-size: ${FONT}px">Call the electrician</span></button>`;
   document.body.append(layer);
   const button = layer.querySelector<HTMLElement>('button')!;
   const gives = (what: string) => (button.getAttribute(YIELDS) ?? '').split(' ').includes(what);
@@ -64,9 +51,6 @@ function marker({
     const fixed = [
       { part: '.todo-line-ring', width: 13 },
       ...(priority && !gives('priority') ? [{ part: '.todo-priority', width: priority }] : []),
-      ...(count && !gives('more')
-        ? [{ part: '.todo-grid-extra', width: gives('count') ? 15 : 60 }]
-        : []),
     ];
     const labeled = label !== undefined && !gives('label');
     const gaps = (fixed.length + (labeled ? 1 : 0)) * GAP;
@@ -130,31 +114,22 @@ function marker({
 }
 
 describe('a Grid marker fitted to its title', () => {
-  it.each([false, true])(
-    'gives up its long count, label, count and priority in that order, rtl %s',
-    (rtl) => {
-      const at = (room: number, parts: Omit<Parts, 'room'>) => {
-        const made = marker({ room, rtl, ...parts });
-        fitMarkers([made.layer]);
-        return made.yields();
-      };
-      const several = { label: 40, count: true };
-      // Ring 13, title 24, "· +1 more" 60 and two letters of the label's words 24, with the gaps.
-      expect(at(200, several)).toBe('fit');
-      expect(at(141, several)).toBe('fit');
-      expect(at(140, several)).toBe('fit count');
-      expect(at(96, several)).toBe('fit count');
-      expect(at(95, several)).toBe('fit count label');
-      expect(at(68, several)).toBe('fit count label');
-      expect(at(67, several)).toBe('fit count label more');
-      expect(at(49, several)).toBe('fit count label more');
-      expect(at(48, several)).toBe('count none');
-      const high = { priority: 14 };
-      expect(at(67, high)).toBe('fit');
-      expect(at(66, high)).toBe('fit count label more priority');
-      expect(at(48, high)).toBe('count none');
-    },
-  );
+  it.each([false, true])('gives up its label, then its priority, rtl %s', (rtl) => {
+    const at = (room: number, parts: Omit<Parts, 'room'>) => {
+      const made = marker({ room, rtl, ...parts });
+      fitMarkers([made.layer]);
+      return made.yields();
+    };
+    // Ring 13, title 24, and two letters of the label's words 24, with the gaps.
+    expect(at(77, { label: 40 })).toBe('fit');
+    expect(at(76, { label: 40 })).toBe('fit label');
+    expect(at(49, { label: 40 })).toBe('fit label');
+    expect(at(48, { label: 40 })).toBe('none');
+    const high = { priority: 14 };
+    expect(at(67, high)).toBe('fit');
+    expect(at(66, high)).toBe('fit label priority');
+    expect(at(48, high)).toBe('none');
+  });
 
   it('keeps every part inside itself and its title’s start, at every width it has room at', () => {
     for (const parts of [
@@ -162,14 +137,13 @@ describe('a Grid marker fitted to its title', () => {
       { label: 40 },
       { priority: 14 },
       { label: 160, priority: 14 },
-      { label: 40, count: true },
       { title: 15, label: 160, priority: 14 },
     ]) {
       for (let room = 20; room <= 260; room++) {
         const made = marker({ room, ...parts });
         fitMarkers([made.layer]);
         const said = `${JSON.stringify(parts)} at ${room}`;
-        if (made.yields() === 'count none') {
+        if (made.yields() === 'none') {
           // Not even the ring and a title's start: cut at its edge by the stylesheet (below).
           expect(room, said).toBeLessThan(
             2 * PADDING + 13 + GAP + Math.min(24, 'title' in parts ? 15 : 24),
@@ -186,11 +160,11 @@ describe('a Grid marker fitted to its title', () => {
   });
 
   it('decides the same under a transform, and takes back what it gave up once it has room', () => {
-    const scaled = marker({ room: 140, label: 40, count: true, scale: 0.1 });
+    const scaled = marker({ room: 76, label: 40, scale: 0.1 });
     fitMarkers([scaled.layer]);
-    expect(scaled.yields()).toBe('fit count');
+    expect(scaled.yields()).toBe('fit label');
     const wide = marker({ room: 200, label: 40 });
-    wide.layer.querySelector('button')!.setAttribute(YIELDS, 'fit count label more priority');
+    wide.layer.querySelector('button')!.setAttribute(YIELDS, 'fit label priority');
     fitMarkers([wide.layer]);
     expect(wide.yields()).toBe('fit');
   });
@@ -198,7 +172,7 @@ describe('a Grid marker fitted to its title', () => {
   it('says when a title came to stand still, or may move again, and only then', () => {
     const made = marker({ room: 48 });
     expect(fitMarkers([made.layer])).toBe(true);
-    expect(made.yields()).toBe('count none');
+    expect(made.yields()).toBe('none');
     expect(fitMarkers([made.layer])).toBe(false);
     const button = made.layer.querySelector('button')!;
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 90, 20));
@@ -219,12 +193,11 @@ describe('a Grid marker fitted to its title', () => {
     expect(at(85, { label: 40 })).toBe('fit');
     // The whole of a shorter title is enough, and a wide one is never touched.
     expect(at(79, { label: 40, title: 10 })).toBeNull();
-    expect(at(200, { label: 40, priority: 14, count: true })).toBeNull();
-    // Its words take all of it, its count runs over, and its ring alone leaves no title.
+    expect(at(200, { label: 40, priority: 14 })).toBeNull();
+    // Its words take all of it, and its ring alone leaves no title.
     expect(at(120, { label: 160 })).toBe('fit');
-    expect(at(80, { count: true })).toBe('fit count');
     expect(at(48, {})).toBeNull();
-    expect(at(41, {})).toBe('count none');
+    expect(at(41, {})).toBe('none');
   });
 
   it('is cut at its edge where nothing fits, its title still', () => {
@@ -243,9 +216,7 @@ describe('a Grid marker fitted to its title', () => {
     );
     for (const [what, part] of [
       ['label', '> .todo-grid-label'],
-      ['more', '> .todo-grid-extra'],
       ['priority', '> .todo-priority'],
-      ['count', '.todo-grid-more'],
     ]) {
       expect(of(`.todo-grid-marker[data-yields~='${what}'] ${part}`)).toEqual(['display: none']);
     }
