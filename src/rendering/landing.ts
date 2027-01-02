@@ -262,7 +262,10 @@ export class Landing {
    * @param by - How far down, in pixels
    */
   moved(by: number): void {
-    const along = <T extends { readonly at: number }>(each: T): T => ({ ...each, at: each.at + by });
+    const along = <T extends { readonly at: number }>(each: T): T => ({
+      ...each,
+      at: each.at + by,
+    });
     this._seen = this._seen.map(along);
     this._trail = this._trail.map(along);
     this._stood += by;
@@ -411,8 +414,14 @@ export class Landing {
     const { clientWidth } = box;
     box.style.overflow = 'hidden';
     heldBoxes.add(box);
-    // A scrollbar that takes room leaves it empty meanwhile, or everything in the box would wrap anew.
-    if (box.clientWidth !== clientWidth) box.style.setProperty('scrollbar-gutter', 'stable');
+    // A scrollbar that takes room leaves it empty meanwhile, or everything in the box would wrap anew. Not by
+    // `scrollbar-gutter`, which WebKit drops with the bar.
+    const bar = box.clientWidth - clientWidth;
+    if (bar > 0) {
+      const { paddingInlineEnd } = getComputedStyle(box);
+      box.style.boxSizing = 'border-box';
+      box.style.paddingInlineEnd = `calc(${paddingInlineEnd || '0px'} + ${bar}px)`;
+    }
     if (box.scrollLeft !== left) box.scrollLeft = left;
     if (box.scrollTop !== top) box.scrollTop = top;
     const release = () => {
@@ -421,7 +430,10 @@ export class Landing {
       clearTimeout(until);
       const [left, top] = [box.scrollLeft, box.scrollTop];
       box.style.removeProperty('overflow');
-      box.style.removeProperty('scrollbar-gutter');
+      if (bar > 0) {
+        box.style.removeProperty('box-sizing');
+        box.style.removeProperty('padding-inline-end');
+      }
       heldBoxes.delete(box);
       // Nor does it put the box back anywhere as it may be scrolled again.
       if (box.scrollLeft !== left) box.scrollLeft = left;
@@ -467,7 +479,8 @@ export class Landing {
     const by = last ? at - last.at : 0;
     const took = last ? now - last.time : 0;
     const isOther = Math.abs(by) > LANDING.fastest * Math.max(FRAME, took);
-    if (isOther || took > LANDING.quiet || (last && by * (last.at - first.at) < 0)) this._trail = [];
+    const isTurned = last !== undefined && by * (last.at - first.at) < 0;
+    if (isOther || isTurned || took > LANDING.quiet) this._trail = [];
     this._trail.push({ time: now, at });
     while (this._trail.length > 2 && now - this._trail[1].time > LANDING.trail) this._trail.shift();
   }

@@ -1,7 +1,7 @@
 /** Where a step stands inside a day taller than the room, as that day is drawn anew (`rendering/step-scroll.ts`). */
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { LANDING, MOMENTUM } from '../src/rendering/landing';
+import { LANDING, MOMENTUM, watchFlings } from '../src/rendering/landing';
 import { StepScroll } from '../src/rendering/step-scroll';
 
 afterEach(() => {
@@ -541,5 +541,31 @@ it.each([
   const still = await fling(0);
   expect(still[1]).toBeGreaterThan(0);
   for (const by of [1000, 100, -80]) expect(await fling(by)).toEqual(still);
+  area.remove();
+});
+
+it('keeps a list it holds as wide as a scrollbar that takes room left it', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const area = document.body.appendChild(document.createElement('div'));
+  const bar = () => (area.style.overflow === 'hidden' ? 0 : 16);
+  Object.defineProperties(area, {
+    clientHeight: { value: 200 },
+    clientWidth: { get: () => 200 - bar() },
+    scrollHeight: { value: 4000 },
+  });
+  const ends = new AbortController();
+  const landing = watchFlings(area, ends.signal);
+  for (const type of ['touchstart', 'touchend']) {
+    const ev = new Event(type, { bubbles: true });
+    area.dispatchEvent(Object.assign(ev, { changedTouches: [{ identifier: 1, target: area }] }));
+    area.scrollTop += 20;
+    area.dispatchEvent(new Event('scroll'));
+  }
+  landing.sent();
+  expect(area.style.paddingInlineEnd).toContain('16px');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(area.getAttribute('style') ?? '').toBe('');
+  ends.abort();
   area.remove();
 });
