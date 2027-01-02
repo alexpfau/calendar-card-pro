@@ -102,9 +102,10 @@ the warning names a fault to fix.
   shrinks again, those between two scrolls the card heard of included, in the order they are passed. A tile grows for
   as long as the scroll is on its day and turns from there, as a phone's calendar has it: a day on for a tenth of a second
   comes to about 90% of its size, one on for a fiftieth to about half. As it turns it shows in full at once, however
-  small. The day come to lights up within a tenth of a second and is there in full within two, whatever was passed on the
-  way (`COMES`): days passed at once share the time before that, a frame each at least, and where that isn't enough, only
-  some of them light up. A turn drops those still to come, and a hidden page all of it, as an effect stands still there.
+  small. Every day takes the same time to grow, the one come to as well, since nobody knows whether the scroll stays on it:
+  grown in less time, each day of a fling was nearly full as the next one came. Of days that go by faster than the screen has
+  frames, 60 a second, only some light up. A turn drops those still to come, and a hidden page all of it, as an effect stands
+  still there.
   Where the card or a key takes the list there (`MonthDays.leaps`), no day between lights up. A day pressed is
   marked at once, and the card draws four frames later, for the last of two presses: Safari shows nothing of a motion a
   draw comes before it has taken over.

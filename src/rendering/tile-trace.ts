@@ -21,13 +21,7 @@ const FRAME = 1000 / 60;
  * How long a day passed is the one the scroll is on, in milliseconds. Less than a frame would show nothing of
  * it, so of days that go by faster than that, 60 a second, only some light up.
  */
-const ON = { least: FRAME, most: 45 } as const;
-
-/**
- * How long after the scroll has come to a day, in milliseconds, that lights up at the latest, and is there in
- * full: no day passed before it has it wait for longer. A page that needs longer for a frame shows it then.
- */
-const COMES = { lights: 100, full: 200 } as const;
+const ON = { least: FRAME, most: 45, inAll: 160 } as const;
 
 /** The most the page's own work for a frame counts for, and a draw waits for one, in milliseconds. */
 const WAITS_MOST = 180;
@@ -116,19 +110,16 @@ function placeAt(places: ReadonlyArray<Place>, at: number): Place {
 /** What a tile does from a time on, by where it is then and where its course has it after that. */
 type Next = (on: (at: number) => Place, at: number) => Place[];
 
-/** Grows to the full, from where it is: as the stylesheet does, or in less time where there is less left. */
-const grows =
-  (lasts = Infinity): Next =>
-  (on, at) => {
-    const from = on(at);
-    const step = Math.min(FRAME, Math.max(4 * FRAME, lasts) / TILE_GROWS.length);
-    const first = TILE_GROWS.findIndex((grown) => grown > from.ink || sizeOf(grown) > from.size);
-    return TILE_GROWS.slice(first).map((grown, index) => ({
-      at: at + (index + 1) * step,
-      size: Math.max(from.size, sizeOf(grown)),
-      ink: Math.max(from.ink, grown),
-    }));
-  };
+/** Grows to the full, from where it is. */
+const grows: Next = (on, at) => {
+  const from = on(at);
+  const first = TILE_GROWS.findIndex((grown) => grown > from.ink || sizeOf(grown) > from.size);
+  return TILE_GROWS.slice(first).map((grown, index) => ({
+    at: at + (index + 1) * FRAME,
+    size: Math.max(from.size, sizeOf(grown)),
+    ink: Math.max(from.ink, grown),
+  }));
+};
 
 /**
  * Turns, which shows it in full at once, however small it is, and fades. Its size goes on growing meanwhile,
@@ -146,7 +137,7 @@ const turns: Next = (on, at) => [
 const passes =
   (lasts: number): Next =>
   (on, at) => {
-    const grown = [on(at), ...grows()(on, at)];
+    const grown = [on(at), ...grows(on, at)];
     const then = (when: number): Place => placeAt(grown, when);
     const end = at + lasts;
     return [...grown.slice(1).filter((place) => place.at < end), then(end), ...turns(then, end)];
@@ -208,7 +199,7 @@ export class TileTrace {
    */
   pass(tiles: ReadonlyArray<HTMLElement | null>, isLeap = false): void {
     const now = performance.now();
-    const took = now - this._at;
+    const took = Math.min(ON.inAll, now - this._at);
     this._at = now;
     const left = tiles[0];
     const to = tiles[tiles.length - 1];
@@ -224,23 +215,21 @@ export class TileTrace {
       this._sets = -Infinity;
     }
     this._isLater = isLater;
-    // The day come to lights up a frame after the one before it turns, or the first the screen shows of it is
-    // half grown. That one is on for a frame at least, and those between share the time there is.
-    const latest = Math.max(soonest, now + COMES.lights - FRAME);
-    let at = Math.min(latest, Math.max(soonest, this._sets + ON.least));
-    if (left) this._goOn(left, FULL, at, turns);
     const between = isLeap ? 0 : tiles.length - 2;
-    const room = latest - at;
-    const fits = Math.floor(Math.min(took / ON.least - 1, room / ON.least) + 0.01);
-    const count = Math.max(0, Math.min(between, fits));
-    const on = Math.min(ON.most, Math.max(ON.least, took / (count + 1)), room / count);
+    const count = Math.max(0, Math.min(between, Math.floor(took / ON.least) - 1));
+    const on = Math.min(ON.most, Math.max(ON.least, took / (count + 1)));
+    // The day left is on for a frame at least, however late it was lit.
+    const waits = Math.min(this._sets + ON.least, soonest + ON.inAll);
+    let at = Math.max(soonest, waits);
+    if (left) this._goOn(left, FULL, at, turns);
+    // A frame later, or the first the screen shows of the next one is half grown.
     at += FRAME;
     for (let index = 1; index <= count; index++) {
       const tile = tiles[Math.round((index * (between + 1)) / (count + 1))];
       if (tile) this._goOn(tile, GONE, at, passes(on));
       at += on;
     }
-    if (to) this._goOn(to, GONE, at, grows(now + COMES.full - at));
+    if (to) this._goOn(to, GONE, at, grows);
     this._sets = at;
     this._times?.();
     this._times = afterFrame(() => {

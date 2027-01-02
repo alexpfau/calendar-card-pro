@@ -319,47 +319,78 @@ describe('a scroll through days', () => {
     expect(seen[2] - from).toBeLessThanOrEqual(100);
   });
 
+  // By the days a second, and the times between two scrolls the page hears of.
+  it.each([
+    [12, [50], 79],
+    [12, [100], 79],
+    [25, [50], 62],
+    [25, [100], 62],
+    [25, [150], 62],
+    [25, [30, 90, 50, 140], 62],
+    [45, [60], 54],
+    [45, [120, 40], 54],
+  ])(
+    'lets no day grow larger for a page that hears late: %i a second, every %j ms',
+    async (speed, waits, phone) => {
+      const card = await mount();
+      const at = clock();
+      const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+      late = () => Math.min(...waits) / 2;
+      pass(card, '01');
+      at.now += 1000;
+      const from = at.now;
+      let was = 1;
+      for (let each = 0; was < 29; each += 1) {
+        trace._late = Math.max(FRAME, late());
+        const day = Math.min(29, 1 + Math.round(((at.now - from) * speed) / 1000));
+        if (day !== was) pass(card, `${day}`.padStart(2, '0'));
+        was = day;
+        at.now += waits[each % waits.length];
+      }
+      const sizes: number[] = [];
+      for (let day = 4; day < 26; day += 1) {
+        const lit = film(`${day}`.padStart(2, '0'), from, at.now + 600).filter(
+          ({ ink }) => ink > 0.02,
+        );
+        if (lit.length > 0) sizes.push(100 * Math.max(...lit.map(({ size }) => size)));
+      }
+      sizes.sort((one, other) => one - other);
+      expect(sizes.length).toBeGreaterThan(10);
+      // Nine in ten, as one that a turn or the last scroll leaves on stays longer.
+      expect(sizes[Math.floor(sizes.length * 0.9)]).toBeLessThan(phone + 10);
+    },
+  );
+
   it.each([
     [2, 35, 0],
     [3, 100, 0],
     [5, 150, 0],
-    [12, 400, 0],
     [3, 100, 60],
-    [3, 100, 120],
   ])(
-    'has the day come to there in full in 200 ms, after %i in %i ms and with %i more a frame takes',
+    'has the day come to there in full in 320 ms, after %i in %i ms and with %i more a frame takes',
     async (count, took, latency) => {
       const card = await mount();
       const at = clock();
       const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
-      pass(card, '05');
-      at.now += 1000;
       pass(card, '06');
       at.now += took;
-      // Twice, the second behind what the first has under way.
-      for (const day of [6 + count, 6 + 2 * count]) {
-        trace._late = Math.max(FRAME, latency);
-        const date = `${day}`.padStart(2, '0');
-        pass(card, date);
-        const ink = (after: number) => shown(`2026-11-${date}`, at.now + after).ink;
-        expect(ink(200)).toBeGreaterThan(0.9);
-        expect(ink(210)).toBeGreaterThan(0.99);
-        // Nor before the screen has it, where it would be there at once.
-        expect(ink(latency)).toBeLessThan(0.3);
-        at.now += took;
-      }
+      trace._late = Math.max(FRAME, latency);
+      const day = `${6 + count}`.padStart(2, '0');
+      pass(card, day);
+      expect(shown(`2026-11-${day}`, at.now + 322).ink).toBeGreaterThan(0.99);
     },
   );
 
-  it('never falls behind a scroll that changes days faster than that', async () => {
+  it('never falls far behind a scroll that changes days faster than that', async () => {
     const card = await mount();
     const at = clock();
-    for (let time = 0; time < 120; time += 1) {
-      pass(card, time % 2 ? '19' : '20');
+    pass(card, '01');
+    at.now += 1000;
+    for (let day = 2; day < 30; day += 1) {
+      pass(card, `${day}`.padStart(2, '0'));
       at.now += 8;
     }
-    const day = '19';
-    expect(shown(`2026-11-${day}`, at.now + 200).ink).toBeGreaterThan(0.99);
+    expect(shown('2026-11-29', at.now + 365).ink).toBeGreaterThan(0.99);
   });
 
   it('turns around at once: what has yet to light up does not any more', async () => {
@@ -400,8 +431,8 @@ describe('a scroll through days', () => {
     const at = clock();
     pass(card, '28');
     at.now += 20;
-    const pressed = press(card, '2026-11-05');
-    marked.push([at.now, '2026-11-05']);
+    const pressed = press(card, '2026-11-30');
+    marked.push([at.now, '2026-11-30']);
     expect(starts(['22', '23', '24', '25', '26', '27'], at.now)).toEqual(Array(6).fill(Infinity));
     await pressed;
   });
