@@ -1268,15 +1268,18 @@ export class MonthDays {
     return ends[index] - tops[index] > this.box!.clientHeight + 1;
   }
 
-  /** What is on a day, row by row: a line of a Summary holds an entry or more. */
+  /** What is on a day, row by row, where the list has it: a line of a Summary holds an entry or more. */
   private _rowsOf(box: HTMLElement, index: number): Row[] {
     const table = this._sections(box)[index]?.lastElementChild;
     if (!(table instanceof HTMLTableElement)) return [];
     const entries = [...table.querySelectorAll('.summary-line > *')];
     const rows = [...table.rows].filter((row) => !row.matches('.event-gap-row'));
     const span = spansIn(box);
+    // A turn under way has the day somewhere else, and its rows with it.
+    const away = span(table).from - this._laid!.bodies[index];
+    const by = Math.abs(away) < 1 ? 0 : away;
     return (entries.length > 0 ? entries : rows)
-      .map((row) => ({ ...span(row), row }))
+      .map((row) => ({ row, from: span(row).from - by, to: span(row).to - by }))
       .filter(({ from, to }) => to > from);
   }
 

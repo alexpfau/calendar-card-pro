@@ -273,6 +273,30 @@ describe('a List in a height it is given', () => {
     expect(seen[5]['2026-06-17']).toBeGreaterThanOrEqual(0);
   });
 
+  it('goes through it alike by presses so quick that each finds the last one under way', async () => {
+    many = (date) => (date === '2026-06-18' ? 14 : 1);
+    const ends = async (apart: number) => {
+      recordArrivals();
+      const card = await mount();
+      await come(card);
+      const seen: Array<Record<string, number>> = [];
+      for (const segment of [2, 0] as const) {
+        const arrow = root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[segment];
+        for (let press = 0; press < 2; press += 1) {
+          arrow.click();
+          await settle(card, apart);
+        }
+        await settle(card, LANDED);
+        seen.push(inView(card));
+      }
+      return seen;
+    };
+    const slow = await ends(LANDED);
+    expect(Object.keys(slow[0])[0]).toBe('2026-06-18');
+    expect(slow[0]['2026-06-18']).toBeLessThan(0);
+    expect(await ends(90)).toEqual(slow);
+  });
+
   it('keeps the row that was read as a day is opened and left', async () => {
     many = () => 6;
     const card = await mount();

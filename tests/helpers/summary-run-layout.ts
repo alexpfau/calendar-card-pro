@@ -119,7 +119,9 @@ export function layOut(): () => void {
       const tall = size.row || size.line;
       const rows = size.row > 0 ? [...part!.querySelectorAll('.day-table tr')] : entriesIn(part!);
       const row = rows.findIndex((each) => each.contains(this));
-      const top = topOf(part!) - area.scrollTop + Math.max(0, row) * tall;
+      // A turn under way has it somewhere on its way, and the rows in it.
+      const moved = (part as HTMLElement).style.willChange === 'transform' ? 90 : 0;
+      const top = topOf(part!) + moved - area.scrollTop + Math.max(0, row) * tall;
       return new DOMRect(0, top, size.width, row < 0 ? heightOf(part!) - size.gap : tall);
     },
   });
