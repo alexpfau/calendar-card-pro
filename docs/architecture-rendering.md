@@ -1077,6 +1077,9 @@ state on the card and nowhere else.
     its day marked from the touch on (`WeekSlide._markOf`), and the new day is drawn two pictures later, whatever
     draws the card before (`GridRun._holds`). One more draw of the row held the week for about 100 ms on a full
     dashboard, as Lit writes every inline style of its dates anew.
+  - **While a finger pulls the next week in, the day waits** (`GridRunHost.weekIsPulled`), and goes to the last one alone.
+    Drawn in between, it held up the pull, for a day on its way out already. A finger that moves nothing lets it be drawn, and
+    one that comes down as the weeks arrive has them as they are, without the row being drawn in between.
   - **A day that goes over the week's edge**, by a finger, a wheel or an arrow, takes the week along, as far and as fast by its
     own width. One that comes in with no slide of its own has the week slide in beside it (`arrives`).
   - **A click after such a swipe** opens no date, nor does one that only stopped the week.

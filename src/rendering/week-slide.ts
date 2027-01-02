@@ -20,6 +20,9 @@ import * as Paging from '../utils/paging';
 /** How long a week takes to where a finger left it for, in milliseconds. */
 const WEEK_MS = 300;
 
+/** How long a finger that has yet to move anything may be about to, in milliseconds: a busy page hears it late. */
+const RESTS = 150;
+
 /** A week drawn to slide past. */
 export interface WeekPage {
   /** Its number, and how many weeks after the one in view at rest it stands. */
@@ -84,6 +87,8 @@ export class WeekSlide {
   private _was: number | null = null;
   /** Whether a finger is on it, and until when a click is one's that moved the week, or stopped it. */
   private _isTouched = false;
+  /** From when on that finger is taken to rest. */
+  private _rests = 0;
   private _refuses = 0;
   /** The row they slide in. */
   private _row: HTMLElement | null = null;
@@ -91,6 +96,10 @@ export class WeekSlide {
 
   private readonly _track: GridTrack = new GridTrack({
     parts: (row) => [...row.querySelectorAll<HTMLElement>('.week-page')],
+    touches: () => {
+      this._isTouched = true;
+      this._rests = performance.now() + RESTS;
+    },
     wheels: () => {
       const isAnew = this._from === null;
       this._from ??= this._track.lands;
@@ -115,6 +124,11 @@ export class WeekSlide {
       swipeTo({ from, down, at, speed, way, step: this._step, count: 1 }, (week, by) => week + by),
     slide: (week, _ms, speed) => this._left(week, speed),
   });
+
+  /** Whether a finger pulls it, or may be about to: one that only rests on it does not. */
+  get isPulled(): boolean {
+    return this._isTouched && performance.now() < this._rests;
+  }
 
   /** Whether the week moves, or a hand is on it. */
   get moves(): boolean {
@@ -166,7 +180,6 @@ export class WeekSlide {
   //---------------------------------------------------------------------------
 
   private _touched(): void {
-    this._isTouched = true;
     this._from ??= this._track.lands;
     // What it stops takes its click, too.
     this._refuses = this._isOn ? Infinity : 0;
@@ -216,6 +229,7 @@ export class WeekSlide {
 
   private _moved(): void {
     this._isLed = false;
+    this._rests = Infinity;
     if (this._isTouched) this._refuses = Infinity;
     // A slide that was over may have been heard of only as the hand moved them.
     this._takes();
@@ -345,7 +359,8 @@ export class WeekSlide {
 
   /** They stand: the row has its dates again as soon as those are of this week. */
   private _rested(): void {
-    if (!this._isOn || this._track.held) return;
+    // A finger that comes down as they arrive has them as they are.
+    if (!this._isOn || this._track.held || this._isTouched) return;
     if (this._setsOffTo !== null && this._setsOffTo !== this._track.goal) return;
     const day = this._host.day();
     const asked = this._host.dayAsked();
