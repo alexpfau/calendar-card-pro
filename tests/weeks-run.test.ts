@@ -806,11 +806,40 @@ describe('weeks that scroll', () => {
       expect(aside()).toEqual([0, false]);
       expect(cells(card, '.month-week:not([aria-hidden]) .month-day').map(keyOf)).toContain(day);
     }
-    // One turn after another has nothing of the first left over.
-    await goes('2028-02-16', 60);
+    // Another one on the way goes on: what left stays where it is seen, and what came follows it out.
+    await goes('2028-02-16', 100);
+    const track = card.shadowRoot!.querySelector<HTMLElement>('.month-track')!;
+    const left = track.querySelector<HTMLElement>('.month-gone')!;
+    const seenAt = () => Math.round(Number(left.style.top.slice(0, -2)) - track.scrollTop);
+    const was = seenAt();
+    arrived();
+    await goes('2030-06-12', 30);
+    expect(arrived()).toEqual(['month-track-weeks from below', 'month-gone from below']);
+    expect([aside()[0], left.isConnected, seenAt()]).toEqual([2, true, was]);
+    // And back on the way it has.
     await goes('2026-11-18', 3 * REST);
     expect(aside()).toEqual([0, false]);
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
+  });
+
+  it('have their month’s name come in once, as it is asked for, however long they take', async () => {
+    const card = await wide();
+    const text = card.shadowRoot!.querySelector<HTMLElement>('.toolbar-month-text')!;
+    const comes = vi.spyOn(text, 'animate');
+    let answer = () => {};
+    lab.gate = new Promise((resolve) => (answer = resolve));
+    const pages = card._pages as unknown as { goToPickedDate(day: string): void };
+    pages.goToPickedDate('2031-03-12');
+    await settle(card, 16);
+    expect(text.textContent).toContain('March');
+    expect(comes).toHaveBeenCalledTimes(1);
+    answer();
+    lab.gate = null;
+    await settle(card, 3 * REST);
+    expect(cells(card, '.month-week:not([aria-hidden]) .month-day').map(keyOf)).toContain(
+      '2031-03-12',
+    );
+    expect(comes).toHaveBeenCalledTimes(1);
   });
 
   it('slide up after a swipe sideways too, and the arrows go on from there', async () => {

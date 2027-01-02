@@ -2194,11 +2194,11 @@ describe('card stylesheet', () => {
       // Never in a list with the rest: a browser without :has() drops a list whole, and each pinned
       // row's ground with it (Chrome 92 to 104).
       const on = RULES.filter((r) => r.body.includes('--calendar-card-pinned-ground:'));
-      expect(on.map((r) => r.selectors.filter((s) => s.includes(':has(')).map(flat))).toEqual([
-        [],
-        ['.month-under:has(> .month-side .month-days-day[data-pinned]) > .month-foot'],
+      // All of each list, which the split above takes apart inside an :is() as well.
+      const lists = on.map((r) => flat(r.selectors.join(', ')));
+      expect(lists.filter((list) => list.includes(':has('))).toEqual([
+        '.month-under:has(> .month-side .month-days-day:is([data-pinned], [data-turns])) > .month-foot',
       ]);
-      expect(on[1].selectors).toHaveLength(1);
       expect(flat(CSS)).toContain('@supports not selector(:has(a)) { .month-foot {');
     });
 

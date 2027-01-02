@@ -1675,6 +1675,22 @@ describe('the way the days come in', () => {
     expect(at[0]).not.toEqual(at[1]);
   });
 
+  it('is the arrow’s as well from Summary’s “+N more”', async () => {
+    const goes = async (turns: (card: Awaited<ReturnType<typeof mount>>) => unknown) => {
+      const card = await mount({ agenda: { mode: 'summary' } });
+      await come(card);
+      const was = inView(card);
+      await turns(card);
+      await settle(card, LANDED);
+      expect(inView(card)).not.toEqual(was);
+      return inView(card);
+    };
+    const swiped = await goes((card) =>
+      swipeAcross(area(card).querySelector('.summary-more')!, 500, 330),
+    );
+    expect(swiped).toEqual(await goes((card) => turn(card, 2)));
+  });
+
   it('is none for who wants less motion', async () => {
     const arrived = recordArrivals(true);
     const card = await mount();

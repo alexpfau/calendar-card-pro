@@ -658,14 +658,15 @@ export class MonthController {
     else this._host.requestUpdate();
   }
 
-  /** Has another month's name come in from where its weeks did. */
+  /** Has another month's name come in from where its weeks do, as it is asked for and not once they are here. */
   private _slideName(): void {
-    const { named } = this._weeks;
-    const was = this._namedDrawn.day?.getTime();
-    if (named !== null && was !== undefined && named !== was) {
-      slideMonth(this._host.renderRoot(), named > was);
-    }
-    this._namedDrawn.day = named === null ? null : new Date(named);
+    const host = this._host;
+    const top = this.weekOnTop ?? host.pageRange(host.pageRequested()).start;
+    const day = this._weeks.named === null ? null : Paging.weeksMonth(top);
+    const named = day && Zone.at(Zone.year(day), Zone.month(day), 1);
+    const was = this._namedDrawn.day;
+    if (named && was && +named !== +was) slideMonth(host.renderRoot(), named > was);
+    this._namedDrawn.day = named;
   }
 
   /** Puts the scrolling weeks where they stand, after every update that draws the calendar. */

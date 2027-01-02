@@ -31,7 +31,7 @@ import * as Presentation from './presentation';
 import * as PrivateLock from './private-lock';
 import * as TextScale from './text-scale';
 import { type TodoGridInput, todoLeavesOf } from './todo-seam';
-import { stopCardGesture } from './toolbar';
+import { keepsMouse, stopCardGesture } from './toolbar';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import { NO_LANE } from '../config/profiles';
@@ -1380,7 +1380,7 @@ function renderOverflow(
               style=${small}
               aria-label=${more.name}
               .calendarCardHidden=${overflow.hidden}
-              @pointerdown=${stopCardGesture}
+              @pointerdown=${keepsMouse}
               @click=${(ev: MouseEvent) => {
                 stopCardGesture(ev);
                 more.open(ev.currentTarget as HTMLElement);
@@ -2186,7 +2186,7 @@ function renderBandMore(
     type="button"
     style=${styleMap({ gridColumn: String(column), gridRow: String(row), ...against })}
     aria-label=${`${ends && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${lane ? `${lane.name}, ` : ''}${Leaves.dayName(date, language)}`}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${keepsMouse}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
       openDay?.(date, ev.currentTarget as HTMLElement);

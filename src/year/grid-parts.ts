@@ -12,7 +12,7 @@ import type { MonthPlan } from './plan';
 import type { CalendarEventData, Config } from '../config/types';
 import { type EventTapTarget, eventTapTarget } from '../rendering/activation';
 import { monthCellName } from '../rendering/month';
-import { stopCardGesture } from '../rendering/toolbar';
+import { keepsMouse, stopCardGesture } from '../rendering/toolbar';
 import { sayHeld } from '../utils/label-names';
 import { monthHeading } from '../utils/paging';
 import * as Zone from '../utils/zone';
@@ -225,7 +225,7 @@ export function renderMonthName(
       .filter(Boolean)
       .join(separator)}
     .calendarCardYearMonth=${first.getTime()}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${keepsMouse}
     @keydown=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.add(on))}
     @keyup=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.delete(on) && list(on))}
     @click=${
@@ -256,7 +256,7 @@ export function renderUnnamed(
   return html`<span
     class="year-unnamed"
     aria-hidden="true"
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${keepsMouse}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
       // The month's name lists them for a key, so focus comes back there.

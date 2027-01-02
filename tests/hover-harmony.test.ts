@@ -786,8 +786,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
     expect(ownWashes).toHaveLength(3);
     expect(of(`${CELL}::after`)).toEqual([
       ...ROUND.map((d) => ['', d]),
-      // Its colors are the card's own for an event (OWN-COLOR WASHES), from the cell's color.
-      ...ownWashes,
       [HAS, "content: ''"],
       [HAS, 'position: absolute'],
       [HAS, 'z-index: -1'],
@@ -800,6 +798,11 @@ describe('every hover and press, by family (backlog item 558)', () => {
       [HAS, 'transition-property: background-color, box-shadow'],
       [HAS, 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
       [HAS, 'transition-timing-function: linear'],
+    ]);
+    // Its colors are the card's own for an event (OWN-COLOR WASHES), from the cell's color, and on the
+    // cell, where a finger that turned out to swipe takes them back (`interaction/stroke-release.ts`).
+    expect(of(CELL)).toEqual([
+      ...ownWashes,
       [`${HAS} ${NO_COLOR_MIX}`, '--calendar-card-wash-hover: rgba(128, 128, 128, 0.08)'],
       [`${HAS} ${NO_COLOR_MIX}`, '--calendar-card-wash-pressed: rgba(128, 128, 128, 0.16)'],
     ]);
