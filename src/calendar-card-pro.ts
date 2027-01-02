@@ -487,6 +487,45 @@ export function fittedGridDetailLines(
 /** When what a press in Grid holds starts, as a CSS string on what it is drawn into. */
 const CARRIED_TIME = '--calendar-card-grid-carried-time';
 
+/** How large that is drawn, as a share of its own size. */
+const CARRIED_SCALE = '--calendar-card-grid-carried-scale';
+
+/**
+ * Whether a title beside the time a press says has no room for a letter and its ellipsis. By boxes, as
+ * one beside a label stands in its line as text does, which has no width of its own to read.
+ *
+ * @param title - The title
+ * @returns Whether it is cut down to less
+ */
+function isCrowdedOut(title: HTMLElement): boolean {
+  const line = title.parentElement!;
+  const own = title.getBoundingClientRect();
+  const around = line.getBoundingClientRect();
+  const room = Math.min(own.right, around.right) - Math.max(own.left, around.left);
+  const isCut = title.scrollWidth > title.clientWidth || own.width > room + 1;
+  const letters = 1.5 * parseFloat(getComputedStyle(title).fontSize);
+  const scale = line.offsetWidth > 0 ? around.width / line.offsetWidth : 1;
+  return isCut && room < letters * scale;
+}
+
+/**
+ * Draws the time a press says smaller where even alone it is wider than its line.
+ *
+ * @param line - What it stands on, alone
+ * @param sized - What its size is written on
+ * @param scale - The size it has, as a share of its own
+ */
+function fitCarriedTime(line: HTMLElement, sized: HTMLElement, scale: number): void {
+  const room = line.clientWidth;
+  const taken = line.scrollWidth;
+  if (taken <= room) return;
+  const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(line);
+  const start = parseFloat(paddingInlineStart) || 0;
+  const free = room - start - (parseFloat(paddingInlineEnd) || 0);
+  const share = Math.max(0.5, Math.floor((100 * free) / (taken - start)) / 100);
+  sized.style.setProperty(CARRIED_SCALE, String(scale * share));
+}
+
 /**
  * The disclosed grid detail rows, most expendable first, and how each one may be shortened.
  *
@@ -11704,6 +11743,7 @@ class CalendarCardPro extends LitElement {
       this._sayStart(host, holder, shown.times);
       // Home Assistant has taken what it stands for.
       host.toggleAttribute('data-written', shown.writeGeneration !== undefined);
+      this._fitCarriedTodo(host);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
@@ -11751,7 +11791,7 @@ class CalendarCardPro extends LitElement {
       // The time takes the size the title was fitted at.
       const title = block.querySelector<HTMLElement>('.summary');
       block.style.setProperty(
-        '--calendar-card-grid-carried-scale',
+        CARRIED_SCALE,
         title?.style.getPropertyValue('--calendar-card-grid-title-scale') || '1',
       );
       block.dataset.untimed = '';
@@ -11759,11 +11799,34 @@ class CalendarCardPro extends LitElement {
     // A title left no room for a letter and its ellipsis gives way whole.
     const alone = late.filter((block) => {
       const title = block.querySelector<HTMLElement>('.event-title');
-      if (!title) return false;
-      const room = title.clientWidth;
-      return title.scrollWidth > room && room < 1.5 * parseFloat(getComputedStyle(title).fontSize);
+      return title !== null && isCrowdedOut(title);
     });
     for (const block of alone) block.dataset.untimed = 'alone';
+    for (const block of alone) {
+      const line = block.querySelector<HTMLElement>('.summary-row');
+      if (!line || line.scrollWidth <= line.clientWidth) continue;
+      block.dataset.untimed = 'alone bare';
+      fitCarriedTime(line, block, Number.parseFloat(block.style.getPropertyValue(CARRIED_SCALE)));
+    }
+  }
+
+  /**
+   * The same for a to-do's marker, whose time always stands after its title: too narrow for both, it
+   * keeps its ring and the time, then the time alone, then that smaller.
+   *
+   * @param host - What it is drawn into
+   */
+  private _fitCarriedTodo(host: HTMLElement): void {
+    const marker = host.querySelector<HTMLElement>('.todo-grid-marker.grid-carried');
+    const title = marker?.querySelector<HTMLElement>('.todo-grid-title');
+    if (!marker || !title) return;
+    marker.removeAttribute('data-untimed');
+    marker.style.removeProperty(CARRIED_SCALE);
+    if (!isCrowdedOut(title)) return;
+    marker.dataset.untimed = 'alone';
+    if (marker.scrollWidth <= marker.clientWidth) return;
+    marker.dataset.untimed = 'alone bare';
+    fitCarriedTime(marker, marker, 1);
   }
 
   /**

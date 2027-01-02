@@ -752,6 +752,17 @@ const RUNTIME_STATES: Array<{
     },
   },
   {
+    name: 'grid block whose text starts under a to-do’s circle',
+    applies: (view) => view === 'grid',
+    apply: (root) => {
+      for (const block of root.querySelectorAll('.grid-event-disclosure')) {
+        const lead = document.createElement('div');
+        lead.className = 'grid-event-lead';
+        block.prepend(lead);
+      }
+    },
+  },
+  {
     name: 'grid block held by a press, without a time row',
     applies: (view) => view === 'grid',
     apply: (root) => {

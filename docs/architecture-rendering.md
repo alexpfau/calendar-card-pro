@@ -283,7 +283,9 @@ arrives, takes the renderer's own path, untouched.
   an event as long as it is tall, and the card hands back each one's place, or the `+N` strip that
   counts it (`TodoGridInput.spots`). In the cascade a marker hosts nothing and ends where the next
   block beside it starts (`CascadeOptions.onTop`), since it is drawn in a layer over the blocks; one
-  over an event gets that layer's ground from the card (`renderMarkGround`). A short event is laid
+  over an event gets that layer's ground from the card (`renderMarkGround`). Where sharing the width
+  would leave an event too little for its title, the events are laid out without the to-dos, which lie
+  over their end as circles, and the events' text keeps clear of those (`circledLayout`). A short event is laid
   out as tall as its floor draws it where that meets a marker, and as long as it lasts elsewhere, so
   a day without to-dos is laid out as on a card without lists. Heights are pixels and the layout is
   in minutes, so `measure` in `todos/grid.ts` reads a marker's height at each list's scale, an hour

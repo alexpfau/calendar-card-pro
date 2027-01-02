@@ -613,8 +613,11 @@ underneath the other.
   from the same calendar stay apart.
 - A [to-do](/features/todos#on-calendar-days) with a time is laid out like an event as tall as its
   line: beside one that starts with it, on top of one it falls well inside, and side by side with
-  another to-do at the same time. In a column too narrow for its title it shows its circle alone,
-  and a press opens it as ever.
+  another to-do at the same time.
+- Where a day or a lane is too narrow for both, the event keeps its place and its title, and the
+  to-do shows its circle alone at the event's end. Once the title has no room beside the circle, it
+  starts under it, or, in an event no taller, takes the avatar's room. A press on the circle opens
+  the to-do as ever.
 - A reminder or a very short event is drawn taller than it lasts, so on a compressed axis an
   event starting soon after it, without overlapping it, can still cover its lower edge. This
   happens in either layout; a larger [`hour_height`](#how-tall-an-hour-is) helps.

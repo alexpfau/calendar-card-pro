@@ -277,7 +277,8 @@ function parseRules(media: 'screen' | 'forced'): Array<{ selector: string; body:
       ? sheet.slice(sheet.indexOf('{', start) + 1, end - 1)
       : sheet.slice(0, start) + sheet.slice(end);
   return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) =>
-    selectors.split(',').map((selector) => ({ selector: selector.trim(), body })),
+    // At the commas between selectors, none of those inside one's brackets.
+    selectors.split(/,(?![^()]*\))/).map((selector) => ({ selector: selector.trim(), body })),
   );
 }
 

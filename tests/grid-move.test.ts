@@ -341,8 +341,13 @@ describe('moving an event in a grid by drag', () => {
       return { length: this.matches('.time-actual') ? rows : 1 } as DOMRectList;
     });
     let room = 90;
+    let line = 200;
     const title = (property: string, width: () => number) =>
-      vi.spyOn(HTMLElement.prototype, property as never, 'get').mockImplementation(width as never);
+      vi.spyOn(HTMLElement.prototype, property as never, 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.event-title') ? width() : line;
+      } as never);
     const refit = () =>
       (
         card as unknown as { _applyGridDisclosureSafety(blocks: HTMLElement[]): void }
@@ -355,7 +360,15 @@ describe('moving an event in a grid by drag', () => {
     expect(said()).toBe('"14:15"');
     pointer(dentist, 'pointermove', X(1), Y(16, 37));
     expect(said()).toBe('"16:00"');
-    const widths = [title('clientWidth', () => room), title('scrollWidth', () => 90)];
+    const widths: Array<{ mockRestore(): void }> = [
+      title('clientWidth', () => room),
+      title('scrollWidth', () => 90),
+    ];
+    const boxes = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(0, 0, this.matches('.event-title') ? room : line, 20);
+      });
     refit();
     expect(untimed()).toBeUndefined();
     rows = 0;
@@ -365,9 +378,25 @@ describe('moving an event in a grid by drag', () => {
     room = 4;
     refit();
     expect(untimed()).toBe('alone');
+    // No room even for the time: the bar goes too, then it is drawn smaller.
+    widths.push(
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.summary-row') ? 50 : 90;
+      }),
+    );
+    line = 40;
+    refit();
+    expect(untimed()).toBe('alone bare');
+    expect(
+      all(card, '.grid-new-event > .grid-event')[0].style.getPropertyValue(
+        '--calendar-card-grid-carried-scale',
+      ),
+    ).toBe('0.8');
     // The blocks the grid draws itself are never marked.
     expect(all(card, '[data-untimed]')).toHaveLength(1);
-    for (const spy of [rects, ...widths]) spy.mockRestore();
+    for (const spy of [rects, boxes, ...widths]) spy.mockRestore();
   });
 
   it('moves on a card that leaves the event tap at its default, which opens the popover', async () => {

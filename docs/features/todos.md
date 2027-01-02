@@ -359,7 +359,8 @@ todos:
   as tall as the band's banners so the band keeps its height, and one with a time at that time,
   lined up with an event starting then. It shares the width with events and other to-dos at that
   time [as events do](/features/grid-view#overlapping-events), within its lane on a card with
-  lanes. What more than `max_simultaneous_events` leaves out is counted in the narrow **+N** strip
+  lanes, and shows its circle alone where a narrow day or lane leaves an event's title no room
+  beside it. What more than `max_simultaneous_events` leaves out is counted in the narrow **+N** strip
   beside them, which opens the day's panel. A to-do outside the hours Grid shows, or one with a
   date alone the band has no row for, is counted in the day's **+N more** in the all-day band, with
   the all-day events it has no row for, and opens the panel too; it takes the lowest row the day

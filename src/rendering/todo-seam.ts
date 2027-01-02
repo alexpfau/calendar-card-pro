@@ -148,6 +148,8 @@ export interface TodoGridMarks {
   readonly minutesPerPx: number;
   /** An hour rule's thickness in pixels, which what starts on a rule is drawn below. */
   readonly rulePx: number;
+  /** How wide a day is drawn, in pixels; infinite until it is measured. */
+  readonly dayPx: number;
 }
 
 /** Where Grid's layout put a timed to-do. */

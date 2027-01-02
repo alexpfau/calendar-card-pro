@@ -74,12 +74,14 @@ interface Scale {
   readonly minutesPerPx: number;
   /** An hour rule's thickness in pixels. */
   readonly rulePx: number;
+  /** How wide a day is drawn, in whole pixels. */
+  readonly dayPx: number;
   /** A marker's height in pixels, by its list's scale. */
   readonly heights: ReadonlyMap<number, number>;
 }
 
-/** The defaults' scale, until the page is measured: an hour of 48 px and a rule of one. */
-const ASSUMED: Scale = { minutesPerPx: 60 / 48, rulePx: 1, heights: new Map() };
+/** The defaults' scale, until the page is measured: an hour of 48 px, a rule of one and a wide day. */
+const ASSUMED: Scale = { minutesPerPx: 60 / 48, rulePx: 1, dayPx: Infinity, heights: new Map() };
 
 /** The most a pixel reading may differ and be taken for the same. */
 const SAME_PX = 0.05;
@@ -220,10 +222,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   const marks = (days: TodoGridInput['days'], hours: TodoGridHours): TodoGridMarks => {
     const drawn = days as ReadonlyArray<CalendarDay | undefined>;
-    const { minutesPerPx, rulePx } = scaleOf(drawn.find(Boolean)?.session);
+    const { minutesPerPx, rulePx, dayPx } = scaleOf(drawn.find(Boolean)?.session);
     return {
       minutesPerPx,
       rulePx,
+      dayPx,
       days: drawn.map((day) => {
         const slotted = day ? timedOf(day.session, day, hours).slotted : [];
         return day && slotted.length
@@ -774,7 +777,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // each list's scale, and how many minutes that is, where the hours stretch or shrink.
     const boxes = [...root.querySelectorAll<HTMLElement>('.todo-grid-probe-box')];
     const body = container.querySelector<HTMLElement>(':scope > .grid-day-body');
-    const hours = body ? laid(body.getBoundingClientRect()).height : 0;
+    const plane = body && laid(body.getBoundingClientRect());
+    const hours = plane?.height ?? 0;
     if (body && boxes.length > 0 && hours > 0) {
       watched.push(body, ...root.querySelectorAll(PROBES));
       const tall = (element: Element) => laid(element.getBoundingClientRect()).height;
@@ -782,6 +786,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const scaleNow: Scale = {
         minutesPerPx: (input.endMin - input.startMin) / hours,
         rulePx: rule ? tall(rule) : 0,
+        dayPx: Math.round(plane!.width),
         heights: new Map(boxes.map((box) => [Number(box.dataset.scale), tall(box)])),
       };
       if (!sameScale(state.scale, scaleNow, hours)) {
@@ -864,6 +869,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const sameScale = (was: Scale, now: Scale, hours: number) =>
     Math.abs(was.minutesPerPx / now.minutesPerPx - 1) * hours < SAME_PX &&
     Math.abs(was.rulePx - now.rulePx) < SAME_PX &&
+    was.dayPx === now.dayPx &&
     [...now.heights].every(
       ([scale, height]) =>
         Math.abs((was.heights.get(scale) ?? markerHeight(ASSUMED_FONT_PX * scale)) - height) <

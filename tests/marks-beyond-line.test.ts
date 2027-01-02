@@ -401,6 +401,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
     'the scroller again, taking a list’s lanes sideways, whose rows keep their own padding',
   'ha-card.days-scroll .content-container':
     'the scroller again, taking crammed day columns sideways, whose days keep their own padding',
+  '.grid-event-lead': 'an avatar or a label beside a to-do’s circle, which no glyph leads',
   '.toolbar-month-reserve': 'invisible copies of the month, which keep its room in the row',
   '.toolbar-month-measure': 'invisible copies of the month, which the card measures',
   '.toolbar-month-text': [OUTSIDE_TEXT],

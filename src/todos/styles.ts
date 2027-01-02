@@ -7042,20 +7042,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
     }
 
-    /* One a drag carries, too narrow for its title and its time: its ring and the time. */
-    @container calendar-card-todo-marker (max-width: 5.5em) {
-      .todo-grid-marker.grid-carried {
-        gap: 2px;
-        padding-inline: 2px;
-      }
+    /* One a drag carries, too narrow for its title and its time (_fitCarriedTodo in the card): its
+       ring and the time, and where the ring takes the time's room, the time alone. */
+    .todo-grid-marker.grid-carried[data-untimed] {
+      justify-content: flex-start;
+      gap: 2px;
+      padding-inline: 2px;
+    }
 
-      .todo-grid-marker.grid-carried > :is(.todo-grid-title, .todo-grid-label, .todo-priority) {
-        display: none;
-      }
-
-      .todo-grid-marker.grid-carried::after {
-        content: var(--calendar-card-grid-carried-time);
-      }
+    .todo-grid-marker.grid-carried[data-untimed]
+      > :is(.todo-grid-title, .todo-grid-label, .todo-priority),
+    .todo-grid-marker.grid-carried[data-untimed~='bare'] > .todo-line-ring {
+      display: none;
     }
 
     /* The to-do an open add form is adding, drawn as it will be: no press lands on it, as none
