@@ -174,8 +174,9 @@ describe('a finger that comes down while they are on their way', () => {
     await card.settle(6 * FRAME);
     const { _track: track } = card.card._gridRun;
     expect(track.glides).toBe(true);
-    expect(track.span[0]).toBeGreaterThan(0.3);
-    expect(track.span[0]).toBeLessThan(1);
+    const at = track._base + track._shift / track._step;
+    expect(at).toBeGreaterThan(0.35);
+    expect(at).toBeLessThan(1);
     return { card, body, track };
   };
 
@@ -235,6 +236,28 @@ describe('a finger that comes down while they are on their way', () => {
     expect(plays).not.toHaveBeenCalled();
     await card.settle(DONE);
     expect(seen(card)).toEqual([name(4)]);
+  });
+
+  it('leaves the strip where it is laid for as long as they slide, whatever is drawn', async () => {
+    const { card, track } = await onTheirWay();
+    const grid = card.card.shadowRoot.querySelector('.grid-container') as HTMLElement;
+    const laid = (): string => grid.style.getPropertyValue('margin-inline-start');
+    const was = laid();
+    const draws = vi.spyOn(card.card, 'render');
+    for (let swipes = 0; swipes < 4; swipes += 1) {
+      const finger = new Finger(card);
+      await finger.goes(90, 3);
+      finger.lifts();
+      for (let frame = 0; frame < 4; frame += 1) {
+        await card.settle(FRAME);
+        expect(track._slide).not.toBeNull();
+        expect(laid()).toBe(was);
+      }
+    }
+    expect(draws).toHaveBeenCalled();
+    await card.settle(DONE);
+    expect(laid()).not.toBe(was);
+    expect(seen(card)).toEqual([name(5)]);
   });
 
   it('bends their way no sooner than the page is heard to show it, and goes on the old one until then', async () => {

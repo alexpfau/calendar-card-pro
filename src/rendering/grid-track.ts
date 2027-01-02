@@ -301,10 +301,15 @@ export class GridTrack {
    * Lays the strip for the day they come to, before it is drawn, where that is so many days away or more: a
    * wheel and swipe after swipe go on without an end, past all the strip has room for.
    *
+   * Not while they slide, where it can wait: Safari before 27 has the layout on the screen a frame of the
+   * page's before the motion that goes with it, and the days would stand elsewhere for that long.
+   *
    * @param days - How many
+   * @param isDue - Whether it can't wait
    */
-  rebase(days: number): void {
+  rebase(days: number, isDue: boolean): void {
     if (Math.abs(this._px) < days * this._step || this._step === 0) return;
+    if (this._slide && !isDue) return;
     const by = Math.round(this._px / this._step);
     const px = by * this._step;
     this._base += by;

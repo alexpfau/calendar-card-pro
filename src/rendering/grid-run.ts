@@ -432,8 +432,12 @@ export class GridRun {
 
     const [from, until] = (this._drawn = this._toDraw());
     if (this._leads !== null) this._track.put(this._leads);
+    const { base } = this._track;
     if (from < this._from || until > this._from + this._columns) {
-      this._from = from - Math.floor((this._columns - (until - from)) / 2);
+      // With the day the strip is laid for among them where there is room, so that it may stay as it is.
+      const all = joined([from, until], [base, base + this._count]);
+      const [first, last] = all[1] - all[0] > this._columns ? [from, until] : all;
+      this._from = first - Math.floor((this._columns - (last - first)) / 2);
     }
     const config = this._limited(limited);
     const held = this._heldOf(from, until);
@@ -454,8 +458,8 @@ export class GridRun {
     const { axis, gap } = this._room;
     const step = this._step;
     // The axis is held by the strip, and would go with its first column were that laid after the area's start.
-    const { base } = this._track;
-    this._track.rebase(base < from || base + this._count > until ? 1 : this._count);
+    const isOut = base < this._from || base + this._count > this._from + this._columns;
+    this._track.rebase(isOut ? 1 : this._count, isOut);
     this._rows.comes = this._track.glides;
     this._strip = {
       isRtl: this._host.cardRightToLeft(),
