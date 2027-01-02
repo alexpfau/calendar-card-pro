@@ -83,6 +83,12 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   down, and no script ends it, so an event would stay lit through the page it turns. Once the finger has moved
   `UI.POINTER_MOVE_TOLERANCE`, or the browser scrolls, the item draws its press in no color until the next press or key
   (`interaction/stroke-release.ts`).
+- **A lift may never come.** Safari takes a finger away without `pointerup` or `pointercancel`, as where a long press
+  began to select text, and the card answers one press at a time. The next press tells: a pointer is its kind's first only
+  while no other of it is down, and a touch names every finger there is. Whatever else was down then is sent the cancel it
+  never got, before the new press gets anywhere (`interaction/lost-lift.ts`, one watcher for the page). Safari sends
+  the lost finger's `touchend` right before the next comes down, and calls that one a second finger all the same, so the
+  watcher has its events say that it is the first.
 - **A swipe may begin on a button that stands for events or days,** as "+N more", a pill of Year or a month's name
   there (`Activation.STANDS_FOR_MORE`). Such a button keeps a mouse's press to itself and not a finger's
   (`keepsMouse`), so the stroke turns the page and a tap still opens what it opens.
