@@ -193,7 +193,7 @@ function month(card: CardUnderTest): {
   return {
     heading: text(root(card).querySelector('.toolbar-month-text')),
     rows: [cellDay(cells[0]), cellDay(cells[cells.length - 1])],
-    weeks: root(card).querySelectorAll('.month-container > .month-week').length,
+    weeks: root(card).querySelectorAll('.month-container .month-week').length,
     home: homeButton(card).getAttribute('aria-label') ?? '',
   };
 }
@@ -476,7 +476,7 @@ describe('the narrow form', () => {
   it('draws the weeks asked for, dims none, and lists today at home', async () => {
     const card = await mount({}, 360);
     expect(root(card).querySelector('.month-narrow')).not.toBeNull();
-    expect(root(card).querySelectorAll('.month-narrow > .month-week')).toHaveLength(4);
+    expect(root(card).querySelectorAll('.month-narrow .month-week')).toHaveLength(4);
     expect(root(card).querySelectorAll('.month-narrow .month-day.other-month')).toHaveLength(0);
     expect(listed(card)).toContain('November 18');
   });

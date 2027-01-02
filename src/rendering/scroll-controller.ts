@@ -7,7 +7,7 @@
 import { FADE, type FadePins, drawnScale, groundFor, measureEdges } from './edge-fade';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { computedPx, ownSize } from '../utils/content-box';
+import { boxesIn, computedPx, ownSize } from '../utils/content-box';
 import { deepActiveElement } from '../utils/focus';
 import * as HeadPin from '../utils/head-pin';
 import * as Helpers from '../utils/helpers';
@@ -839,7 +839,7 @@ export class ScrollController {
    * @param area - The area to watch, or null to watch nothing
    */
   private _watchArea(area: HTMLElement | null): void {
-    const targets = area ? [area, ...area.children] : [];
+    const targets = area ? [area, ...boxesIn(area)] : [];
     const watched = this._areaWatched;
     if (targets.length === watched.length && targets.every((each, at) => each === watched[at])) {
       return;

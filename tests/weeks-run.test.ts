@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { recordArrivals } from './helpers/arrivals';
+import { movedBy, recordArrivals } from './helpers/arrivals';
 import { watchDraws } from './helpers/draws';
 import {
   $,
@@ -755,22 +755,22 @@ describe('weeks that scroll', () => {
     /** How far the weeks slid last. */
     const by = () => {
       const at = slid.mock.contexts.lastIndexOf($(card, '.month-track-weeks'));
-      return (slid.mock.calls[at][0] as Keyframe[])[0].transform;
+      return movedBy(slid.mock.calls[at][0] as Keyframe[]).by;
     };
     const card = await wide();
     await turn(card, 'next');
     expect(arrived()).toEqual(['month-track-weeks from below']);
     // All of the way, with what is seen of the week before; and as far back, from no such week.
-    expect(by()).toBe('translateY(392px)');
+    expect(by()).toBe(392);
     await turn(card, 'home');
-    expect([arrived(), by()]).toEqual([['month-track-weeks from above'], 'translateY(-392px)']);
+    expect([arrived(), by()]).toEqual([['month-track-weeks from above'], -392]);
     await turn(card, 'previous');
-    expect([arrived(), by()]).toEqual([['month-track-weeks from above'], 'translateY(-408px)']);
+    expect([arrived(), by()]).toEqual([['month-track-weeks from above'], -408]);
     await turn(card, 'previous');
     arrived();
     await turn(card, 'home');
-    // From farther away over the last week alone.
-    expect([arrived(), by()]).toEqual([['month-track-weeks from below'], 'translateY(100px)']);
+    // Two pages as well.
+    expect([arrived(), by()]).toEqual([['month-track-weeks from below'], 808]);
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
     // A hand still has them.
     await scroll(card, 200, 0);
@@ -779,11 +779,12 @@ describe('weeks that scroll', () => {
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
   });
 
-  it('come in from the finger’s side after a swipe, and the arrows go on from there', async () => {
+  it('slide up after a swipe sideways too, and the arrows go on from there', async () => {
     const arrived = recordArrivals();
     const card = await wide();
     await swipeOn(card);
-    expect(arrived().slice(-1)).toEqual(['content-container from right']);
+    // Up as by the arrows, and nothing sideways.
+    expect(arrived()).toEqual(['month-track-weeks from below']);
     expect(shown(card)).toEqual(['2026-12-14', '2027-01-10', 8]);
     await turn(card, 'next');
     expect(arrived()).toEqual(['month-track-weeks from below']);
@@ -793,18 +794,42 @@ describe('weeks that scroll', () => {
   it('are there at once for who wants less motion', async () => {
     const arrived = recordArrivals(true);
     const card = await wide();
+    const drawn = card.shadowRoot!.querySelectorAll('.month-week').length;
     for (const to of ['next', 'next', 'home', 'previous'] as const) await turn(card, to, 0);
     expect(arrived()).toEqual([]);
+    // And none of the weeks it passed stay drawn.
+    expect(card.shadowRoot!.querySelectorAll('.month-week')).toHaveLength(drawn);
     expect(shown(card)).toEqual(['2026-10-19', '2026-11-15', 8]);
   });
 
-  it('turn sideways where they don’t scroll', async () => {
+  it('turn up and down where they don’t scroll', async () => {
     const arrived = recordArrivals();
     const card = await wide({ scroll: 'off' });
     await turn(card, 'next');
-    expect(arrived()).toEqual(['content-container from right']);
+    // What comes and what goes, as one.
+    expect(arrived()).toEqual(['month-sheet from below', 'month-gone from below']);
     await turn(card, 'home');
-    expect(arrived()).toEqual(['content-container from left']);
+    expect(arrived()).toEqual(['month-sheet from above', 'month-gone from above']);
+  });
+
+  it('are there at once where they don’t scroll, before a page’s events are, and the next is asked for ahead', async () => {
+    const card = await wide({ scroll: 'off' });
+    const named = (at = 0) =>
+      card.shadowRoot!.querySelectorAll('.month-week .month-day')[at].getAttribute('aria-label');
+    let open = () => {};
+    lab.gate = new Promise((resolve) => (open = resolve));
+    await turn(card, 'next', 0);
+    // None is said to be free yet.
+    expect(named()).toBe('Monday, December 14, 2026');
+    open();
+    lab.gate = null;
+    await settle(card, 1500);
+    expect(named()).toBe('Monday, December 14, 2026, 1 event, Swim 2026-12-14');
+    const asked = lab.asked.length;
+    lab.gate = new Promise(() => {});
+    await turn(card, 'next', 0);
+    expect(named()).toBe('Monday, January 11, 2027, 1 event, Swim 2027-01-11');
+    expect(lab.asked).toHaveLength(asked);
   });
 
   it('go on a week at a time with the arrow keys, and a page with Page Down', async () => {

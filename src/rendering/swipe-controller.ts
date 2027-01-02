@@ -167,8 +167,10 @@ export interface SwipeHost {
   gridSlides(): boolean;
   /** Turns to the next page or the one before; whether it turned. */
   turnPage(direction: -1 | 1): boolean;
-  /** Whether a month turns by sliding up or down, whatever turns it (`MonthController.turnsDown`). */
-  monthTurnsDown(): boolean;
+  /** Whether a month is drawn, which slides up or down by itself whatever turns it (`MonthController`). */
+  monthTurns(): boolean;
+  /** Has the page that way at hand, as a stroke is about to turn there (`PagesController.readAhead`). */
+  readAhead(direction: -1 | 1): void;
   /** Whether a finger up or down on its weeks turns it too (`MonthController.swipesDown`). */
   monthSwipesDown(): boolean;
   /** The days just drawn come in from the side, as the week over a single one does where it is another. */
@@ -186,7 +188,17 @@ export class SwipeController {
    * Whether the active gesture may end as a swipe that pages: a touch or pen press, away from
    * the screen's edges, on a card that swipes (`swipeAvailable`). Decided at pointer-down.
    */
-  pointerSwipeable = false;
+  get pointerSwipeable(): boolean {
+    return this._isSwipeable;
+  }
+  set pointerSwipeable(swipeable: boolean) {
+    this._isSwipeable = swipeable;
+    this._downAt = performance.now();
+    this._readsAhead = false;
+  }
+  private _isSwipeable = false;
+  private _downAt = 0;
+  private _readsAhead = false;
   /**
    * Whether that press began on a month's weeks that a finger up or down turns as well. Decided at
    * pointer-down, and lost for the rest of the stroke once the card stops turning that way.
@@ -416,7 +428,7 @@ export class SwipeController {
    */
   swipeEnded(deltaX: number, deltaY: number, edge: boolean): void {
     // Read before the turn, which may draw another mode.
-    const down = this._host.monthTurnsDown();
+    const down = this._host.monthTurns();
     const direction = this._swipeDirection(deltaX, deltaY);
     // Asked again rather than trusted from pointer-down: the configuration or the layout may
     // have taken swiping away while the finger was down.
@@ -487,6 +499,10 @@ export class SwipeController {
   nudgeSwipe(deltaX: number, deltaY: number): void {
     // Keep a retired nudge until the finger lifts, so another move of the same press can't take
     // ownership back from the transition that interrupted it.
+    if (this._host.monthTurns()) {
+      this._flicks(deltaX, deltaY);
+      return;
+    }
     let nudge = this._swipeNudge;
     if (this._host.isBeingEdited() || (nudge && this.motionOwner.current !== nudge.ticket)) return;
     this._lockAxis(deltaX, deltaY);
@@ -517,6 +533,36 @@ export class SwipeController {
     nudge.offset = offset;
     if (offset !== 0) nudge.axis = axis;
     shift(nudge.element, offset, nudge.axis);
+  }
+
+  /**
+   * Turns a month as soon as a flick is clear, and not again in the same touch. It goes up or down while the
+   * finger goes sideways, so nothing of it follows the finger: a slower one is waited for to lift, and may
+   * still be taken back.
+   */
+  private _flicks(deltaX: number, deltaY: number): void {
+    if (!this.pointerSwipeable) return;
+    const [across, along] = [deltaX, deltaY].map(Math.abs);
+    if (!this._swipesDown && along > across && along > Constants.UI.SWIPE_AXIS_LOCK) {
+      // It scrolls, whatever it does next.
+      this.pointerSwipeable = false;
+      return;
+    }
+    this._lockAxis(deltaX, deltaY);
+    const isAcross = this._swipesDown
+      ? this._strokeAxis === 'X'
+      : across >= Constants.UI.SWIPE_AXIS_LOCK &&
+        across >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * along;
+    // Loaded only once it is no stroke that scrolls.
+    if (!this._readsAhead && (isAcross || this._strokeAxis === 'Y')) {
+      this._readsAhead = true;
+      const isOn = isAcross ? deltaX < 0 !== this._host.cardRightToLeft() : deltaY < 0;
+      this._host.readAhead(isOn ? 1 : -1);
+    }
+    if (performance.now() - this._downAt > Constants.TIMING.FLICK) return;
+    if (this._swipeDirection(deltaX, deltaY) === 0) return;
+    this.pointerSwipeable = false;
+    this.swipeEnded(deltaX, deltaY, false);
   }
 
   /** Springs the days a swipe moved back to where they belong, as its gesture ends. */
@@ -567,7 +613,8 @@ export class SwipeController {
    */
   syncSwipeArrival(): void {
     const arrival = this.swipeArrival;
-    if (!arrival) return;
+    // A month that turns is its own to slide in (`MonthController.syncTurn`).
+    if (!arrival || (arrival.down && this._host.monthTurns())) return;
     // A page the arrows asked for slides in wherever they do, a crammed grid's included.
     if (arrival.step ? this._host.isBeingEdited() : !this._mayTurn(arrival.edge)) {
       this.swipeArrival = null;
@@ -577,13 +624,6 @@ export class SwipeController {
 
     this.swipeArrival = null;
     const root = this._host.renderRoot();
-    // Weeks that scroll slide there by themselves, up or down (`MonthTrack`). The list beside a small
-    // month's fades in place meanwhile: moved as well, it would cost a slow tablet frames.
-    if (arrival.down && root.querySelector('.month-track')) {
-      const list = root.querySelector<HTMLElement>('.month-days');
-      if (list) this._play([list], (part) => arrive(part));
-      return;
-    }
     const element = root.querySelector<HTMLElement>('.content-container');
     if (!element) return;
 

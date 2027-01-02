@@ -34,6 +34,7 @@ interface CardUnderTest extends HTMLElement {
   requestUpdate(): void;
   updateComplete: Promise<boolean>;
   readonly _month: MonthController;
+  readonly _pages: { goToPage(day: Date): void };
   readonly _viewHost: MonthHost;
 }
 
@@ -191,7 +192,8 @@ describe('a page taken over as a reader scrolls into it', () => {
     await loadAhead(card, DECEMBER);
     let answer = () => {};
     held['2026-09-28'] = new Promise((resolve) => (answer = resolve));
-    await press(card, 'previous');
+    card._pages.goToPage(new Date(2026, 9, 1));
+    await settle(card);
     expect(card._viewHost.adoptPage(DECEMBER)).toBe(false);
     answer();
     await settle(card);
@@ -245,11 +247,13 @@ describe('the month a reader is in', () => {
     await settle(card);
     expect(heading(card)).toBe('February 2027');
     await press(card, 'next', false);
-    named.mockReturnValue(null);
-    // The page asked for counts from then on, so a second press before it is drawn adds up.
+    named.mockRestore();
+    // The month turned to is the one read from then on, so a second press before it is drawn adds up.
     await press(card, 'next');
-    expect(card._viewHost.pageRequested()).toBe('2027-04-01');
     expect(heading(card)).toBe('April 2027');
+    await vi.advanceTimersByTimeAsync(TIMING.READING_SETTLED + 50);
+    await settle(card);
+    expect(card._viewHost.pageRequested()).toBe('2027-04-01');
   });
 });
 

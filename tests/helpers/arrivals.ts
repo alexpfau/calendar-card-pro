@@ -2,12 +2,21 @@ import { onTestFinished } from 'vitest';
 
 import { UI } from '../../src/config/constants';
 
-/** How something comes in by its first frame, or null for one that moves and fades nothing. */
+/** Which way something is moved, and how far in all, on or up above 0. */
+export function movedBy(frames: Keyframe[]): { axis?: string; by: number } {
+  const at = (frame?: Keyframe) =>
+    /translate([XY])\((-?[\d.]+)px\)/.exec(String(frame?.transform)) ?? [];
+  const [first, last] = [at(frames[0]), at(frames[frames.length - 1])];
+  const by = Number(first[2] ?? 0) - Number(last[2] ?? 0);
+  return { axis: (first[1] ?? last[1]) as string | undefined, by: Math.round(by * 100) / 100 };
+}
+
+/** How something comes in, or goes, by its frames; null for one that moves and fades nothing. */
 function wayOf(frames: Keyframe[]): string | null {
-  const [, axis, px] = /translate([XY])\((-?[\d.]+)px\)/.exec(String(frames[0]?.transform)) ?? [];
+  const { axis, by } = movedBy(frames);
   if (!axis) return frames[0]?.opacity === UI.ARRIVAL_OPACITY ? 'in place' : null;
-  if (Number(px) === 0) return null;
-  const isBefore = Number(px) < 0;
+  if (by === 0) return null;
+  const isBefore = by < 0;
   if (axis === 'X') return isBefore ? 'from left' : 'from right';
   return isBefore ? 'from above' : 'from below';
 }
@@ -29,10 +38,12 @@ export function recordArrivals(calm = false): () => string[] {
       : media(query);
   Object.defineProperty(Element.prototype, 'animate', {
     configurable: true,
-    value(this: Element, frames: Keyframe[]) {
+    value(this: Element, frames: Keyframe[], { duration }: KeyframeAnimationOptions = {}) {
       const way = wayOf(frames);
       if (way) seen.push(`${this.classList[0]} ${way}`);
-      return { cancel: () => undefined };
+      const motion = { onfinish: null as (() => void) | null, cancel: () => clearTimeout(over) };
+      const over = setTimeout(() => motion.onfinish?.(), Number(duration ?? 0));
+      return motion;
     },
   });
   onTestFinished(() => {

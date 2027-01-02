@@ -385,6 +385,8 @@ export interface DateNavigation {
    */
   homeConfirming?: HomeMark;
   onPrevious: () => void;
+  /** Hears a press begin on one of them, before it turns anything. */
+  onPress?: () => void;
   /** `keyboard` says that a key pressed it, not a pointer. */
   onHome: (keyboard: boolean) => void;
   onNext: () => void;
@@ -1649,7 +1651,10 @@ function renderDateNavigation(nav: DateNavigation): TemplateResult {
     class="date-navigation"
     role="group"
     aria-labelledby="toolbar-range-text"
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${(ev: Event) => {
+      stopCardGesture(ev);
+      nav.onPress?.();
+    }}
     @click=${stopCardGesture}
   >
     ${segment(nav.previousName, UNLOCALIZED_PREVIOUS_NAME, mdiChevronLeft, nav.onPrevious, true, false, nav.ends?.previous, nav.waits?.previous)}

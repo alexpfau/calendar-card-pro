@@ -113,3 +113,17 @@ export function inlineContentWidth(element: HTMLElement): number {
   const style = styleOf(element);
   return element.clientWidth - computedPx(style.paddingLeft) - computedPx(style.paddingRight);
 }
+
+/** What a month's page turns in, which has no box of its own at rest (`rendering/page-turn.ts`). */
+const BOXLESS = '.month-pane, .month-sheet';
+
+/**
+ * What an element lays out directly: its children, those without a box of their own by what is in them.
+ *
+ * @param element - The element
+ * @returns Each of them, in order
+ */
+export const boxesIn = (element: Element): HTMLElement[] =>
+  [...(element.children as HTMLCollectionOf<HTMLElement>)].flatMap((child) =>
+    child.matches(BOXLESS) ? boxesIn(child) : [child],
+  );
