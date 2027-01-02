@@ -572,7 +572,7 @@ export class MonthController {
     const comes = this._run.readAhead(day);
     if ((comes && waits) || !this._setsOut()) {
       // A slide not seen to set off yet would stand for as long as that draw takes.
-      if (this._drawsOn) host.nameMonth();
+      if (this._drawsOn) this._nameTurned();
       else host.requestUpdate();
     }
     return true;
@@ -589,7 +589,7 @@ export class MonthController {
     this._days.turnTo(FormatUtils.getLocalDateKey(day));
     this._mark(day, day);
     if (!this.monthStartsAtWeek) this._dim(day);
-    if (!this._host.nameMonth()) this._host.requestUpdate();
+    if (!this._nameTurned()) this._host.requestUpdate();
     // What another turn on top goes to is drawn once the browser plays the slide: a draw holds up what it hasn't shown.
     this._drawsOn?.();
     this._drawsOn = betweenFrames(SEEN_TO_TURN, () => {
@@ -600,6 +600,13 @@ export class MonthController {
   }
 
   private _drawsOn?: () => void;
+
+  /** Names the month a turn goes to without a draw, its name coming in with that and not once more with the next. */
+  private _nameTurned(): boolean {
+    if (!this._host.nameMonth()) return false;
+    this._comeToMonth();
+    return true;
+  }
 
   /**
    * Has the page a turn leads to at hand, as a finger or a press may be about to ask for it, and the one

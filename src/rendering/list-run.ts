@@ -95,6 +95,16 @@ interface Column {
 /** The room the note at an end takes with the last days, in pixels. */
 const NOTE = 44;
 
+/**
+ * Whether a key moves the columns (`ListColumnsController.handleColumnsKeyDown`).
+ *
+ * @param ev - The key
+ * @returns Whether it is one of theirs
+ */
+export const isColumnKey = (ev: KeyboardEvent): boolean =>
+  !(ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) &&
+  ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key);
+
 /** How many of the columns seen are remembered, about a hundred turns of three. */
 const SEEN = 300;
 
@@ -162,6 +172,7 @@ export class ListRun {
       drawn: '.list-columns',
       far: Infinity,
       size: () => undefined,
+      turnsBy: isColumnKey,
     };
     this._track = new MonthTrack(
       () => this._area,
