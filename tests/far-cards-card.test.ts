@@ -544,6 +544,7 @@ describe('what measures a card later than in its draw', () => {
       'rendering/grid-controller.ts',
       'rendering/grid-run.ts',
       'rendering/hours-shift.ts',
+      'rendering/landing.ts',
       'rendering/notice.ts',
       'rendering/opened-day.ts',
       'rendering/opened-month.ts',

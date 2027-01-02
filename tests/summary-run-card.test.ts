@@ -427,6 +427,42 @@ describe('a Summary in a height it is given', () => {
     expect(inView(card)[first(card)]).toBe(0);
   });
 
+  it.each([
+    ['at once under what a finger left it with', true],
+    ['not under what a wheel does to it', false],
+  ])('turns once those days are there, %s', async (_name, isFlung) => {
+    const { shut, open } = gate();
+    waits = (from) => (from > '2026-06-17' ? shut : null);
+    const card = await mount();
+    const box = area(card);
+    /** How far it went from one picture to the next, as it runs on without a stop. */
+    const on = async (pictures: number) => {
+      let most = 0;
+      for (let picture = 0; picture < pictures; picture += 1) {
+        const was = box.scrollTop;
+        if (!isFlung) box.dispatchEvent(new Event('wheel'));
+        // Back, as there is nothing farther on yet.
+        box.scrollTop -= 1;
+        box.dispatchEvent(new Event('scroll'));
+        await settle(card, 16);
+        most = Math.max(most, box.scrollTop - was);
+      }
+      return most;
+    };
+    if (isFlung) finger(card, 'touchstart');
+    await on(4);
+    if (isFlung) finger(card, 'touchend');
+    await on(2);
+    root(card).querySelectorAll<HTMLElement>('.date-navigation-segment')[2].click();
+    expect(await on(4)).toBeLessThan(5);
+    open();
+    expect((await on(25)) > 100).toBe(isFlung);
+    // A hand's scroll after the press takes it back for good.
+    const was = first(card);
+    await rest(card, LANDED);
+    if (!isFlung) expect(first(card)).toBe(was);
+  });
+
   it('puts a day picked at the top, and stays there past midnight', async () => {
     const card = await mount();
     card._pages.goToPickedDate('2026-10-05');

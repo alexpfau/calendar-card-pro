@@ -556,7 +556,14 @@ export class MonthDays {
 
   /** The card sends the list somewhere: whatever a hand left it with counts no more. */
   private _stopLanding(): void {
+    const box = this.box;
+    const at = box?.scrollTop ?? 0;
     this._landing.sent();
+    const by = (box?.scrollTop ?? 0) - at;
+    if (by === 0) return;
+    // That put it on to where the screen has it, which is no draw's doing.
+    if (this._stood !== null) this._stood += by;
+    this._seen = [];
   }
 
   private readonly _byHand = (ev: Event): void => {
@@ -588,6 +595,11 @@ export class MonthDays {
   /** Whether a reader's scroll has not come to rest yet. */
   get scrolls(): boolean {
     return this._settling !== undefined || (this.turns && this._host.parts !== undefined);
+  }
+
+  /** Whether what a finger left the list with still moves it, which the card can end (`_stopLanding`). */
+  get runsOn(): boolean {
+    return this._landing.runsOn;
   }
 
   /** The list, where one is drawn. */
@@ -1637,9 +1649,9 @@ export class MonthDays {
     if (!box?.contains(item) || this._touched || !this._place) return;
     const { name } = this._laid ?? this._measure(box);
     this._readyFor(item.closest(DAY));
+    this._stopLanding();
     const down = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
     if (under !== undefined && Math.abs(down - under) <= 2) return;
-    this._stopLanding();
     this._place.at = box.scrollTop + down - name;
     this._scrollTo(box, this._place.at);
   }

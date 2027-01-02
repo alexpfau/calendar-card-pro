@@ -463,8 +463,10 @@ export class DaysRun {
   private _readDay(day: string): boolean {
     this._byHand = true;
     // Read on the way to where the card itself goes, else by a hand, which goes before all that waits, a
-    // page still to come among it.
-    if (this._going === null) {
+    // page still to come among it. What a finger left the days with before that was asked for doesn't: a
+    // finger that came after it would have taken it back while it was on them.
+    const waits = (this._wish !== null || this._awaitsPage) && this._list.runsOn;
+    if (this._going === null && !waits) {
       this._wish = null;
       this._trail = [];
       this._host.stayOnPage();
@@ -1363,9 +1365,10 @@ export class DaysRun {
     const wish = this._due;
     const direction = this._wishes;
     if (!wish || direction === 0 || this._awaitsPage || this._turning) return;
-    // A turn goes on from where a hand's scroll ends, or bends a slide under way on. An end of a month is
-    // nothing it leads to.
-    if (this._list.scrolls && !this._list.turns && 'turns' in wish) return;
+    // A turn goes on from where a hand's scroll ends, or bends a slide under way on. What a finger left it
+    // with ends for it instead, at once. An end of a month is nothing it leads to.
+    const { scrolls, turns, runsOn } = this._list;
+    if (scrolls && !turns && !runsOn && 'turns' in wish) return;
     const { before, after } = this._drawn!.known;
     const isMore = (direction > 0 ? after : before).edge === 'more';
     if ('monthEnd' in wish) {

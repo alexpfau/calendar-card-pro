@@ -29,6 +29,10 @@ export const LANDING = {
   look: 64,
   /** How long a box is kept from moving on by itself, which takes a browser some frames to hear. */
   brake: 90,
+  /** The same at most, where no picture comes. */
+  unseen: 1000,
+  /** How long a movement is looked back on for how far on the screen is with it. */
+  trail: 160,
   /** How much later than asked for a timer comes on a page too busy to have said what was scrolled. */
   late: 32,
   /** How much of the way to the next one has to be behind it for a scroll that stands to go on there. */
@@ -52,12 +56,14 @@ interface Momentum {
   readonly longest: number;
   /** The same where it ends short of that, which is when it is taken over. */
   readonly short: number;
+  /** How long the screen is ahead of what the page hears of a scroll, and of what it answers. */
+  readonly behind: number;
 }
 
 export const MOMENTUM = {
-  most: { carry: 250, least: 0.12, quiet: LANDING.quiet, longest: 1200, short: 480 },
+  most: { carry: 250, least: 0.12, quiet: LANDING.quiet, longest: 1200, short: 480, behind: 16 },
   /** An iPhone's and an iPad's, which dies down half as fast. */
-  apple: { carry: 500, least: 0.06, quiet: 180, longest: 2200, short: 800 },
+  apple: { carry: 500, least: 0.06, quiet: 180, longest: 2200, short: 800, behind: 50 },
 } as const satisfies Record<string, Momentum>;
 
 /** The browser's own. */
@@ -128,6 +134,8 @@ export class Landing {
    * whatever was heard, as a busy page hears of a scroll late and seldom.
    */
   private _seen: Array<{ readonly time: number; readonly at: number }> = [];
+  /** The same for longer, of what is only watched: how fast a screen goes on with it meanwhile (`sent`). */
+  private _trail: Array<{ readonly time: number; readonly at: number }> = [];
   /** Whether it was scrolled since it last stood. */
   private _heard = false;
   /** Where it last stood, which a scroll of one jump alone is told the way by. */
@@ -166,6 +174,12 @@ export class Landing {
     if (Math.abs(by) >= 1) [this._came, this._cameAt] = [Math.sign(by) as Way, this._host.at()];
     this._owes = true;
     this._heard = true;
+    if (this._observes) {
+      this._trail.push({ time: now, at: this._host.at() });
+      while (this._trail.length > 2 && now - this._trail[1].time > LANDING.trail) {
+        this._trail.shift();
+      }
+    }
     this._sample(now);
     this._wait(this._isFlung ? this._momentum.quiet : LANDING.quiet);
     if (this._observes || !this._isFlung || this._seen.length < 2) return;
@@ -248,7 +262,7 @@ export class Landing {
   /** Lets go of the box, as it leaves the page or something else comes in it, which no fling is to move. */
   leave(): void {
     // One let go of and taken up again at once stays held: it gives itself back.
-    if (this._runsOn) this._brake();
+    if (this.runsOn) this._brake();
     this.stop();
     this._isTouched = this._wasTouched = false;
   }
@@ -256,9 +270,26 @@ export class Landing {
   /**
    * The card sends the box somewhere, for a press: what a finger left it with ends first, which Safari on a
    * phone goes on with from wherever it is put. Nothing is done to a box that stands.
+   *
+   * It ends where the screen has it by now, not where it was last heard of, which would be a step back. Only
+   * a list is sent on from where it was: what moves sideways comes to rest by itself.
    */
   sent(): void {
-    if (this._runsOn) this._brake();
+    if (this.runsOn) {
+      const [first, last] = [this._trail[0], this._trail[this._trail.length - 1]];
+      const took = last ? last.time - first.time : 0;
+      // Over less than that a busy page, which hears of several at once, has it far too fast.
+      const speed = took > LANDING.look ? (last.at - first.at) / took : 0;
+      // Nor does a page that heard nothing for longer know how far it went.
+      const since = Math.min(
+        LANDING.quiet,
+        performance.now() - (last?.time ?? 0) + this._momentum.behind,
+      );
+      const ahead = speed * since;
+      this._brake();
+      const box = this._host.box();
+      if (box && this._observes && Math.abs(ahead) >= 1) box.scrollTop += ahead;
+    }
     this.stop();
   }
 
@@ -276,6 +307,7 @@ export class Landing {
     clearTimeout(this._quiet);
     this._quiet = undefined;
     this._seen = [];
+    this._trail = [];
     this._heard = false;
     this._leads = undefined;
     this._isFlung = false;
@@ -361,6 +393,7 @@ export class Landing {
     if (box.scrollTop !== top) box.scrollTop = top;
     const release = () => {
       if (this._release === release) this._release = null;
+      cancelAnimationFrame(frame);
       clearTimeout(until);
       const [left, top] = [box.scrollLeft, box.scrollTop];
       box.style.removeProperty('overflow');
@@ -369,7 +402,13 @@ export class Landing {
       if (box.scrollLeft !== left) box.scrollLeft = left;
       if (box.scrollTop !== top) box.scrollTop = top;
     };
-    const until = setTimeout(release, LANDING.brake);
+    // From the first picture on: a page that takes longer to draw one would have shown it nothing. None comes
+    // where nobody sees it.
+    let until = setTimeout(release, LANDING.unseen);
+    const frame = requestAnimationFrame(() => {
+      clearTimeout(until);
+      until = setTimeout(release, LANDING.brake);
+    });
     this._release = release;
   }
 
@@ -377,7 +416,7 @@ export class Landing {
    * Whether what a finger left the box with may still move it. A page too busy to tell of a movement until
    * the finger was gone never took it for a fling, so one still heard of counts as well.
    */
-  private get _runsOn(): boolean {
+  get runsOn(): boolean {
     return !this._isTouched && (this._isFlung || (this._wasTouched && this._owes));
   }
 

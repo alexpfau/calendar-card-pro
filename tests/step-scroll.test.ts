@@ -1,7 +1,7 @@
 /** Where a step stands inside a day taller than the room, as that day is drawn anew (`rendering/step-scroll.ts`). */
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { LANDING } from '../src/rendering/landing';
+import { LANDING, MOMENTUM } from '../src/rendering/landing';
 import { StepScroll } from '../src/rendering/step-scroll';
 
 afterEach(() => {
@@ -388,6 +388,29 @@ it('ends what a finger left the list with as a step takes it somewhere, and only
   await run(20, 4);
   scroll.step(area, 1);
   expect(area.style.overflow).toBe('');
+  await vi.advanceTimersByTimeAsync(1000);
+
+  // It ends where a phone's screen has it by now, which is on from where the page last heard of it.
+  scroll.watch(area);
+  touch('touchstart');
+  await run(5, 4);
+  touch('touchend');
+  await run(5, 12);
+  const heard = area.scrollTop;
+  scroll.sent();
+  expect(area.scrollTop - heard).toBeCloseTo((5 / 16) * MOMENTUM.apple.behind, 0);
+  await vi.advanceTimersByTimeAsync(1000);
+  // Heard of all at once, as by a busy page, it would seem far too fast: then it ends where it was heard of.
+  touch('touchstart');
+  touch('touchend');
+  for (let scrolls = 0; scrolls < 4; scrolls += 1) {
+    area.scrollTop += 30;
+    area.dispatchEvent(new Event('scroll'));
+    await vi.advanceTimersByTimeAsync(2);
+  }
+  const late = area.scrollTop;
+  scroll.sent();
+  expect(area.scrollTop).toBe(late);
   await vi.advanceTimersByTimeAsync(1000);
 
   // A page too busy to hear of the finger before it is gone hears of what it left the list with all the same.
