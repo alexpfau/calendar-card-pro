@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { DONE, Finger, type Mounted, ONE, slid, slidCards } from './helpers/slid-card';
+import { DONE, Finger, type Mounted, ONE, drawn, slid, slidCards } from './helpers/slid-card';
 
 vi.hoisted(() => {
   vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
@@ -130,4 +130,61 @@ describe('faster than the card draws', () => {
       }
     },
   );
+
+  it.each([
+    [1, 'ltr'],
+    [-1, 'ltr'],
+    [1, 'rtl'],
+    [-1, 'rtl'],
+  ])(
+    'goes on from the last day drawn, and not where the finger is by then: %s %s',
+    async (way, direction) => {
+      const card = await slow({ days_to_show: 2 }, 300);
+      card.card.style.direction = direction;
+      card.card.requestUpdate();
+      await card.settle(DONE);
+      const { _gridRun: grid } = card.card;
+      const { _track: track } = grid;
+      const at = (): number => track._base * track._step + track._px;
+      const edges = (): readonly number[] => grid._reach.map((day: number) => day * track._step);
+      const edge = way > 0 ? edges()[1] : edges()[0];
+      const finger = new Finger(card);
+      await finger.goes(way * (Math.abs(edge) + 200), 6);
+      expect(at()).toBeCloseTo(edge);
+      // A turn there is a turn at once.
+      await finger.goes(way * -10, 1);
+      expect(at()).toBeCloseTo(edge - way * 10);
+      await finger.goes(way * 50, 1);
+      expect(at()).toBeCloseTo(edge);
+      // The days come under the finger that waits for them.
+      await card.settle(DONE);
+      expect(way * (way > 0 ? edges()[1] : edges()[0])).toBeGreaterThan(way * edge + 100);
+      expect(at()).toBeCloseTo(edge);
+      await finger.goes(way * 2, 1);
+      expect(at()).toBeCloseTo(edge + way * 2);
+      finger.lifts();
+      await card.settle(DONE);
+    },
+  );
+
+  it('lets go of the days left behind in one draw, once they stood for a while', async () => {
+    const card = await slid(ONE);
+    const { _gridRun: grid } = card.card;
+    for (let times = 0; times < 10; times += 1) {
+      const finger = new Finger(card);
+      await finger.goes(60, 2);
+      finger.lifts();
+      await card.settle(40);
+    }
+    await card.settle(600);
+    expect(grid.stands).toBe(true);
+    const before = drawn(card);
+    const draws = vi.spyOn(card.card, 'render');
+    await card.settle(300);
+    expect(draws).not.toHaveBeenCalled();
+    await card.settle(3 * DONE);
+    expect(before).toBeGreaterThan(5);
+    expect(drawn(card)).toBe(5);
+    expect(draws).toHaveBeenCalledOnce();
+  });
 });
