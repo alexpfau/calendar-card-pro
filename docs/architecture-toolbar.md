@@ -136,7 +136,9 @@ the configuration.
   (`slide-path.ts`): one that is stopped or replaced jumps back in Safari, and two on one property of an element are
   never to be.
   - **Where the month runs on** (`MonthController.turnTo`) the day it goes to is read at once, as after a scroll, and
-    the page follows as it is over. The weeks between are drawn for as long as it takes (`MonthRun.keepTurn`, up to
+    the page follows as it is over. The list goes the weeks' way, also where that day lies the other way in it, as one
+    read on past the page or weeks browsed away: what is in view leaves as a copy then, and the day comes in right
+    beside it (`MonthDays.turnTo`). The weeks between are drawn for as long as it takes (`MonthRun.keepTurn`, up to
     `FOLLOW.turns` weeks), or the weeks it leaves right beside those it goes to, where that is farther. The list
     slides by the days in view, those it leaves and those it comes to right behind (`MonthDays.turnTo`). Events that
     come meanwhile make days taller: what is seen stays where it is on its way, and the days after it stay right

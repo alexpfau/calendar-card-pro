@@ -546,8 +546,12 @@ export class MonthController {
    */
   turnTo(page: string | null, picked?: Date): boolean {
     const host = this._host;
-    if (!this._runsOn || host.isBeingEdited() || prefersReducedMotion()) return false;
+    if (!this._runs || !host.wantsNavigation()) return false;
+    if (host.isBeingEdited() || prefersReducedMotion()) return false;
     if (host.pageRequested() !== host.pageShown() || host.isInitialLoad()) return false;
+    // Its days are drawn anew by month before it sets off: those that move would be taken from under it.
+    const begins = !this._runsOn;
+    if (begins) this._passes = true;
     const day = picked ?? this.monthOwnDay(page, new Date());
     const top = ViewConfig.monthRowsStart(
       this.listsUnder && this._folded ? day : this.monthRowsStart(page),
@@ -570,7 +574,7 @@ export class MonthController {
     // What is at hand of it and not drawn yet is there from the first frame on.
     const waits = this._days.waitsFor(FormatUtils.getLocalDateKey(day));
     const comes = this._run.readAhead(day);
-    if ((comes && waits) || !this._setsOut()) {
+    if (begins || (comes && waits) || !this._setsOut()) {
       // A slide not seen to set off yet would stand for as long as that draw takes.
       if (this._drawsOn) this._nameTurned();
       else host.requestUpdate();
@@ -583,10 +587,13 @@ export class MonthController {
     const { day, top, read } = this._turnsTo ?? {};
     // Not where another day was chosen since, or none, as for another configuration.
     if (!day || !top || read !== this.monthSelection) return false;
+    const from = this._run.runTop;
     if (!this._days.draws(FormatUtils.getLocalDateKey(day)) || !this._run.turnRun(top))
       return false;
     this._turnsTo = null;
-    this._days.turnTo(FormatUtils.getLocalDateKey(day));
+    // The way the weeks go, which a day read past the page, or weeks browsed away, may lie against.
+    const way = Math.sign(top.getTime() - (from ?? top).getTime());
+    this._days.turnTo(FormatUtils.getLocalDateKey(day), 0, way);
     this._mark(day, day);
     if (!this.monthStartsAtWeek) this._dim(day);
     if (!this._nameTurned()) this._host.requestUpdate();
@@ -877,16 +884,21 @@ export class MonthController {
     return this.listsBeside ? this._listScrollsOn : this.listsUnder;
   }
 
+  /** Whether a list that ends at its page goes on past it for now, as it turns to another (`turnTo`). */
+  private _passes = false;
+
   /**
    * Whether that list goes on past its page, the weeks following it. A Full Month dashboard
    * list under the weeks ends at its page so scrolling can pass back to the dashboard, unless
-   * the to-do sidebar alone moved the list there.
+   * the to-do sidebar alone moved the list there. Only as it turns does that go on too, or there would
+   * be no way from one month to the next (backlog item 1176).
    */
   private get _runsOn(): boolean {
     return (
       this._runs &&
       this._host.wantsNavigation() &&
-      (this.listsBeside ||
+      (this._passes ||
+        this.listsBeside ||
         ViewConfig.monthMode(this._host.config()) !== 'full_month' ||
         (this._narrowForLists && !this._fullMonthLowAlone) ||
         this._host.drawnFullSize() ||
@@ -2413,6 +2425,7 @@ export class MonthController {
     if (!this._host.isConnected() || !this.drawsNarrowMonth) this._trace.end();
     if (!drawn) {
       this._keepTurn();
+      this._passes = false;
       this._days.leave();
       if (this._host.isConnected()) this._run.leaveRun();
       else this._run.restRun();
@@ -2442,7 +2455,8 @@ export class MonthController {
       this._run.putMonth(day);
     }
     this._run.syncRun(day, this._measured, !this._days.scrolls);
-    this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), !this._runsOn);
+    const ends = !this._runsOn || this._passes;
+    this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), ends);
     this._tellDay(selection, this._put);
     this._comeToMonth();
     this._keepFocus();
@@ -2465,9 +2479,20 @@ export class MonthController {
     else if (!this._days.scrolls) this._takePageSoon();
     this._tellTurn();
     const then = this._days.turns ? null : this._turnsThen;
-    if (!then) return;
+    if (!then) {
+      this._endAtPage();
+      return;
+    }
     this._turnsThen = null;
     if (then.read === this.monthSelection) this.turnTo(then.page, then.picked);
+  }
+
+  /** Has a list that went on only to turn end at its page again, once that is the one it turned to. */
+  private _endAtPage(): void {
+    if (!this._passes || this._days.turns || this._days.scrolls || this._turnsTo) return;
+    if (!this._onItsPage() || this._host.pageRequested() !== this._host.pageShown()) return;
+    this._passes = false;
+    this._host.requestUpdate();
   }
 
   /** Has the name of another month slide in once the title has it, and says it to who reads by keyboard. */
@@ -2490,7 +2515,12 @@ export class MonthController {
   private _takePageSoon(): void {
     clearTimeout(this._taking);
     if (this._onItsPage()) return;
-    this._taking = setTimeout(() => this._takePage(), TIMING.READING_SETTLED);
+    this._taking = setTimeout(() => {
+      // A turn takes the page once it is over: a draw in the middle would show in Safari.
+      if (this._days.turns || this._turnsTo) return;
+      this._takePage();
+      this._endAtPage();
+    }, TIMING.READING_SETTLED);
   }
 
   /**
@@ -2754,6 +2784,7 @@ export class MonthController {
     this._run.syncRun(this.monthSelectedDay(), this._measured, true);
     this._sayWeeks();
     this._tellTurn();
+    this._endAtPage();
     if (this.monthSelectionAway !== this._awayDrawn) this._host.requestUpdate();
   }
 

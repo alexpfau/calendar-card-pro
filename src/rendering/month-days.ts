@@ -16,6 +16,7 @@
 import { FADE, drawnScale } from './edge-fade';
 import { keepNotch, notchOf } from './glide';
 import { Landing, type Way } from './landing';
+import { copyOf, dress } from './page-turn';
 import { rowKey } from './reading-place';
 import { SheetSlide } from './sheet-slide';
 import { spansIn } from './step-scroll';
@@ -288,6 +289,11 @@ export class MonthDays {
   /** How far down each day stands on the sheet that moves, and how far it was moved for that since it joined. */
   private _stands = new Map<HTMLElement, number>();
   private readonly _moved = new Map<HTMLElement, number>();
+  /** Copies of what a turn leaves that goes against the list (`turnTo`), with where each was in it. */
+  private readonly _copies = new Map<
+    HTMLElement,
+    { readonly top: number; readonly height: number }
+  >();
   /** Whether a hand scrolled the list since a turn set off: a finger, its momentum, keys or the scrollbar. */
   private _isHeld = false;
   /** Whether one came to it since: a finger, a wheel, a key or a press on its bar. */
@@ -303,6 +309,8 @@ export class MonthDays {
   }
 
   private _placeOfDay(day: HTMLElement, ends = false): number {
+    const copy = this._copies.get(day);
+    if (copy) return copy.top + (ends ? copy.height : 0);
     const { sections, tops } = this._laid!;
     return tops[sections.indexOf(day) + (ends ? 1 : 0)];
   }
@@ -326,9 +334,12 @@ export class MonthDays {
    *
    * @param day - The day, `YYYY-MM-DD`
    * @param within - How far down in it, for one taller than the list
+   * @param way - Which way the weeks go with it, `1` on and `-1` back, where they do. A day that lies the
+   *   other way in the list, as one read on to before, comes from there all the same: what is in view leaves
+   *   as a copy, as the day may be in view already
    * @returns Whether it does; not to a day that isn't drawn
    */
-  turnTo(day: string, within = 0): boolean {
+  turnTo(day: string, within = 0, way = 0): boolean {
     const { box } = this;
     if (!box?.clientHeight) return false;
     if (this._turn.runs && !this._laid) return false;
@@ -345,6 +356,7 @@ export class MonthDays {
     const goal = this._goalOf(box);
     const [leaves, comes] = [this._inView(at), this._inView(goal)];
     const away = goal - at;
+    const isAgainst = way * away < 0 && !this._turn.runs;
     const most =
       away > 0
         ? this._placeOfDay(leaves[leaves.length - 1], true) - at
@@ -355,12 +367,13 @@ export class MonthDays {
     if (!this._turn.runs) {
       this._isHeld = false;
       this._isHanded = this._touched;
-      this._stretches = [{ days: leaves }];
+      const goes = isAgainst ? [this._copy(box, leaves)] : leaves;
+      this._stretches = [{ days: goes }];
       // Only what moves is seen: with the days left gone, others would stand where the list is scrolled to.
       const run = this._run(box);
       run?.style.setProperty('visibility', 'hidden');
       run?.setAttribute('data-turns', '');
-      for (const each of leaves) {
+      for (const each of goes) {
         this._joins(each, 0);
         // The name of the one at the top may hang there; no other is to take its day for one that is scrolled.
         if (this._placeOfDay(each) > from - 1) each.setAttribute('data-turns', '');
@@ -372,15 +385,30 @@ export class MonthDays {
       this._stretches.find(({ days }) => days.includes(day!));
     const known = on(comes.find((each) => this._turn.has(each)));
     const last = on(leaves.find((each) => this._turn.has(each))) ?? this._stretches[0];
-    const to = known ?? (Math.abs(away) <= most ? last : undefined);
+    const to = isAgainst ? undefined : (known ?? (Math.abs(away) <= most ? last : undefined));
     const comesTo = this._laid!.sections[index];
     if (to) Object.assign(to, { goal: comesTo, within });
     else {
-      const beside = this._stretches.indexOf(last) + (away > 0 ? 1 : 0);
+      const beside = this._stretches.indexOf(last) + ((isAgainst ? way : away) > 0 ? 1 : 0);
       this._stretches.splice(beside, 0, { days: [], goal: comesTo, within });
     }
     this._hold(true);
     return true;
+  }
+
+  /** Puts a copy of days over them, which are free then to come in from elsewhere. */
+  private _copy(box: HTMLElement, days: ReadonlyArray<HTMLElement>): HTMLElement {
+    const [day, list] = [days[0], box].map((each) => each.getBoundingClientRect());
+    const scale = drawnScale(box);
+    // To the part of a pixel, which the list's own places leave out.
+    const top = (day.top - list.top) / scale + box.scrollTop;
+    const left = (day.left - list.left) / scale;
+    const { holder, height } = copyOf(days);
+    Object.assign(holder.style, { insetInlineStart: 'auto', left: `${left}px`, top: `${top}px` });
+    box.append(holder);
+    dress(holder, box.getRootNode() as ShadowRoot);
+    this._copies.set(holder, { top, height });
+    return holder;
   }
 
   /** How far the list is scrolled where a turn ends. */
@@ -430,7 +458,7 @@ export class MonthDays {
         stretch.days.push(...view.filter((each) => !taken.has(each)));
       }
       stretch.days = stretch.days
-        .filter((each) => sections.includes(each))
+        .filter((each) => sections.includes(each) || this._copies.has(each))
         .sort((one, other) => placeOf(one) - placeOf(other));
       // It is no longer than it has to be: without what grew out of the view it goes to before it was seen.
       // Nor does what has focus go, which would lose it unseen.
@@ -486,6 +514,11 @@ export class MonthDays {
   private _moveOn(day: HTMLElement, by: number): void {
     if (Math.abs(by - (this._moved.get(day) ?? 0)) < 0.01) return;
     this._moved.set(day, by);
+    const copy = this._copies.get(day);
+    if (copy) {
+      day.style.top = `${copy.top + by}px`;
+      return;
+    }
     Object.assign(day.style, { position: 'relative', top: `${by}px` });
   }
 
@@ -496,6 +529,7 @@ export class MonthDays {
     this._turn.drop(day);
     this._stands.delete(day);
     this._moved.delete(day);
+    if (this._copies.delete(day)) day.remove();
   }
 
   /** Whether it is on its way there. */
