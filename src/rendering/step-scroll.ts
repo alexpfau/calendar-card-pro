@@ -132,7 +132,13 @@ export class StepScroll {
   private _at(area: HTMLElement): number {
     const { scrollTop } = area;
     if (this._area !== area) return scrollTop;
-    return this._aim ?? (Math.abs(scrollTop - this._aimed) < 1 ? this._aimed : scrollTop);
+    if (this._aim !== null) return this._aim;
+    // Under a fling it is on from where that was last heard of.
+    const { ahead } = this._landing;
+    if (ahead !== 0) {
+      return Math.min(Math.max(0, scrollTop + ahead), area.scrollHeight - area.clientHeight);
+    }
+    return Math.abs(scrollTop - this._aimed) < 1 ? this._aimed : scrollTop;
   }
 
   /**
@@ -156,6 +162,8 @@ export class StepScroll {
    */
   step(area: HTMLElement | null, direction: -1 | 1): Stepped | null {
     if (!area || !this.leadsOn(area, direction)) return null;
+    // From where a fling really ends, which a browser may round.
+    if (area === this._area) this._landing.sent();
     const read = this._measure(area);
     const { view, fade } = this._view(area, read, this._at(area));
     const step = direction > 0 ? stepOn : stepBack;
@@ -259,12 +267,17 @@ export class StepScroll {
     keepNotch(area, ev, last, 'scrollTop', this._listens.signal);
   }
 
+  /** The list is sent somewhere by something else than a step, which a hand's fling is not to go on from. */
+  sent(): void {
+    this._landing.sent();
+  }
+
   /** Lets go of the list. */
   leave(): void {
     clearTimeout(this._settling);
     this._settling = undefined;
     this.letGo();
-    this._stop();
+    this._halt();
     this._landing.leave();
     this._rests = this._byHand = this._wrote = false;
     if (!this._area) return;
@@ -299,10 +312,15 @@ export class StepScroll {
     else if (this._byHand) {
       // The browser carries it on from what moved above it, which only a write can take back: once, as
       // that ends WebKit's momentum, and from there on the hand's way goes from wherever that is.
-      if (hasMoved && isThere) this._note(area);
-      else if (hasMoved && !this._wrote) {
+      if (hasMoved && isThere) {
+        this._landing.moved(at - this._aimed);
+        this._note(area);
+      } else if (hasMoved && !this._wrote) {
         this._wrote = true;
+        this._landing.moved(at - this._aimed);
         this._set(area, at);
+        // Once: another draw may come before the scroll this makes is heard of.
+        this._aimed = at;
       } else if (hasMoved) this._note(area);
       this._watchSizes(area);
       return;
@@ -423,7 +441,8 @@ export class StepScroll {
   private _go(area: HTMLElement, read: StepDays, at: number, ms: number, atEnd = false): void {
     this.watch(area);
     this.letGo();
-    this._stop();
+    this._halt();
+    this._landing.sent();
     this._byHand = this._wrote = false;
     this._goal = atEnd ? { keys: [], within: { px: 0, part: 0 } } : this._goalAt(read, at);
     this._put = this._aimed = this._stood = at;

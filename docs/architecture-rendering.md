@@ -763,6 +763,19 @@ sideways, the to-do lists and panels stay where they are left.
   read again as it lifts, so a page that tells of a scroll only once, before the lift or after it, still has a speed.
   After a finger stood a while, it is counted from a frame before the box moved again, not from where it stood. What it lost meanwhile is
   taken off, and close to the middle between two rests it waits for a clearer reading. A list that springs back from its end is left alone.
+- **A press ends a fling before it sends a list anywhere.** Safari on a phone writes its own movement over any place the
+  box is put, in the next picture, so a day tapped, ‹, › or Today would be undone. `Landing.sent` ends it with `_brake`, and
+  does nothing to a box that stands. Every list is sent through it: `MonthDays._stopLanding`, `StepScroll._go` and
+  `StepScroll.sent`, `MonthTrack`'s `moveTo`, `turnTo` and `jump`, and one day's rows that scroll (`watchFlings`). `leave` does
+  the same where another page comes in the box. What only keeps a place (`_keepPlace`, `StepScroll.keep`) never ends one.
+  - Safari has to have shown a picture of a box that can't be scrolled: giving it back in the same task ends a fling on a
+    light page but not in the card. So `LANDING.brake` counts from the next frame. Until then `heldBoxes` says that the box
+    scrolls all the same (`verticalScrollerOf`).
+  - It ends where the page last heard of it, and the screen is on from there (`MOMENTUM`'s `behind`), so a list is put on by
+    as much, or it would step back. How fast it goes is the hand's alone: what the card or the browser corrects as rows above
+    the reader grow moves the readings along (`Landing.moved`).
+  - A press whose days are still to come waits for them (`DaysRun._pay`). A fling that ran before it neither takes it back nor
+    holds it up, as a hand's scroll after it does.
 - **No slide takes longer than `LANDING.most`**, however slowly a hand let go or however far it carries: a slide that runs on
   for seconds reads as the card's own doing. It sets off at the hand's speed and eases in (`glide.ts` › `carried`).
 - **Anything else is waited for:** a wheel, a trackpad, keys and a finger that stood, whose last way still counts. A

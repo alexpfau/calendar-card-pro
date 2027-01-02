@@ -220,6 +220,7 @@ export class DaysRun {
     before: (day, count) => this._daysBefore(day, count),
     settled: (arrived, into) => this._settled(arrived, into),
     resized: () => this._host.requestUpdate(),
+    touched: () => (this._before = { asks: this._asks, page: this._host.pageRequested() }),
   });
 
   constructor(private readonly _host: DaysRunHost) {
@@ -248,6 +249,13 @@ export class DaysRun {
   private _onward: -1 | 1 = 1;
   /** What waits for its days: one thing at most, the last one asked for (`_goes`). */
   private _wish: Wish | null = null;
+  /** What was asked for as a finger last came to the days. */
+  private _before: { readonly asks: number; readonly page: string | null } = {
+    asks: 0,
+    page: null,
+  };
+  /** How often somebody asked for something that may have to wait, however often that is noted anew. */
+  private _asks = 0;
   /** The days in view as they last came to rest. */
   private _seen: Paging.PageRange | null = null;
   /** The same up to the last one of which something can be read. */
@@ -469,8 +477,12 @@ export class DaysRun {
   private _readDay(day: string): boolean {
     this._byHand = true;
     // Read on the way to where the card itself goes, else by a hand, which goes before all that waits, a
-    // page still to come among it.
-    if (this._going === null) {
+    // page still to come among it. What a finger left the days with before that was asked for doesn't.
+    const { asks, page } = this._before;
+    const isNew =
+      (this._wish !== null && this._asks !== asks) ||
+      (this._awaitsPage && this._host.pageRequested() !== page);
+    if (this._going === null && !(isNew && this._list.isLeft)) {
       this._wish = null;
       this._trail = [];
       this._host.stayOnPage();
@@ -1222,6 +1234,7 @@ export class DaysRun {
     if (this._widens) this._widen();
     this._onward = direction;
     this._moved = true;
+    this._asks += 1;
     const wish = this._due;
     const owed = wish && 'turns' in wish ? wish.turns : 0;
     const waits = owed !== 0 || this._awaitsPage || this._turning;
@@ -1388,9 +1401,10 @@ export class DaysRun {
     const wish = this._due;
     const direction = this._wishes;
     if (!wish || direction === 0 || this._awaitsPage || this._turning) return;
-    // A turn goes on from where a hand's scroll ends, or bends a slide under way on. An end of a month is
-    // nothing it leads to.
-    if (this._list.scrolls && !this._list.turns && 'turns' in wish) return;
+    // A turn goes on from where a hand's scroll ends, or bends a slide under way on. What a finger left it
+    // with ends for it instead, at once. An end of a month is nothing it leads to.
+    const { scrolls, turns, runsOn } = this._list;
+    if (scrolls && !turns && !runsOn && 'turns' in wish) return;
     const { before, after } = this._drawn!.known;
     const isMore = (direction > 0 ? after : before).edge === 'more';
     if ('monthEnd' in wish) {
@@ -1571,6 +1585,7 @@ export class DaysRun {
       this._onward = ev.key === 'End' ? 1 : -1;
       this._moved = true;
       const from = this._awaitsPage ? undefined : this._dayRead;
+      this._asks += 1;
       this._goes(this._going, { monthEnd: this._onward, from });
       this._host.requestUpdate();
     } else {

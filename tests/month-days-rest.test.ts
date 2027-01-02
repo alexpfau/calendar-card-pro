@@ -14,6 +14,7 @@ import {
   REST,
   dayOf,
   eventsFrom,
+  finger,
   lab,
   list,
   mount,
@@ -376,5 +377,102 @@ describe('another month read', () => {
     await settle(card, 100);
     expect(draws).not.toHaveBeenCalled();
     expect(title()).toEqual(['Dec 2026', 'December 2026']);
+  });
+});
+
+describe('a press while a flung list runs out', () => {
+  /** What was made of whether the list scrolls, in the order it was. */
+  function scrolling(card: CardUnderTest): string[] {
+    const box = list(card);
+    const { style } = box;
+    const made: string[] = [];
+    const heard = new Proxy(style, {
+      get(real, name) {
+        if (name === 'removeProperty') {
+          return (each: string) => {
+            if (each === 'overflow') made.push('');
+            return real.removeProperty(each);
+          };
+        }
+        const own = Reflect.get(real, name);
+        return typeof own === 'function' ? own.bind(real) : own;
+      },
+      set(real, name, to) {
+        if (name === 'overflow') made.push(to);
+        return Reflect.set(real, name, to);
+      },
+    });
+    Object.defineProperty(box, 'style', { configurable: true, get: () => heard });
+    return made;
+  }
+
+  /** A finger flings the list on and lifts, and it runs on by itself for as long. */
+  async function fling(card: CardUnderTest, ms: number) {
+    const on = async (px: number) => {
+      list(card).scrollTop += px;
+      list(card).dispatchEvent(new Event('scroll'));
+      await settle(card, 16);
+    };
+    finger(list(card), 'touchstart', 1);
+    for (let step = 0; step < 4; step += 1) await on(20);
+    finger(list(card), 'touchend', 1);
+    for (let at = 0; at < ms; at += 16) await on(4);
+  }
+
+  it.each([
+    ['›', (card: CardUnderTest) => turn(card, 'next'), '2026-12-01'],
+    ['Home', (card: CardUnderTest) => turn(card, 'home'), '2026-11-18'],
+    ['a day', (card: CardUnderTest) => press(card, '2026-11-25'), '2026-11-25'],
+  ])('ends that for %s, before the list goes there', async (_name, to, day) => {
+    const card = await mount();
+    const made = scrolling(card);
+    await fling(card, 300);
+    expect(made).toEqual([]);
+    await to(card);
+    await settle(card, 2 * REST);
+    // Once, and it scrolls again.
+    expect(made).toEqual(['hidden', '']);
+    expect(under(card, day)).toBe(0);
+  });
+
+  it('ends it all the same once the card kept the place as a day above grew', async () => {
+    const card = await mount({}, 900, { toolbar: { show: true, navigation: false } });
+    const { _landing: landing } = (
+      card as unknown as { _month: { _days: { _landing: { readonly ahead: number } } } }
+    )._month._days;
+    scroll(card, '2026-11-10');
+    await settle(card, REST);
+    const made = scrolling(card);
+    await fling(card, 300);
+    const [was, ahead] = [list(card).scrollTop, landing.ahead];
+    lab.dayPx = (day) => (day === '2026-11-02' ? 250 : 100);
+    // Two draws before the scroll that makes is heard of.
+    for (let draw = 0; draw < 2; draw += 1) {
+      card.requestUpdate();
+      await settle(card);
+    }
+    expect([list(card).scrollTop - was, made]).toEqual([150, []]);
+    list(card).scrollTop += 4;
+    list(card).dispatchEvent(new Event('scroll'));
+    // The correction is no way of the fling's.
+    expect(Math.abs(landing.ahead - ahead)).toBeLessThan(20);
+    await press(card, '2026-11-25');
+    await settle(card, REST);
+    expect(made).toEqual(['hidden', '']);
+    expect(under(card, '2026-11-25')).toBe(0);
+  });
+
+  it('takes nothing from a list at rest, or one a finger has only touched', async () => {
+    const card = await mount();
+    const made = scrolling(card);
+    await turn(card, 'next');
+    await fling(card, 300);
+    await settle(card, REST);
+    await turn(card, 'next');
+    finger(list(card), 'touchstart', 1);
+    finger(list(card), 'touchend', 1);
+    await turn(card, 'home');
+    await settle(card, REST);
+    expect(made).toEqual([]);
   });
 });
