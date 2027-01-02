@@ -8,8 +8,8 @@
 /** What the to-dos' stylesheet names its anchors by in place of their own names. */
 const ANCHOR = '--calendar-card-moving-anchor';
 
-/** The last motion of what goes without its anchors. */
-const latest = new WeakMap<HTMLElement, Animation>();
+/** How many motions of something that goes without its anchors are not over. */
+const running = new WeakMap<HTMLElement, number>();
 
 /**
  * Takes the anchors out of something about to move. WebKit looks for them as the motion starts, and where the
@@ -32,7 +32,7 @@ export function giveAnchors(el: HTMLElement): void {
 }
 
 /**
- * Moves something without its anchors for as long as that takes, or what takes over from it.
+ * Moves something without its anchors, until nothing started here moves it any longer.
  *
  * @param el - What moves
  * @param play - Starts the motion
@@ -40,10 +40,15 @@ export function giveAnchors(el: HTMLElement): void {
 export function movesWithout(el: HTMLElement, play: () => Animation): Animation {
   if (dropAnchors(el)) void el.offsetHeight;
   const motion = play();
-  latest.set(el, motion);
-  const stands = (): void => {
-    if (latest.get(el) === motion) giveAnchors(el);
+  const count = (by: number): number => {
+    const runs = (running.get(el) ?? 0) + by;
+    running.set(el, runs);
+    return runs;
   };
+  const stands = (): void => {
+    if (count(-1) === 0) giveAnchors(el);
+  };
+  count(1);
   if (motion.finished) motion.finished.then(stands, stands);
   else stands();
   return motion;

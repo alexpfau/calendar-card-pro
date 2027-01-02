@@ -6331,9 +6331,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        row too narrow for its check draws its ring before its title, and that ring is the anchor
        there. Safari moves nothing that holds an anchor while the page is busy, so what slides goes
        without them (sheet-slide.ts, backlog item 1168). Then, and where anchors are not supported,
-       they end where a check's ring's box is in the event's
-       font, its top the event's padding plus 0.225em, less the row's ink shift, its size 1.15em:
-       within half a pixel of a check's ring, and 0.15em short of the narrow ring, which is 0.85em.
+       they end where a ring's box is in the event's font. A check's
+       has its top at the event's padding plus 0.225em, less the row's ink shift, and is 1.15em tall:
+       within half a pixel of it. The narrow ring's is at 0.34em and 0.85em tall: within a pixel, as
+       its line rounds otherwise in each browser.
 
        A ring in the Day Panel stands on 2px of the glass's backing (backlog item 513), painted
        with it, so the segment above it is lifted over the row there, as the one below already is
@@ -6622,6 +6623,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .day-line .todo-cell .todo-body::before {
         margin-inline-start: calc(13px - 0.425em);
         anchor-name: var(--calendar-card-moving-anchor, --todo-day-ring);
+      }
+
+      .day-line .todo-cell::before,
+      .day-line .todo-cell::after {
+        --day-line-ring-top: calc(
+          var(--calendar-card-event-spacing, 4px) + 0.34em - var(--todo-ink-shift, 0em)
+        );
+        --day-line-ring-end: calc(
+          var(--calendar-card-event-spacing, 4px) + 1.19em - var(--todo-ink-shift, 0em)
+        );
       }
     }
 

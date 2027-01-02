@@ -101,7 +101,10 @@ describe('anchors in what slides', () => {
     expect(weeks.style.getPropertyValue(SWITCH)).toBe('');
   });
 
-  it('stay away while another motion takes over, and are back after the last', async () => {
+  it.each([
+    ['another takes over', true],
+    ['a shorter one is over before it', false],
+  ])('stay away while %s, and are back after the last', async (_name, isStopped) => {
     const el = day(TODO);
     const play = () => {
       let [ends, stops]: Array<() => void> = [];
@@ -113,8 +116,11 @@ describe('anchors in what slides', () => {
       });
       return { ends: ends!, stops: stops! };
     };
-    const [first, last] = [play(), play()];
-    first.stops();
+    const [one, other] = [play(), play()];
+    // Started first and canceled, or started last and over first, as a fade beside a slide.
+    if (isStopped) one.stops();
+    else other.ends();
+    const last = isStopped ? other : one;
     await new Promise((resolve) => setTimeout(resolve));
     expect(el.style.getPropertyValue(SWITCH)).toBe('none');
     last.ends();

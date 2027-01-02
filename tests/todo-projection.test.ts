@@ -4948,6 +4948,19 @@ describe('what the to-do stylesheet keeps', () => {
           ),
       ),
     ).toBeDefined();
+    // That ring is smaller, and so is the box that stands in for it, or the line would jump there as its
+    // day begins to move (backlog item 1168).
+    for (const end of ['::before', '::after']) {
+      const narrow = all.find(
+        (rule) =>
+          rule.at === '@container todo-cell (width < 140px)' &&
+          rule.selector === `.day-line .todo-cell${end}`,
+      );
+      expect(narrow?.declarations).toEqual([
+        '--day-line-ring-top: calc( var(--calendar-card-event-spacing, 4px) + 0.34em - var(--todo-ink-shift, 0em) )',
+        '--day-line-ring-end: calc( var(--calendar-card-event-spacing, 4px) + 1.19em - var(--todo-ink-shift, 0em) )',
+      ]);
+    }
     // It meets the ring, above and below (backlog item 553); the stand-in box is the ring's:
     // 1.15em from 0.225em down, raised with its text by the row's ink shift (backlog item 561).
     // The line is 20% of the text color (backlog item 538), and a gray at a third without
@@ -5817,6 +5830,9 @@ describe('what the to-do stylesheet keeps', () => {
         (cell) => `${cell}:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after`,
       ),
       '.day-line .todo-cell',
+      // The narrow ring's own box.
+      '.day-line .todo-cell::before',
+      '.day-line .todo-cell::after',
     ]);
     for (const cell of cells) {
       expect(of(`${cell} .todo-title`)).toContain(
