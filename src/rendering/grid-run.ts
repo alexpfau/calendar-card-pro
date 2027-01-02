@@ -854,9 +854,10 @@ export class GridRun {
   }
 
   /**
-   * A hand takes the days: whether the one a week's turn leaves is the next one on its side for as long as the
-   * hand has them, or the day the calendar has there. It is the one that is in view, so that none of them
-   * changes, and that undoes the turn; with next to nothing of it in view, the calendar's takes its place.
+   * A hand takes the days: whether the one a week's turn leaves is the next one on its side, or the day the
+   * calendar has there. It is the one that is in view, so that none of them changes, and that undoes the turn;
+   * with next to nothing of it in view, the calendar's takes its place. So it does under a hand that rests
+   * until the new day has come (`_cameTo`).
    */
   private _settles(): void {
     const { goal, took } = this._track;

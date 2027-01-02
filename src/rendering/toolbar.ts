@@ -1902,7 +1902,8 @@ const monthSlides = new WeakMap<HTMLElement, ReadonlyArray<Animation>>();
 /**
  * Slides the month's name in, once a reader moved into another month: up from below as time goes
  * forward, down as it goes back. The words alone, never the picker's arrow beside them, and nothing
- * for a viewer who asked for less motion.
+ * for a viewer who asked for less motion. It can be read from the first frame on, which a page busy
+ * drawing that month may show for a while.
  *
  * @param root - What the heading is drawn in
  * @param forward - Whether the month is a later one
@@ -1926,7 +1927,7 @@ export function slideMonth(root: ParentNode, forward: boolean): void {
   // The mark the controls beside the month are centered by stays where it is meanwhile, or a draw
   // during the slide would set them by it (`_syncHeadingMiddle`).
   const cap = text.querySelector<HTMLElement>('.toolbar-month-cap');
-  monthSlides.set(text, [slide(text, by, 0), ...(cap ? [slide(cap, -by, 1)] : [])]);
+  monthSlides.set(text, [slide(text, by, 0.4), ...(cap ? [slide(cap, -by, 1)] : [])]);
 }
 
 /**

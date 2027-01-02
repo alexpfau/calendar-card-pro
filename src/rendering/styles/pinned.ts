@@ -47,6 +47,7 @@ export const pinnedGroundStyles = css`
   .content-container[data-scrolled-under] .column-grid[data-pinned] > .lane-band,
   .content-container[data-scrolled-under] .column-grid[data-pinned] > .lane-corner,
   .content-container[data-scrolled-under] .lane-heads[data-pinned],
+  .days-run[data-turns] > .lane-heads,
   .content-container[data-scrolled-under]
     .month-container:not(.month-narrow)
     > .month-weekdays[data-pinned],
@@ -61,9 +62,10 @@ export const pinnedGroundStyles = css`
     ${GROUND_ON}
   }
 
-  /* The buttons beside that name go by it too. A rule of its own, since a browser without :has()
-     drops a whole list for it; there they have their ground at rest as well. */
-  .month-under:has(> .month-side .month-days-day[data-pinned]) > .month-foot {
+  /* The buttons beside that name go by it too, and have it while the days turn (data-turns), which
+     takes names and rows past them. A rule of its own, since a browser without :has() drops a whole
+     list for it; there they have their ground at rest as well. */
+  .month-under:has(> .month-side .month-days-day:is([data-pinned], [data-turns])) > .month-foot {
     ${GROUND_ON}
   }
 

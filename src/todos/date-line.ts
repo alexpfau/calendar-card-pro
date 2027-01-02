@@ -13,7 +13,7 @@ const BUTTON_WIDTH = '--calendar-card-date-button-width';
 const WEATHER_ROOM = '--calendar-card-date-weather-room';
 
 /** The parts of the date whose sizes can affect the overdue target. */
-export const DATE_PARTS =
+const DATE_PARTS =
   ':is(.column-date-content, .day-date-words) > ' +
   ':is(.day, .month, .weekday, .weather, .today-indicator-container.inline)';
 

@@ -60,6 +60,45 @@ describe('a card whose last finger never lifted', () => {
     },
   );
 
+  it('takes the next finger’s tap in Safari, which calls that one the second', async () => {
+    const card = await slid();
+    const opens = vi.fn();
+    card.card._showDialog = opens;
+    const event = card.card.shadowRoot.querySelector('.grid-event.event-interactive');
+    pointer(event, 'pointerdown', { pointerId: 11 });
+    finger(event, 'touchstart', 11, [11]);
+    // Its lift is lost again and again, as while text stays selected, then one comes.
+    for (const id of [12, 13]) {
+      finger(event, 'touchend', id - 1, [id]);
+      expect(card.card._activePointerId).toBeNull();
+      pointer(event, 'pointerdown', { pointerId: id, isPrimary: false });
+      finger(event, 'touchstart', id, [id]);
+      expect(card.card._activePointerId).toBe(id);
+    }
+    pointer(event, 'pointerup', { pointerId: 13, isPrimary: false });
+    finger(event, 'touchend', 13, []);
+    expect(card.card._activePointerId).toBeNull();
+    expect(opens).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the first of three fingers as another lifts, whose touch has its pointer’s number', async () => {
+    const card = await slid();
+    const event = card.card.shadowRoot.querySelector('.grid-event.event-interactive');
+    // Chromium counts touches from 0 and pointers on and on.
+    const there: number[] = [];
+    for (const touch of [0, 1, 2]) {
+      there.push(touch);
+      pointer(event, 'pointerdown', { pointerId: touch + 2, isPrimary: touch === 0 });
+      finger(event, 'touchstart', touch, there);
+    }
+    pointer(event, 'pointerup', { pointerId: 4, isPrimary: false });
+    isOver.mockClear();
+    const ends = vi.fn();
+    event.addEventListener('pointercancel', ends);
+    finger(event, 'touchend', 2, [0, 1]);
+    expect(ends).not.toHaveBeenCalled();
+  });
+
   it('still takes a second finger for one, and a pen beside it', async () => {
     const card = await slid();
     const event = card.card.shadowRoot.querySelector('.grid-event.event-interactive');

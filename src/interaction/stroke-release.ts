@@ -8,6 +8,7 @@
  */
 
 import { UI } from '../config/constants';
+import { STANDS_FOR_MORE } from '../rendering/activation';
 
 /** The color of each wash a press draws on something that stands where a finger may swipe or scroll. */
 export const WASHES: ReadonlyArray<readonly [name: string, value: string]> = [
@@ -20,8 +21,12 @@ export const WASHES: ReadonlyArray<readonly [name: string, value: string]> = [
 ];
 
 /** What a press lights up. A list's row draws an event's wash on the cell around it. */
-const PRESSED =
-  'button, a, [role="button"], [role="gridcell"], .event-interactive, .event-button, .todo-row, td';
+export const PRESSED = [
+  'button, a, [role="button"], [role="gridcell"], td, .event-interactive, .event-button',
+  '.todo-row, .todo-line, .todo-entry, .todo-entry-line, .todo-grid-pill, .todo-grid-marker, .todo-grid-entry',
+  '.todo-grid-overdue, .todo-mark-overdue, .todo-rail-row, .todo-tile, .todo-sb-choice, .summary-line',
+  STANDS_FOR_MORE,
+].join();
 
 /** What is without its wash, until the next press or key. */
 let released: HTMLElement[] = [];

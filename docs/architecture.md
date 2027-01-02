@@ -255,7 +255,7 @@ src/
 │   ├── project.ts                # Which to-dos stand on which day, among its events
 │   ├── calendar.ts               # To-dos on calendar days: the leaves the layouts call
 │   ├── grid-move.ts              # Which to-dos Grid can drag, and the due a drop sends
-│   ├── grid-plan.ts              # Grid's pills and markers placed, pure
+│   ├── grid-plan.ts              # Grid's pills placed in the band, pure
 │   ├── grid.ts                   # Grid's pills, markers and overdue entry, measured
 │   ├── ring.ts                   # A mouse click on a dense line's ring checks it off
 │   ├── row.ts                    # The to-do row every surface draws

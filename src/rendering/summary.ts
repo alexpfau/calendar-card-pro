@@ -19,7 +19,7 @@ import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as TextScale from './text-scale';
 import { todoLeaves } from './todo-seam';
-import { stopCardGesture } from './toolbar';
+import { keepsMouse, stopCardGesture } from './toolbar';
 import * as Types from '../config/types';
 import * as Localize from '../translations/localize';
 import * as Dates from '../utils/dates';
@@ -501,7 +501,7 @@ export function renderSummaryCell(
         class="summary-more"
         type="button"
         hidden
-        @pointerdown=${stopCardGesture}
+        @pointerdown=${keepsMouse}
         @click=${(ev: MouseEvent) => {
           stopCardGesture(ev);
           summary.more(new Date(day.timestamp), ev.currentTarget as HTMLElement);

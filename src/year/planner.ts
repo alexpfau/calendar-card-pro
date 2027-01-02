@@ -38,7 +38,7 @@ import { type Box, markTargets } from './targets';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
 import { drawAvatar } from '../rendering/avatar';
 import type { fadeEdges } from '../rendering/edge-fade';
-import { stopCardGesture } from '../rendering/toolbar';
+import { keepsMouse, stopCardGesture } from '../rendering/toolbar';
 import type { AvatarData } from '../todos/avatar';
 import { monthChoiceLabel, monthHeadingYear } from '../utils/paging';
 import type { WeekdayForm } from '../utils/weekday-forms';
@@ -553,7 +553,7 @@ function renderPill(
       width: px(pill.width),
     })}
     .calendarCardYearDays=${[pill.from, pill.to] satisfies DaysPressed}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${keepsMouse}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
       press.more(events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement, ev);

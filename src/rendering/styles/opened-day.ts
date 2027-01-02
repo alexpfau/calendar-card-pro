@@ -519,7 +519,7 @@ export const openedDayStyles: CSSResult = css`
     --calendar-card-filled-day-pressed: var(--calendar-card-day-mark-pressed);
   }
 
-  .month-date > .day:not(.today-tile) > .day-tile {
+  .month-date > .day:not(.today-tile) {
     --calendar-card-filled-day-hover: color-mix(in srgb, ${selectedDayInk} 15%, transparent);
     --calendar-card-filled-day-pressed: color-mix(in srgb, ${selectedDayInk} 30%, transparent);
   }
@@ -613,7 +613,7 @@ export const openedDayStyles: CSSResult = css`
       );
     }
 
-    .month-date > .day:not(.today-tile) > .day-tile {
+    .month-date > .day:not(.today-tile) {
       --calendar-card-filled-day-hover: var(--calendar-card-day-mark-hover);
       --calendar-card-filled-day-pressed: var(--calendar-card-day-mark-pressed);
     }

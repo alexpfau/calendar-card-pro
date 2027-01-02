@@ -786,8 +786,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
     expect(ownWashes).toHaveLength(3);
     expect(of(`${CELL}::after`)).toEqual([
       ...ROUND.map((d) => ['', d]),
-      // Its colors are the card's own for an event (OWN-COLOR WASHES), from the cell's color.
-      ...ownWashes,
       [HAS, "content: ''"],
       [HAS, 'position: absolute'],
       [HAS, 'z-index: -1'],
@@ -800,6 +798,11 @@ describe('every hover and press, by family (backlog item 558)', () => {
       [HAS, 'transition-property: background-color, box-shadow'],
       [HAS, 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
       [HAS, 'transition-timing-function: linear'],
+    ]);
+    // Its colors are the card's own for an event (OWN-COLOR WASHES), from the cell's color, and on the
+    // cell, where a finger that turned out to swipe takes them back (`interaction/stroke-release.ts`).
+    expect(of(CELL)).toEqual([
+      ...ownWashes,
       [`${HAS} ${NO_COLOR_MIX}`, '--calendar-card-wash-hover: rgba(128, 128, 128, 0.08)'],
       [`${HAS} ${NO_COLOR_MIX}`, '--calendar-card-wash-pressed: rgba(128, 128, 128, 0.16)'],
     ]);
@@ -880,7 +883,8 @@ describe('every hover and press, by family (backlog item 558)', () => {
         .filter((d) => d.property === 'opacity' && d.value.includes('past-event-opacity'))
         .flatMap((d) => d.selectors)
         .filter((selector) => /^\.past-event /.test(selector)),
-    ).toEqual(['.past-event .event-content']);
+      // And what leads a Grid event's title beside a to-do's circle, which no wash reaches.
+    ).toEqual(['.past-event .event-content', '.past-event .grid-event-lead']);
     // The rings take no press, and reach out with the wash, every corner round.
     for (const selector of [
       `${LIST} > .event-button::after`,

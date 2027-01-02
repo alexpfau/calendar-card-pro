@@ -2,11 +2,14 @@
  * What a finger came down on goes dark once it is a stroke (`interaction/stroke-release.ts`): a browser keeps
  * `:active` for as long as the finger is down, and Safari at times for longer.
  */
+import { readFileSync, readdirSync } from 'node:fs';
+
 import { css } from 'lit';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
-import { WASHES, releasesStroke } from '../src/interaction/stroke-release';
+import { PRESSED, WASHES, releasesStroke } from '../src/interaction/stroke-release';
+import { STANDS_FOR_MORE } from '../src/rendering/activation';
 import { cardStyles } from '../src/rendering/styles';
 import { todoStyles } from '../src/todos/styles';
 import { yearStyles } from '../src/year/styles';
@@ -109,4 +112,76 @@ it('knows every color a press washes the days with', () => {
     '--calendar-card-toolbar-step-pressed',
   ]);
   expect(known.filter((name) => !read.has(name))).toEqual([]);
+});
+
+/** Drawn as buttons, which their selectors don't say; a date is one where a press opens its day. */
+const BUTTONS = [
+  '.day',
+  '.day-way-back',
+  '.legend-menu-row',
+  '.mode-auto',
+  '.mode-step',
+  '.month-fold',
+  '.todo-add-row',
+  '.todo-add-to',
+  '.todo-more',
+  '.todo-overdue-toggle',
+  '.todo-picker',
+  '.todo-title-menu',
+];
+
+it('reaches every one of them where it is set: on what it lets go of, or on something around that', () => {
+  const known = new Set<string>(WASHES.map(([name]) => name));
+  const beyond = new Set<string>();
+  for (const text of [cardStyles, todoStyles(css), yearStyles].map(({ cssText }) => cssText)) {
+    for (const { selectors, property } of declarations(text)) {
+      if (!known.has(property)) continue;
+      for (const selector of selectors) {
+        // What the rule is about: the last of the selector, without what it has to be like.
+        const last = selector
+          .replace(/\([^()]*(\([^()]*\)[^()]*)*\)/g, '')
+          .split(/[\s>+~]+/)
+          .pop()!;
+        const [name, pseudo] = [last.replace(/:.*/, ''), /::[\w-]+/.exec(last)];
+        const isButton = BUTTONS.some((each) => name.split(/(?=[.[])/)[0] === each);
+        const tag = isButton ? 'button' : (/^[\w-]+/.exec(name)?.[0] ?? 'div');
+        const element = document.createElement(tag);
+        element.className = [...name.matchAll(/\.([\w-]+)/g)].map(([, each]) => each).join(' ');
+        if (pseudo || !element.matches(PRESSED)) beyond.add(last);
+      }
+    }
+  }
+  expect([...beyond].sort()).toEqual([
+    // Around what is pressed.
+    '.calendars-hidden',
+    '.card-toolbar',
+    '.day-panel-head',
+    '.day-panel-open',
+    '.day-panel-rows',
+    '.fetch-error',
+    '.lane-failed',
+    '.now-next',
+    '.week-row.over-lanes',
+    '.week-tray',
+    'ha-card',
+  ]);
+});
+
+it('hears a finger on every button that stands for events or days, and keeps no other’s', () => {
+  const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((name) =>
+    name.endsWith('.ts'),
+  );
+  const hears = files.flatMap((name) => {
+    const text = readFileSync(`src/${name}`, 'utf8');
+    return [...text.matchAll(/@pointerdown=\$\{keepsMouse\}/g)].map(({ index }) => {
+      // The start of its element, which names its class first.
+      const element = text
+        .slice(Math.max(0, index - 900), index)
+        .split(/<(?:button|span|div)\b/)
+        .pop()!;
+      return /[a-z]+(?:-[a-z]+)+/.exec(element.slice(element.indexOf('class=') + 6))![0];
+    });
+  });
+  const named = STANDS_FOR_MORE.split(', ').map((selector) => selector.slice(1));
+  expect([...new Set(hears)].sort()).toEqual(named.sort());
 });

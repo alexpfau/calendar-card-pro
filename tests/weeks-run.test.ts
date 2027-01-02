@@ -779,6 +779,69 @@ describe('weeks that scroll', () => {
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
   });
 
+  it('slide out beside those of a page too far off to go through what lies between', async () => {
+    const arrived = recordArrivals();
+    const card = await wide();
+    const pages = card._pages as unknown as {
+      slidePage(go: () => void): void;
+      goToPickedDate(day: string): void;
+    };
+    const goes = async (day: string, ms: number) => {
+      pages.slidePage(() => pages.goToPickedDate(day));
+      await settle(card, ms);
+    };
+    /** How much is drawn beside the weeks, and whether any of these is kept out of sight. */
+    const aside = () => [
+      card.shadowRoot!.querySelectorAll('.month-track .month-gone').length,
+      cells(card, '.month-week').some(({ style }) => style.visibility !== ''),
+    ];
+    for (const [day, from] of [
+      ['2028-02-16', 'below'],
+      ['2026-11-18', 'above'],
+    ]) {
+      await goes(day, 100);
+      expect(arrived()).toEqual([`month-track-weeks from ${from}`, `month-gone from ${from}`]);
+      expect(aside()[0]).toBe(1);
+      await settle(card, REST);
+      expect(aside()).toEqual([0, false]);
+      expect(cells(card, '.month-week:not([aria-hidden]) .month-day').map(keyOf)).toContain(day);
+    }
+    // Another one on the way goes on: what left stays where it is seen, and what came follows it out.
+    await goes('2028-02-16', 100);
+    const track = card.shadowRoot!.querySelector<HTMLElement>('.month-track')!;
+    const left = track.querySelector<HTMLElement>('.month-gone')!;
+    const seenAt = () => Math.round(Number(left.style.top.slice(0, -2)) - track.scrollTop);
+    const was = seenAt();
+    arrived();
+    await goes('2030-06-12', 30);
+    expect(arrived()).toEqual(['month-track-weeks from below', 'month-gone from below']);
+    expect([aside()[0], left.isConnected, seenAt()]).toEqual([2, true, was]);
+    // And back on the way it has.
+    await goes('2026-11-18', 3 * REST);
+    expect(aside()).toEqual([0, false]);
+    expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
+  });
+
+  it('have their month’s name come in once, as it is asked for, however long they take', async () => {
+    const card = await wide();
+    const text = card.shadowRoot!.querySelector<HTMLElement>('.toolbar-month-text')!;
+    const comes = vi.spyOn(text, 'animate');
+    let answer = () => {};
+    lab.gate = new Promise((resolve) => (answer = resolve));
+    const pages = card._pages as unknown as { goToPickedDate(day: string): void };
+    pages.goToPickedDate('2031-03-12');
+    await settle(card, 16);
+    expect(text.textContent).toContain('March');
+    expect(comes).toHaveBeenCalledTimes(1);
+    answer();
+    lab.gate = null;
+    await settle(card, 3 * REST);
+    expect(cells(card, '.month-week:not([aria-hidden]) .month-day').map(keyOf)).toContain(
+      '2031-03-12',
+    );
+    expect(comes).toHaveBeenCalledTimes(1);
+  });
+
   it('slide up after a swipe sideways too, and the arrows go on from there', async () => {
     const arrived = recordArrivals();
     const card = await wide();
