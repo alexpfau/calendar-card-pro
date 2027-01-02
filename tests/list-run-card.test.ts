@@ -609,6 +609,44 @@ describe('columns that scroll on', () => {
     expect(inView(card)[0]).toBe('17Jun:4 18Jun:4');
   });
 
+  it('take each ← and → of a key held, however little of the last one is seen', async () => {
+    const card = await mount();
+    // Every slide is still where it began as the next key comes.
+    let away = 0;
+    vi.stubGlobal(
+      'DOMMatrixReadOnly',
+      class {
+        readonly m41 = away;
+      },
+    );
+    const had = Element.prototype.animate;
+    onTestFinished(() => {
+      Element.prototype.animate = had;
+      vi.unstubAllGlobals();
+    });
+    Element.prototype.animate = function (this: Element, frames) {
+      const { style } = this as HTMLElement;
+      const { transform } = (frames as Keyframe[])[0];
+      away = Number.parseFloat(String(transform).split('(')[1]) || 0;
+      style.transform = String(transform);
+      const cancel = () => style.removeProperty('transform');
+      const slide = { playState: 'running', effect: { target: this }, cancel };
+      return slide as unknown as Animation;
+    };
+    const press = async (...keys: string[]) => {
+      for (const key of keys) {
+        area(card).dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }),
+        );
+        await settle(card, 3);
+      }
+    };
+    await press('ArrowRight', 'ArrowRight', 'ArrowRight');
+    expect(inView(card)[0]).toBe('23Jun:4 24Jun:4');
+    await press('ArrowRight', 'ArrowLeft', 'ArrowLeft');
+    expect(inView(card)[0]).toBe('21Jun:4 22Jun:4');
+  });
+
   it('go along with midnight at the start, and stay elsewhere', async () => {
     const card = await mount();
     const midnight = async (day: number) => {
