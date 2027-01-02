@@ -28,6 +28,7 @@ import * as GridMove from '../interaction/grid-move';
 import type * as PopoverModel from '../interaction/popover-model';
 import type { TodoGridMove, TodoHost, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
+import { fitCarriedTodo } from '../utils/carried-time';
 import { getCalendarDayDiff } from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
@@ -37,6 +38,9 @@ import * as Logger from '../utils/logger';
 import type { PageRange } from '../utils/paging';
 import * as PrivateEvents from '../utils/private-events';
 import * as Zone from '../utils/zone';
+
+/** When what a press in Grid holds starts, as a CSS string on what it is drawn into. */
+const CARRIED_TIME = '--calendar-card-grid-carried-time';
 
 /** What a press holds in Grid, and where the pointer takes it (`heldMove`). */
 interface HeldDrag {
@@ -1044,23 +1048,12 @@ export class GridEditsController {
    */
   paintNew(): void {
     this._paintNewBlocks();
-    this._newBlocksMoved();
     this._holdFades();
   }
 
   /** Keeps the events area's fades off what a press draws or moves, until the press ends. */
   private _holdFades(): void {
     holdEdges(this.daysArea(), !!this.heldDraft || !!this.heldMove?.started);
-  }
-
-  /**
-   * Has Grid's to-dos placed again once the new event's block is gone, which happens outside the
-   * card's update. While it is drawn they stand still: one that made room for it could open a band row
-   * for its "+N more", which moves the hours under the press (backlog item 1128).
-   */
-  private _newBlocksMoved(): void {
-    if (!this._newHosts.size && this._host.todoDays())
-      this._host.todos()?.gridPreviewed?.(this._host.todoHost());
   }
 
   /** The new event's blocks as `paintNew` paints them. */
@@ -1166,7 +1159,10 @@ export class GridEditsController {
           GridUtils.computeNowLinePct(now, band) !== null
             ? GridUtils.minutesFromMidnight(now)
             : null;
-        const raised = this._coversAnEvent(plane, extent.startMin, extent.endMin, band, lane?.key);
+        // What a press holds stands on a ground of its own wherever it is.
+        const raised =
+          (!shown.saved && !shown.inPopover) ||
+          this._coversAnEvent(plane, extent.startMin, extent.endMin, band, lane?.key);
         wanted.set(
           plane,
           GridRender.renderNewTimedEvent(
@@ -1249,14 +1245,44 @@ export class GridEditsController {
       } else {
         litRender(template, host, { host: this._host.element() });
       }
-      // While a drag carries an event it floats over the now line (.grid-new-event).
-      host.toggleAttribute('data-lifted', !!(shown.moving ?? shown.todo) && !shown.saved);
+      // While a press holds it, drawing or moving it, it floats over the now line, ringed in its own
+      // color, and says when it starts where it has no time row (.grid-new-event).
+      host.toggleAttribute('data-lifted', !shown.saved && !shown.inPopover);
+      // What a drag carries keeps to its place while the days move under it (`grid-track.ts`).
+      host.toggleAttribute('data-carried', !!(shown.moving ?? shown.todo) && !shown.saved);
+      this._sayStart(host, holder, shown.times);
       // Home Assistant has taken what it stands for.
       host.toggleAttribute('data-written', shown.writeGeneration !== undefined);
+      fitCarriedTodo(host);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();
     this._host.heldDrawn();
+  }
+
+  /**
+   * Hands the stylesheet when what a press holds starts, which a block too short for a time row
+   * draws after its title (`markUntimed`), and a to-do's marker, which has none, always: on the
+   * day it starts on alone, and never for one without a time, which the all-day band holds.
+   *
+   * @param host - What it is drawn into
+   * @param holder - The day's plane, or the all-day band
+   * @param times - Its times
+   */
+  private _sayStart(host: HTMLElement, holder: Element, times: Times.EventTimes): void {
+    const slot = Activation.daySlotOn(holder.parentElement);
+    const here =
+      slot?.kind === 'time' &&
+      GridDraft.dayOf(slot.timestamp) === GridDraft.dayOf(times.start.getTime());
+    const config = this._host.effectiveConfig();
+    const words = FormatUtils.formatTime(
+      times.start,
+      FormatUtils.resolveTimeFormat24h(config, this._host.safeHass()),
+      config.time_two_digit_hours,
+      this._host.effectiveLanguage(),
+    );
+    if (here && !times.allDay) host.style.setProperty(CARRIED_TIME, JSON.stringify(words));
+    else host.style.removeProperty(CARRIED_TIME);
   }
 
   /**
@@ -1353,7 +1379,6 @@ export class GridEditsController {
     this.newShown = null;
     this._markMoveOrigin();
     this._openBandForNew(false);
-    this._newBlocksMoved();
   }
 
   /**

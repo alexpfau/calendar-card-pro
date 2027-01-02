@@ -2915,7 +2915,7 @@ export const gridStyles: CSSResult = css`
     height: calc(
       var(--calendar-card-grid-text-block-ratio, 1) *
         (100% + 4px + var(--calendar-card-grid-text-gaps)) -
-        (4px + var(--calendar-card-grid-text-gaps))
+        (4px + var(--calendar-card-grid-text-gaps)) - var(--calendar-card-grid-text-below, 0px)
     );
     width: calc(
       var(--calendar-card-grid-text-inline-ratio, 1) *
@@ -2939,12 +2939,79 @@ export const gridStyles: CSSResult = css`
     inset-inline-end: auto;
     height: calc(
       var(--calendar-card-grid-text-block-ratio, 1) * (100% + var(--calendar-card-grid-text-gaps)) -
-        (2px + var(--calendar-card-grid-text-gaps))
+        (2px + var(--calendar-card-grid-text-gaps)) - var(--calendar-card-grid-text-below, 0px)
     );
     width: calc(
       var(--calendar-card-grid-text-inline-ratio, 1) *
         (100% + var(--calendar-card-grid-text-gutters)) - var(--calendar-card-grid-text-chrome)
     );
+  }
+
+  /* A to-do's circle at its end leaves no title's room beside it (circledLayout in grid.ts): the
+     text starts under the circle, across the whole event, in a space of its own the fitting never
+     sees. What leads the title, its avatar or its first label, stays beside the circle. */
+  .grid-event-under-todo {
+    --calendar-card-grid-text-below: var(--calendar-card-grid-text-under);
+  }
+
+  .grid-event.grid-event-under-todo .grid-event-disclosure {
+    position: relative;
+    overflow: visible;
+    inset-block-start: var(--calendar-card-grid-text-below);
+    padding-inline-start: 0;
+    margin-inline-start: 0;
+  }
+
+  .grid-event.grid-event-under-todo:is(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure {
+    position: absolute;
+  }
+
+  .grid-event.grid-event-under-todo[data-grid-title-fit] .grid-event-lead {
+    margin-block-start: 1px;
+  }
+
+  .grid-event-lead {
+    position: absolute;
+    inset-block-start: calc(
+      var(--calendar-card-grid-todo-middle) - var(--calendar-card-grid-text-below) - 2px
+    );
+    inset-inline-start: 0;
+    display: flex;
+    max-width: calc(100% - 24px);
+    overflow: hidden;
+    font-size: var(--calendar-card-font-size-event);
+    line-height: 1.2;
+    white-space: nowrap;
+    transform: translateY(-50%);
+  }
+
+  .past-event .grid-event-lead {
+    opacity: var(--calendar-card-past-event-opacity, 0.6);
+  }
+
+  .grid-event-lead > :not(:first-child) {
+    display: none;
+  }
+
+  /* Beside the circle, where an event is no taller: the letters there is room for. */
+  .grid-event.grid-event-beside-todo .grid-event-disclosure {
+    --calendar-card-grid-text-chrome: calc(
+      var(--calendar-card-grid-text-start) + var(--calendar-card-grid-text-gutters)
+    );
+  }
+
+  .grid-event.grid-event-beside-todo[data-grid-title-fit='blank']:not([data-grid-title-labels])
+    .summary-row {
+    visibility: inherit;
+  }
+
+  .grid-event.grid-event-beside-todo[data-grid-title-fit='blank'] .summary > .event-title {
+    text-overflow: clip;
   }
 
   /* Stands in for events the column had no room to draw. Dashed so it reads as a
@@ -3102,11 +3169,92 @@ export const gridStyles: CSSResult = css`
     z-index: 3;
   }
 
-  /* An event a drag moves floats over the line until it is dropped, coming after it in the day.
-     The card marks what it draws it into (GridEditsController._paintNewBlocks). */
+  /* What a press in the hours holds, an event it draws or moves or a to-do it moves, floats over the
+     line until it is let go, coming after it in the day, ringed in its own color. The card marks
+     what it draws it into (GridEditsController._paintWanted). A to-do's marker or pill comes as .grid-carried. */
   .grid-new-event[data-lifted] > .grid-event,
   .grid-new-event[data-lifted] > .grid-event-backdrop {
     z-index: 3;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event {
+    --calendar-card-state-color: var(--calendar-card-event-accent-bar-color);
+  }
+
+  .grid-new-event[data-lifted] > :is(.grid-event, .grid-banner),
+  .grid-new-event[data-lifted] .grid-carried {
+    box-shadow: 0 0 0 1px var(--calendar-card-state-color);
+  }
+
+  /* When it starts, after the title, where it has no time row to say so: a block its fit left none
+     (markUntimed), and a to-do's marker. The time is never cut; the title gives way to it on the
+     one line they share. In the color of the event's own times, a to-do's in the secondary ink. */
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .summary-row::after,
+  .grid-new-event[data-lifted] .grid-carried::after {
+    content: '· ' var(--calendar-card-grid-carried-time);
+    flex: none;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+    zoom: var(--calendar-card-grid-carried-scale, 1);
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .summary-row::after {
+    margin-inline-start: 0.3em;
+    font-size: var(--calendar-card-font-size-event);
+    line-height: inherit;
+    color: var(--calendar-card-color-time);
+  }
+
+  /* Too narrow for both, as a lane of a phone's day: the time alone, smaller where it is wider still
+     (fitCarriedTime). */
+  .grid-new-event[data-lifted] > .grid-event[data-untimed~='alone'] .summary {
+    display: none !important;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed~='alone'] .summary-row::after,
+  .grid-new-event[data-lifted] .grid-carried[data-untimed]::after {
+    margin-inline-start: 0;
+    content: var(--calendar-card-grid-carried-time);
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .summary-row {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    visibility: visible;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .summary {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  /* Nothing under the title, which would lift it off the time's line. */
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] :is(.summary, .event-title) {
+    padding-block-end: 0 !important;
+  }
+
+  /* Where even the time alone is too wide, its bar gives way before its size does, as a to-do's ring. */
+  .grid-new-event[data-lifted] > .grid-event[data-untimed~='bare'] {
+    --calendar-card-grid-text-start: 3px;
+    padding-inline-end: 1px;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed~='bare'] > .event-accent-bar {
+    display: none;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .event-title {
+    display: block;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  .grid-new-event[data-lifted] > .grid-event[data-untimed] .title-word {
+    display: inline;
+    max-width: none;
   }
 
   /* Under the pinned rows none of it is drawn, whatever their ground: a transparent card's hides
