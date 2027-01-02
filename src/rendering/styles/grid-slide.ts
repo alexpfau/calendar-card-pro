@@ -6,7 +6,7 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { PINNED_GROUND } from './pinned';
+import { PINNED_GROUND, PINNED_REACH } from './pinned';
 
 export const gridSlideStyles: CSSResult = css`
   /* The card moves the days sideways itself (grid-track.ts), under a finger and a wheel alike: the
@@ -156,6 +156,12 @@ export const gridSlideStyles: CSSResult = css`
     overflow-y: clip;
   }
 
+  /* A date's ground reaches past it while it is pinned. */
+  .column-grid.slides.with-lanes > .day-column[data-beside] .column-day-header {
+    overflow-y: visible;
+    clip-path: inset(-100px -100px -3px);
+  }
+
   /* A row over the lanes that only such a day has takes no room yet. */
   .column-grid.slides > .day-column[data-beside] .lane-shared {
     padding-block: 0;
@@ -182,5 +188,33 @@ export const gridSlideStyles: CSSResult = css`
 
   .column-grid.slides.from-right:not(.names-over) > :is(.lane-header, .lane-corner) {
     box-shadow: 16px 0 var(--calendar-card-pinned-ground, transparent);
+  }
+
+  /* On its way a day is a layer of its own, and its date can't rise over the band from in there. So the day
+     goes over the band with what scrolls under it, the date on a ground of its own, from the week numbers'
+     row down to the band's rule, and the names over the days. The lines between the lanes, which pass under
+     the band, show through the names' first pixels. */
+  .content-container[data-scrolled-under]
+    > .column-grid.slides.with-lanes
+    > .day-column[style*='will-change'] {
+    z-index: 3;
+  }
+
+  .content-container[data-scrolled-under]
+    > .column-grid.slides.with-lanes[data-pinned]
+    > .day-column[style*='will-change']
+    .column-day-header::before {
+    inset-block: calc(-1 * var(--calendar-card-pinned-week-row-height, 0px)) -1px;
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    ${PINNED_GROUND}
+    ${PINNED_REACH}
+  }
+
+  ha-card.days-slide
+    .content-container[data-scrolled-under]
+    > .column-grid.slides.with-lanes:not(.names-over)
+    > .lane-header {
+    z-index: 4;
+    clip-path: inset(var(--calendar-card-lane-separator-width) -16px 0);
   }
 `;
