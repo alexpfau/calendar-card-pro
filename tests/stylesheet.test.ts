@@ -2183,6 +2183,9 @@ describe('card stylesheet', () => {
         '.slides > .grid-axis',
         '.slides > .grid-head::before',
         '.slides > .grid-allday-row::before',
+        // A day of Day Cards on its way, whose date can't use the band's.
+        '.content-container[data-scrolled-under] > .column-grid.slides.with-lanes[data-pinned] ' +
+          "> .day-column[style*='will-change'] .column-day-header::before",
         '.month-foot.away',
         '.month-fold::after',
       ]);
@@ -2261,6 +2264,8 @@ describe('card stylesheet', () => {
         '.column-grid[data-pinned] > .day-column .column-day-header::before',
         '.column-grid.with-lanes[data-pinned] > .lane-band',
         '.lane-matrix > .lane-heads[data-pinned]',
+        '.content-container[data-scrolled-under] > .column-grid.slides.with-lanes[data-pinned] ' +
+          "> .day-column[style*='will-change'] .column-day-header::before",
       ]);
       // Every month in Dates has a name, and only the one at the edge has a fade under it: there a
       // strip of its own stays, so no other covers the focus ring of the row right under it.
