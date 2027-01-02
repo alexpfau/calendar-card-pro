@@ -775,11 +775,12 @@ describe('another hand, or none, while it is on its way', () => {
   ])('keeps the day a late picture still shows as %s', async (_, isBack) => {
     const card = await slid(ONE);
     await pull(card, 0.4);
-    await card.settle(380);
+    // By the clock its day is there by then, and for four frames more a picture 100 ms late has it on its way.
+    await card.settle(340);
     busy(100);
     turns(card, 30);
     if (isBack) turns(card, 23, -1);
-    await card.settle(6 * FRAME);
+    await card.settle(4 * FRAME);
     const dates = [...rootOf(card).querySelectorAll('.grid-day-body .event-title')].map((each) =>
       each.textContent!.trim(),
     );
