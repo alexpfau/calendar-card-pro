@@ -385,21 +385,25 @@ describe('a day that goes over the week’s edge', () => {
 });
 
 describe('what is asked for while a week slides', () => {
-  it.each([
-    ['the next day', async (card: Mounted) => press(card, 'Next'), '2026-06-24', 8],
-    ['the day before', async (card: Mounted) => press(card, 'Previous'), '2026-06-22', 6],
-    ['where the card opens', async ({ card }: Mounted) => card._pages.turnHome(), '2026-06-16', 0],
-    ['a date by name', async (card: Mounted) => to(card, '2026-06-17'), '2026-06-17', 1],
-  ])('is %s in the end', async (_, ask, day, nth) => {
-    for (const frames of [2, 8, 14]) {
+  describe.each([2, 8, 14])('%i frames on', (frames) => {
+    it.each([
+      ['the next day', async (card: Mounted) => press(card, 'Next'), '2026-06-24', 8],
+      ['the day before', async (card: Mounted) => press(card, 'Previous'), '2026-06-22', 6],
+      [
+        'where the card opens',
+        async ({ card }: Mounted) => card._pages.turnHome(),
+        '2026-06-16',
+        0,
+      ],
+      ['a date by name', async (card: Mounted) => to(card, '2026-06-17'), '2026-06-17', 1],
+    ])('is %s in the end', async (_, ask, day, nth) => {
       const card = await slid(ONE);
       await pull(card, 0.4);
       await card.settle(frames * FRAME);
       await ask(card);
       await card.settle(DONE);
       expect([open(card), seen(card), pages(card)]).toEqual([day, [name(nth)], []]);
-      card.card.remove();
-    }
+    });
   });
 });
 
@@ -411,14 +415,14 @@ describe('a week turned after another day was asked for', () => {
     await settle(2 * FRAME);
   };
 
-  it.each([
-    ['an arrow, back', ONE, next, -0.4, '2026-06-17', 1],
-    ['an arrow, on', ONE, next, 0.4, '2026-07-01', 15],
-    ['an arrow, back, on days that don’t slide', STILL, next, -0.4, '2026-06-17', 1],
-    ['an arrow, on, on days that don’t slide', STILL, next, 0.4, '2026-07-01', 15],
-    ['a date by name', ONE, named, 0.4, '2026-06-24', 8],
-  ])('goes on from it: %s', async (_, more, ask, by, day, nth) => {
-    for (const frames of [1, 6, 12]) {
+  describe.each([1, 6, 12])('%i frames on', (frames) => {
+    it.each([
+      ['an arrow, back', ONE, next, -0.4, '2026-06-17', 1],
+      ['an arrow, on', ONE, next, 0.4, '2026-07-01', 15],
+      ['an arrow, back, on days that don’t slide', STILL, next, -0.4, '2026-06-17', 1],
+      ['an arrow, on, on days that don’t slide', STILL, next, 0.4, '2026-07-01', 15],
+      ['a date by name', ONE, named, 0.4, '2026-06-24', 8],
+    ])('goes on from it: %s', async (_, more, ask, by, day, nth) => {
       const card = await slid(more);
       await pull(card, 0.4);
       await card.settle(frames * FRAME);
@@ -426,8 +430,7 @@ describe('a week turned after another day was asked for', () => {
       await pull(card, by, { frames: 3 });
       await card.settle(DONE);
       expect([open(card), seen(card), pages(card)]).toEqual([day, [name(nth)], []]);
-      card.card.remove();
-    }
+    });
   });
 });
 
