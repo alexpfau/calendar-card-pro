@@ -13914,8 +13914,8 @@ class CalendarCardPro extends LitElement {
               ),
               day: new Date(days[gridColumn].timestamp),
             };
-      // A timed event only a "+N" strip stands for is no event on screen, so there is no ring to wait
-      // for. An all-day event is the band's to judge: its "+N more" hands the ring to the day's panel
+      // A timed event in no hour drawn is no event on screen, so there is no ring to wait for. One only
+      // a "+N" stands for has its ring in the day's panel. An all-day event is the band's to judge: its "+N more" hands the ring to the day's panel
       // (`_gridRingMore`).
       if (this.effectiveView === 'grid' && ringed.found) {
         this._searchRingDrawn = GridRender.gridDrawsRing(
@@ -14029,7 +14029,9 @@ class CalendarCardPro extends LitElement {
       this._daysHidden
         ? undefined
         : daysRun
-          ? 'summary'
+          ? daysRun.hasLanes
+            ? 'lanes'
+            : 'summary'
           : this._gridRun.slides
             ? 'slide'
             : this._listColumns?.runs
@@ -14109,7 +14111,10 @@ class CalendarCardPro extends LitElement {
     });
     const onlyMoved = this._onlyMoved;
     this._onlyMoved = true;
+    const lanes = this._lanes.lanesInList();
+    const laned = lanes && { ...lanes, heads: this._lanes.tellFailures(lanes.heads) };
     if (this._daysRun?.runs) {
+      const areLines = ViewConfig.summaryLines(this.config) !== undefined;
       return this._daysRun.draw((drawn) => this._ringDays(drawn), {
         config: this.effectiveConfig,
         language: this.effectiveLanguage,
@@ -14117,9 +14122,9 @@ class CalendarCardPro extends LitElement {
         eventsTappable: this._eventsActivatable,
         dayAdd,
         headingMonth: headingMonth(),
-        ...(ViewConfig.summaryLines(this.config) === undefined
-          ? { weather: this.weatherForecasts }
-          : { summary: this._summaryItems }),
+        ...(areLines
+          ? { summary: this._summaryItems }
+          : { weather: this.weatherForecasts, lanes: laned }),
         failed,
         onlyMoved,
       });
@@ -14150,7 +14155,6 @@ class CalendarCardPro extends LitElement {
         failed,
       });
     }
-    const lanes = this._lanes.lanesInList();
     return Render.renderGroupedEvents(
       days,
       this.effectiveConfig,
@@ -14160,7 +14164,7 @@ class CalendarCardPro extends LitElement {
       this._eventsActivatable,
       dayAdd,
       headingMonth(),
-      lanes && { ...lanes, heads: this._lanes.tellFailures(lanes.heads) },
+      laned,
       this._summaryDays(days),
     );
   }
@@ -16803,6 +16807,11 @@ class CalendarCardPro extends LitElement {
    * @returns The button and its day, or null where the event is drawn or is not Grid's to count
    */
   private _gridRingMore(): { button: HTMLElement; day: Date } | null {
+    // A timed event behind the "+N" of an overlap.
+    const [strip] = seenIn(this.renderRoot, 'button[data-search-ring]');
+    const body = strip?.closest('.grid-day-body');
+    const slot = body && Activation.daySlotOn(body);
+    if (slot && 'timestamp' in slot) return { button: strip, day: new Date(slot.timestamp) };
     const at = this._searchRingGridDay;
     if (!at || this.renderRoot.querySelector('.search-ring')) return null;
     const button = seenIn(this.renderRoot, '.grid-more').find(

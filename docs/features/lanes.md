@@ -148,7 +148,8 @@ agenda:
 ```
 
 Each day is a row and each person a column. Where the lanes don't fit, they scroll sideways and the dates stay. A day with
-nothing for anybody says so once.
+nothing for anybody says so once. On a card with a height the days [scroll on](/features/layout-appearance#scrolling-on)
+under the names, which stay at the top.
 
 ## 🗄️ A Row per Lane in Day Cards
 

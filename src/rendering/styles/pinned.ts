@@ -47,6 +47,7 @@ export const pinnedGroundStyles = css`
   .content-container[data-scrolled-under] .column-grid[data-pinned] > .lane-band,
   .content-container[data-scrolled-under] .column-grid[data-pinned] > .lane-corner,
   .content-container[data-scrolled-under] .lane-heads[data-pinned],
+  .days-run[data-turns] > .lane-heads,
   .content-container[data-scrolled-under]
     .month-container:not(.month-narrow)
     > .month-weekdays[data-pinned],

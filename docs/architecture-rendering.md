@@ -801,7 +801,7 @@ grow past, written or not, so theirs always count as bound.
 ### A List or a Summary That Scrolls On
 
 In a height it is given a List or a Summary fills it with days and scrolls on without an end (`scroll`), or
-keeps its pages: with `off`, without a set height, in lanes, and with what counts from a page's first day
+keeps its pages: with `off`, without a set height, and with what counts from a page's first day
 (`DaysRun.runs`, `_isLimited`). A compact limit on the days counts even where a page has no more of them, as every load
 would be cut to it. A `card_max_height` is no set height: the card would always be as tall as it.
 
@@ -825,6 +825,12 @@ neither there nor here (`MonthDays.passesOver`, `reaches`); else the days in vie
 
 **A day taller than the card is gone through by its rows,** a Summary's by its entries (`MonthDays._turnThrough`). All
 other days of a Summary are turned whole.
+
+**Lanes scroll on as one matrix** (`laneFrame`): the run is the grid with the lanes' tracks, and each day a part that takes
+them by `subgrid`, so the rules for a page's days hold for these as well. The names stay at the top, and everything that
+places a day counts from under them (`DayParts.over`, `MonthDays._roomIn`). While a turn has only the days that go and come
+seen, the names and the lines between the lanes go on standing (`data-turns`). What opens from a day in them has to find
+the tracks past the part's own subgrid (`relay-layer.ts` › `tracksOf`).
 
 **One draws the list.** Column List has it while its columns stand or have the room (`ListColumnsController.columnsStand`),
 and else the days one under another, whose width goes on being judged for columns (`_yield`).
@@ -1360,19 +1366,30 @@ arrives, takes the renderer's own path, untouched.
   date row. A narrow day's to-dos are segments of its capsule in their lists' colors, in the Day
   List's order (`TodoLeaves.narrow`), and the Day List fits events first, then to-dos, under one
   "+N more", with today's overdue entry beside its header (`TodoLeaves.beside`). The Day Panel lists every to-do of its day (`todosOn`).
-- **Grid.** `grid-plan.ts` places, pure, and `grid.ts` measures. Date-only to-dos are pills in the
+- **Grid.** `grid-plan.ts` plans the band, pure, and `grid.ts` draws and measures. Date-only to-dos are pills in the
   all-day band, in rows no banner holds in their column, opening rows up to `allday_band_max_rows`
   as one more all-day event would (`planGridBand`). A pill keeps a banner's height, shorter than a
   marker's 24 px target, so the band never grows for to-dos; a mouse click on its ring checks it
-  off, and a tap opens its details. Timed ones are one-line markers at their due
-  minute, placed by the card as an event block starting then would be (`TodoGridInput.place`,
-  `placeAtMinute` in `rendering/grid.ts`): the same rule-aware clearance, under a block ending at
-  its minute as a touching block's, and its top composed as `.grid-event` composes a block's
-  (`grid-block.ts`), written on a wrapper in the event blocks' font so a length in `em` resolves
-  as theirs does. So a marker's top edge is an event's at the same minute and its inline edges its
-  lane's events'. Each is drawn only where its box, read off an unseen probe placed the same way,
-  `HIT_EXTRA` above and below included, meets no event box the browser drew (`placeMarkers`).
-  Markers whose hit areas meet collapse into one that opens the Day Panel. Whatever is not drawn, once the plane is measured, is
+  off, and a tap opens its details. Timed ones are one-line markers at their due minute, and the
+  card lays them out with the day's events in one pass (`layoutDayBlocks` in `rendering/grid.ts`):
+  the leaves hand it each one's minute, lane and height (`TodoLeaves.gridMarks`), a marker counts as
+  an event as long as it is tall, and the card hands back each one's place, or the `+N` strip that
+  counts it (`TodoGridInput.spots`). In the cascade a marker hosts nothing and ends where the next
+  block beside it starts (`CascadeOptions.onTop`), since it is drawn in a layer over the blocks; one
+  over an event gets that layer's ground from the card (`renderMarkGround`). Where sharing the width
+  would leave an event too little for its title, the events are laid out without the to-dos, which lie
+  over their end as circles, and the events' text keeps clear of those (`circledLayout`). A short event is laid
+  out as tall as its floor draws it where that meets a marker, and as long as it lasts elsewhere, so
+  a day without to-dos is laid out as on a card without lists. Heights are pixels and the layout is
+  in minutes, so `measure` in `todos/grid.ts` reads a marker's height at each list's scale, an hour
+  rule's thickness and the hours' height off the page, from one unseen probe each, and asks for
+  another draw where they differ from what was assumed. A marker's top edge is an event's at the same
+  minute (`placeAtMinute`): the same rule-aware clearance, under a block ending at its minute as a
+  touching block's, and its top composed as `.grid-event` composes a block's (`grid-block.ts`),
+  written on a wrapper in the event blocks' font so a length in `em` resolves as theirs does. A
+  to-do whose list has no lane lies across them all where none of them holds anything then, else it is a
+  pill in the band (`DayBlocks.lifted`). One outside the set hours, however far the hours scroll, and a
+  date-only one the band has no row for, is
   counted in the day's "+N more" in the band (`planGridBand`), which the card draws counting the
   banners it has no row for too (`layoutBand` in `rendering/grid.ts`), on the day's lowest free row
   or on its last, which the card keeps for it as Month keeps a day's last line, a banner there
