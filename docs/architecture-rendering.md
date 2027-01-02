@@ -1030,8 +1030,8 @@ state on the card and nowhere else.
   the days would leap to where they should be by then. So they go on as they went for as long as the page took to show the
   slide before, or left a finger unheard.
 - **A finger is as fast as its own times say** (`finger-pace.ts`), not as the page hears of it. After a silence it stood
-  as long as the page drew with nothing heard, and a frame that came late says so only for when it was due: what the finger
-  did meanwhile is heard just after it. Where the page was too busy to draw, it goes by the points the browser kept
+  as long as the page drew in time with nothing heard. A late frame says nothing: a move waits to be heard over as many as
+  three of them in a row. Where the page was too busy, the points the browser kept of the way tell
   (`getCoalescedEvents`), and without any the finger went all along, which is the slower of the two: a day too few is better
   than one too many.
 - **However fast the days go, all in view is drawn.** From where they are to where they come to (`GridTrack.span`) is drawn

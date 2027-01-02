@@ -76,6 +76,21 @@ describe('on a page that draws', () => {
     expect(speed()).toBeGreaterThan(1);
   });
 
+  it('takes the later of two places at one time, as times may come rounded', () => {
+    const { goes, speed } = down();
+    goes(295);
+    pass(FRAME);
+    goes(280);
+    goes(275);
+    expect(speed()).toBeCloseTo(20 / FRAME, 2);
+  });
+
+  it('has no speed yet where all of its places are of one time', () => {
+    const { goes, speed } = down();
+    goes(280);
+    expect(speed()).toBeCloseTo(0);
+  });
+
   it('has none where it stood before it lifted', () => {
     const { goes, speed } = down();
     for (const x of [270, 240]) {
@@ -111,7 +126,7 @@ describe('on a page too busy to hear of it', () => {
     pass(200);
     for (const then of frames.splice(0)) then(now());
     expect(goes(260)).toBeCloseTo(200, 0);
-    expect(speed()).toBeCloseTo(40 / (200 - FRAME), 2);
+    expect(speed()).toBeCloseTo(0.2, 2);
   });
 
   it.each([
@@ -128,19 +143,49 @@ describe('on a page too busy to hear of it', () => {
     // Heard right after that frame, and not by it.
     vi.advanceTimersByTime(10);
     goes(290 - px);
-    expect(speed()).toBeLessThan((1.3 * px) / (late + 10));
+    expect(speed()).toBeLessThan((1.1 * px) / (late + 10));
   });
 
-  it('knows one that stood on a page all of whose frames are late', () => {
+  describe.each([40.5, 56, 80])('all of whose frames take %i ms', (each) => {
+    /** So many of them go by, each drawn. */
+    const late = (count: number): void => {
+      for (let nth = 0; nth < count; nth += 1) {
+        vi.advanceTimersByTime(each);
+        for (const then of frames.splice(0)) then(now());
+      }
+    };
+
+    it('takes a slow pull for no faster than it was, over however many', () => {
+      const { goes, speed } = down();
+      late(5);
+      vi.advanceTimersByTime(10);
+      goes(300 - 0.2 * (5 * each + 10));
+      expect(speed()).toBeCloseTo(0.2, 2);
+    });
+
+    it('knows a flick after it stood by the points of its way', () => {
+      const { goes, speed } = down();
+      late(8);
+      const began = now();
+      late(1);
+      vi.advanceTimersByTime(10);
+      // 60 px in 40 ms, all heard as one.
+      const points: Points = [8, 16, 24, 32].map((time) => [began + time, 300 - 1.5 * time]);
+      goes(240, points, began + 40);
+      expect(speed(began + 42)).toBeGreaterThan(0.75);
+    });
+  });
+
+  it('knows one that stood by frames every 33 ms, as an iPhone draws them that saves power', () => {
     const { goes, speed } = down();
     for (let times = 0; times < 15; times += 1) {
-      vi.advanceTimersByTime(40);
+      vi.advanceTimersByTime(33);
       for (const then of frames.splice(0)) then(now());
     }
     vi.advanceTimersByTime(10);
-    goes(240);
-    // Since the last one was due, rather than since it came down.
-    expect(speed()).toBeCloseTo(60 / (40 - FRAME + 10), 1);
+    goes(260);
+    // The last one came right before it was heard, and it goes since then, or for a frame at least.
+    expect(speed()).toBeCloseTo(40 / FRAME, 1);
   });
 
   /** So many places every so often, each so much on. */

@@ -2,13 +2,16 @@
  * How fast a finger goes, by its own times rather than by when a page heard of it. A page that is busy hears
  * nothing for a while and then where the finger is by now, just as one hears of a finger that stood and then
  * went on. What tells them apart is what the page drew meanwhile: with nothing heard by then, it still stood.
- * That holds for a frame that came when it was due. Just after a late one, all that happened meanwhile is heard.
+ * That holds for a frame that came in time alone: a move waits to be heard over as many as three late ones in a
+ * row. Where all of them are late, the points the browser kept of the way tell.
  */
 
 import { LANDING } from './landing';
 
 /** How long a frame takes, in milliseconds. */
 const FRAME = 16;
+/** How long one may take and still be in time, which an iPhone saving power draws every 33 ms. */
+const IN_TIME = 2.5 * FRAME;
 
 /** Where a finger was, and when by its own times. */
 interface Point {
@@ -20,7 +23,7 @@ export class FingerPace {
   private _seen: Point[];
   /** Where it was since it was last heard of, where the browser kept that. */
   private _between: Point[] = [];
-  /** By when nothing was heard, as the page drew; when it drew last, and how long that one took to come. */
+  /** When the page drew in time since; when it drew last of all, and how long that one took to come. */
   private _drawn: number[] = [];
   private _drew = performance.now();
   private _took = 0;
@@ -39,9 +42,8 @@ export class FingerPace {
     const draws = (): void => {
       const time = performance.now();
       this._took = time - this._drew;
-      // One that came late knows only of when it was due: what came after may still wait to be heard.
-      this._drawn.push(Math.min(time, this._drew + FRAME));
       this._drew = time;
+      if (this._took <= IN_TIME) this._drawn.push(time);
       this._frame = requestAnimationFrame(draws);
     };
     this._frame = requestAnimationFrame(draws);
@@ -97,6 +99,8 @@ export class FingerPace {
       if (point.time - from > LANDING.look) {
         this._seen = [{ time: this._stoodUntil(from, point.time), x: was }];
       }
+      // Of two at one time, as times may come rounded, the later place is where it was.
+      if (this._last.time === point.time) this._seen.pop();
       this._seen.push(point);
     }
     while (this._seen.length > 2 && to.time - this._seen[1].time >= LANDING.look)
