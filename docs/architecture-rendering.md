@@ -124,11 +124,10 @@ the warning names a fault to fix.
   numbers alone in `utils/month-follow.ts`, where every number of the rule is (`FOLLOW`).
   `month-track.ts` is the weeks' box, years of weeks of one height with 20 of them drawn, those out of view hidden from
   a screen reader (`veilWeeks`): a move sets
-  its scroll position once, on a whole week, and slides the weeks there. That slide sets out as late as the last
-  ones were on the screen (`utils/lateness.ts`), three frames at the least, and a slide it takes over from comes on
-  until then: begun at once, it had covered more than half a row in its first picture on a busy page. One that carries a
-  hand's movement on waits for nothing. One that takes over before the last has set out goes on from
-  where the weeks stand, never toward where nobody sends them any more. It snaps by no CSS, since the
+  its scroll position once, on a whole week, and slides the weeks there. Where the weeks follow the list's scroll,
+  that slide sets out as late as the last ones were on the screen (`utils/lateness.ts`), three frames at the least, and
+  the one it takes over from comes on until then, unless that had not set out yet: begun at once, it had covered more than
+  half a row in its first picture on a page busy with a fling. A key, a press and a hand are answered at once. It snaps by no CSS, since the
   weeks drawn are exchanged under what the browser snapped to. A hand scrolls the box as the browser
   does it (`MonthRun.runTop`, `browsedMonth`): the day read and the page stay, the heading and the
   days that stand back go by the month most of the days in view are in (`Paging.monthInView`), and the weeks go back to

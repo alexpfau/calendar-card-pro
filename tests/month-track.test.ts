@@ -136,6 +136,9 @@ it.each([
   },
 );
 
+/** Sends them on with the scroll of the list beside them. */
+const follow = (top: number) => track.moveTo(top, undefined, undefined, true);
+
 describe('on a page busy with the scroll', () => {
   let made: Array<{
     frames: Keyframe[];
@@ -168,12 +171,12 @@ describe('on a page busy with the scroll', () => {
   });
 
   it('set out with the picture that first shows them, and come on as they did until then', async () => {
-    track.moveTo(13);
+    follow(13);
     // A page that takes 90 ms for a frame.
     vi.stubGlobal('requestAnimationFrame', (next: () => void) => setTimeout(next, 90));
-    track.moveTo(14);
+    follow(14);
     await vi.advanceTimersByTimeAsync(100);
-    track.moveTo(15);
+    follow(15);
     const [comes, sets, rests] = made[2].frames;
     const waits = (sets.offset as number) * made[2].duration;
     expect(waits).toBeGreaterThan(80);
@@ -187,10 +190,10 @@ describe('on a page busy with the scroll', () => {
   });
 
   it('come on over the week they are sent to, passing it just then', () => {
-    track.moveTo(13);
+    follow(13);
     // In the three frames it waits before any was measured, 50 of these go by, and the week is 100.
     far = 150;
-    track.moveTo(12);
+    follow(12);
     const [comes, sets] = made[1].frames;
     expect(Math.abs(px(sets))).toBeLessThan(1);
     expect(Math.abs(px(comes))).toBeGreaterThan(40);
@@ -294,9 +297,9 @@ describe('seen on the way', () => {
   it.each([5, 30, 49])(
     'stay where they are as they are sent back %i ms later, before they set out',
     async (ms) => {
-      track.moveTo(11);
+      follow(11);
       const places = await film(ms);
-      track.moveTo(10);
+      follow(10);
       places.push(...(await film(600)));
       expect(Math.max(...places.map((place) => Math.abs(place - 1000)))).toBeLessThan(1);
     },
@@ -305,9 +308,9 @@ describe('seen on the way', () => {
   it.each([5, 30, 49, 60, 90, 150, 250])(
     'go on to another week %i ms later without a step back or a leap',
     async (ms) => {
-      track.moveTo(11);
+      follow(11);
       const places = await film(ms);
-      track.moveTo(12);
+      follow(12);
       places.push(...(await film(600)));
       const steps = places.slice(1).map((place, index) => place - places[index]);
       expect(Math.min(...steps)).toBeGreaterThan(-0.01);
@@ -316,15 +319,27 @@ describe('seen on the way', () => {
     },
   );
 
+  it('set out at once for a key or a press, and go on from where they are seen', async () => {
+    track.moveTo(11);
+    const places = await film(33);
+    expect(places[places.length - 1]).toBeGreaterThan(1040);
+    follow(12);
+    await film(20);
+    track.moveTo(13);
+    const from = seen();
+    await film(34);
+    expect(seen() - from).toBeGreaterThan(70);
+  });
+
   it('measure nothing any more once they are gone', async () => {
     const frames = vi.fn(() => 1);
     vi.stubGlobal('requestAnimationFrame', frames);
-    track.moveTo(11);
+    follow(11);
     track.leaveTrack();
     // The frame never comes, as in a card off the page: what is waited for instead says nothing.
     await vi.advanceTimersByTimeAsync(1000);
     track.syncTrack(10);
-    track.moveTo(11);
+    follow(11);
     const places = await film(60);
     expect(places[places.length - 1]).toBeGreaterThan(1005);
   });

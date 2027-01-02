@@ -511,9 +511,10 @@ export class MonthRun {
    * @param day - The day now read
    * @param was - The day read before
    * @param waits - Whether the weeks stand still meanwhile, as while the keyboard is on one of their days
+   * @param isScroll - Whether a hand's scroll came there, rather than the card or a key at once
    * @returns Whether anything else has to be drawn: now, or once the scroll rests
    */
-  readOn(day: Date, was: Date, waits: boolean): 'now' | 'rest' | false {
+  readOn(day: Date, was: Date, waits: boolean, isScroll = true): 'now' | 'rest' | false {
     const { only } = this._page ?? {};
     if (only && this._weeks === this._all) return false;
     this._onward = day < was ? -1 : 1;
@@ -528,7 +529,7 @@ export class MonthRun {
       const week = this._number(day);
       const top = this._number(this._top.day);
       const next = followWeek(top, week, this._number(was), this._weeks);
-      if (next !== top || browsed) this._showWeek(next);
+      if (next !== top || browsed) this._showWeek(next, isScroll);
     }
     // Its page's weeks and days are all drawn.
     if (only) return false;
@@ -565,9 +566,9 @@ export class MonthRun {
     } else this._showWeek(next);
   }
 
-  private _showWeek(number: number): void {
+  private _showWeek(number: number, follows = false): void {
     this._top.day = this._weekStart(number);
-    this._track.moveTo(number);
+    this._track.moveTo(number, undefined, undefined, follows);
     this.veilWeeks();
   }
 

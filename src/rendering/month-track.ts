@@ -572,8 +572,11 @@ export class MonthTrack {
    * @param top - The week to put first in view
    * @param ms - How long that takes
    * @param pace - How fast it sets off, for a hand's movement it carries on (`carried`)
+   * @param follows - Whether they follow another scroll, whose frames keep the page busy: the slide sets
+   *   out with the picture that first shows it then, and until then the one it takes over from goes on.
+   *   Nobody waits for that one, as for a key or a press, which is answered at once
    */
-  moveTo(top: number, ms: number = LANDING.slide, pace?: number): void {
+  moveTo(top: number, ms: number = LANDING.slide, pace?: number, follows = false): void {
     if (this._turn.runs && this.turnTo(top)) return;
     if (top !== this._top) this._anchor = null;
     if ((top === this._top && !this._hand) || !this._box) return;
@@ -589,16 +592,14 @@ export class MonthTrack {
       this._later = setTimeout(() => this.moveTo(top, ms, pace), wait);
       return;
     }
-    // A hand's movement goes on without a stop; else the slide sets out with the picture that first shows
-    // it, and until then the one it takes over from goes on.
-    const ahead = pace === undefined ? Math.max(LATE, this._late.ms) : 0;
+    const ahead = follows ? Math.max(LATE, this._late.ms) : 0;
     const now = this._offset();
     const then = this._offset(ahead);
     const from = this._line.at(this._box) - then;
     this._put(top);
     this._movedAt = performance.now();
     if (still) return;
-    this._late.watch();
+    if (follows) this._late.watch();
     this._glide(this._line.at(this._box) - from, this._line.far, ms, pace, {
       ms: ahead,
       px: now - then,

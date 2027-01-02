@@ -2705,7 +2705,7 @@ export class MonthController {
     this._mark(after, focused ? undefined : after);
     // The weeks never move under a day the keyboard is on; one that was tapped holds nothing up.
     const waits = focused && held!.matches(':focus-visible');
-    const draws = this._run.readOn(after, before, waits);
+    const draws = this._run.readOn(after, before, waits, !this._days.leaps);
     this._restDraws ||= draws === 'rest';
     // Not where the days drawn end before the scroll may.
     if (draws === 'now' || (this._restDraws && this._days.nearsEnd)) this._drawRead();
