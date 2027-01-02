@@ -12,6 +12,7 @@
  */
 
 import { drawnScale } from './edge-fade';
+import { FingerPace, type FingerPoint, pointsOf, timeOf } from './finger-pace';
 import { notchOf, paceOf } from './glide';
 import { stripStart } from './grid';
 import { LANDING, type Way, landsOn } from './landing';
@@ -35,9 +36,6 @@ const SLOP = 8;
 
 /** How long a frame takes, in milliseconds. */
 const FRAME = 16;
-
-/** How fast a finger that stood is at most within its first frame, in pixels a millisecond. */
-const SETS_OFF = 3;
 
 /**
  * For how many frames a slide has the page to itself before the card draws what it comes to: a browser takes
@@ -138,8 +136,9 @@ interface Stroke {
   from: number;
   /** How much larger than laid out the days are drawn, which a way on the screen is divided by to be theirs. */
   scale: number;
-  /** Where it was lately. */
-  seen: Array<{ readonly time: number; readonly x: number }>;
+  readonly pace: FingerPace;
+  /** Where it was since it was last heard of, where the browser says so. */
+  between: readonly FingerPoint[];
 }
 
 export class GridTrack {
@@ -488,7 +487,7 @@ export class GridTrack {
   private _strokeFrom(day: number): void {
     const stroke = this._stroke!;
     this._from = this._down = day;
-    stroke.from = stroke.seen[stroke.seen.length - 1].x;
+    stroke.from = stroke.pace.x;
   }
 
   /** Whether a slide under way is over by the clock, and has yet to be heard of. */
@@ -739,6 +738,10 @@ export class GridTrack {
         passive: true,
         signal,
       });
+      target.addEventListener('pointermove', this._pointed as EventListener, {
+        passive: true,
+        signal,
+      });
       for (const end of ['touchend', 'touchcancel']) {
         target.addEventListener(end, this._lifted as EventListener, { passive: true, signal });
       }
@@ -746,21 +749,36 @@ export class GridTrack {
     const [{ identifier: id, clientX: x, clientY: y }] = touches;
     const isAlone = isFirst && touches.length === 1 && !(ev.touches?.length > 1);
     // Where the days are on their way, the finger has them from the first pixel on.
-    this._stroke = isAlone
-      ? { id, x, y, axis: null, from: x, scale: 1, seen: [{ time: performance.now(), x }] }
-      : null;
+    this._forgets();
+    if (isAlone) {
+      const pace = new FingerPace({ time: timeOf(ev), x });
+      this._stroke = { id, x, y, axis: null, from: x, scale: 1, pace, between: [] };
+    }
     if (isFirst) this._host.held(true);
+  };
+
+  /** What a finger does counts no more. */
+  private _forgets(): void {
+    this._stroke?.pace.end();
+    this._stroke = null;
+  }
+
+  /** The browser tells more of a finger's way by its pointer, right before the touch. */
+  private readonly _pointed = (ev: PointerEvent): void => {
+    if (this._stroke && ev.isPrimary && ev.pointerType === 'touch') {
+      this._stroke.between = pointsOf(ev);
+    }
   };
 
   private readonly _stroked = (ev: TouchEvent): void => {
     const touch = Array.from(ev.changedTouches).find(
       (each) => each.identifier === this._stroke?.id,
     );
-    if (touch && !this._isPressed) this._follow(touch);
+    if (touch && !this._isPressed) this._follow(touch, timeOf(ev));
   };
 
   /** Has the days follow the finger, once that goes across them. */
-  private _follow({ clientX: x, clientY: y }: Touch): void {
+  private _follow({ clientX: x, clientY: y }: Touch, time: number): void {
     const stroke = this._stroke!;
     const [across, upright] = [Math.abs(x - stroke.x), Math.abs(y - stroke.y)];
     if (stroke.axis === null && Math.max(across, upright) >= SLOP) {
@@ -770,17 +788,10 @@ export class GridTrack {
         this._px === 0 && !this._slide ? stroke.x + Math.sign(x - stroke.x) * SLOP : stroke.x;
       if (stroke.axis === 'x') stroke.scale = drawnScale(this._area!);
     }
-    const now = performance.now();
-    const last = stroke.seen[stroke.seen.length - 1];
-    // A finger that stood a while set off no sooner than a frame before it is heard to move again. One that
-    // is farther on by then went all along, and the page was too busy to hear it.
-    if (now - last.time > LANDING.look) {
-      if (Math.abs(x - last.x) <= SETS_OFF * FRAME) {
-        stroke.seen = [{ time: now - FRAME, x: last.x }];
-      } else this._lag = Math.min(LAGS, now - last.time - FRAME);
-    }
-    stroke.seen.push({ time: now, x });
-    while (stroke.seen.length > 2 && now - stroke.seen[1].time > LANDING.look) stroke.seen.shift();
+    const held = stroke.pace.goes({ time, x }, stroke.between);
+    stroke.between = [];
+    // What a page so busy is told next is as late on the screen.
+    if (held > 0) this._lag = Math.min(LAGS, held - FRAME);
     if (stroke.axis !== 'x') return;
     const went = (x - stroke.from) / stroke.scale;
     const px = (this._down - this._base) * this._step - this._sign * went;
@@ -800,24 +811,23 @@ export class GridTrack {
     );
     if (touches.length === 0) return;
     const own = touches.find(({ identifier }) => identifier === this._stroke?.id);
-    if (own && ev.type === 'touchcancel') this._stroke = null;
+    if (own && ev.type === 'touchcancel') this._forgets();
     // Where it lifted is where it last went, which no move may have said.
-    else if (own && !this._isPressed) {
-      const { seen } = this._stroke!;
-      if (own.clientX !== seen[seen.length - 1].x) this._follow(own);
+    else if (own && !this._isPressed && own.clientX !== this._stroke!.pace.x) {
+      this._follow(own, timeOf(ev));
     }
     if (this._contacts.size > 0) return;
     const stroke = this._stroke;
-    this._stroke = null;
+    this._forgets();
     // A finger that held an event leaves the days where its steps took them, or are taking them.
     const isMoved = this._hand || this._caught !== 0;
-    if (!this._isPressed && isMoved) this._release(stroke);
+    if (!this._isPressed && isMoved) this._release(stroke, timeOf(ev));
     this._caught = 0;
     this._host.held(false);
   };
 
   /** Where the last finger leaves the days, they go on by themselves. */
-  private _release(stroke: Stroke | null): void {
+  private _release(stroke: Stroke | null, time: number): void {
     const { at } = this;
     let day = this._from;
     let speed = 0;
@@ -825,11 +835,8 @@ export class GridTrack {
     if (!stroke && this._hand) day = Math.round(at);
     // Nor does one that moved nothing keep them from where they were going.
     else if (stroke && this._hand && stroke.axis !== 'y') {
-      const [first] = stroke.seen;
-      const last = stroke.seen[stroke.seen.length - 1];
-      const isStill = performance.now() - last.time >= LANDING.look || last.time <= first.time;
-      const went = (-this._sign * (last.x - first.x)) / stroke.scale;
-      speed = isStill || stroke.axis === null ? 0 : went / (last.time - first.time);
+      const pace = stroke.axis === null ? 0 : stroke.pace.speed(time);
+      speed = pace === 0 ? 0 : (-this._sign * pace) / stroke.scale;
       const way = (Math.sign(speed) || Math.sign(at - this._down) || this._caught) as Way;
       day = this._host.swiped(this._from, this._down, at, speed, way);
     }
@@ -883,7 +890,8 @@ export class GridTrack {
     this._settle(this._goal);
     this._listens.abort();
     this._listens = new AbortController();
-    this._area = this._stroke = null;
+    this._forgets();
+    this._area = null;
     this._contacts.clear();
     this._isPressed = false;
     this._caught = 0;

@@ -458,6 +458,7 @@ export class GridRun {
     const { axis, gap } = this._room;
     const step = this._step;
     // The axis is held by the strip, and would go with its first column were that laid after the area's start.
+    // On the way only then, which takes a dozen swipes and more without a rest.
     const isOut = base < this._from || base + this._count > this._from + this._columns;
     this._track.rebase(isOut ? 1 : this._count, isOut);
     this._rows.comes = this._track.glides;

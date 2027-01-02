@@ -1019,8 +1019,11 @@ state on the card and nowhere else.
   them on top of that, from its first pixel on (`Slide.by`). What slowed them would be seen late as well, and so as a jump.
 - **A bend waits for the page** (`GridTrack._lag`). It reaches the screen once the page is through with what it draws, and
   the days would leap to where they should be by then. So they go on as they went for as long as the page took to show the
-  slide before, or left a finger unheard. A finger that is far on after such a silence went all along: taken for one that
-  stood, it would be as fast as if it had gone all that in one frame.
+  slide before, or left a finger unheard.
+- **A finger is as fast as its own times say** (`finger-pace.ts`), not as the page hears of it. After a silence it stood
+  where the page drew meanwhile, and set off a frame ago. Where the page was too busy to draw, it goes by the points the
+  browser kept (`getCoalescedEvents`), and without any the finger went all along, which is the slower of the two: a day too
+  few is better than one too many.
 - **However fast the days go, all in view is drawn.** From where they are to where they come to (`GridTrack.span`) is drawn
   in one, and only what the page has by now counts (`GridRun._there`), not what the card was asked to draw. A hand takes
   them no farther than that (`reach`). Once more days are there, they go on from where the last one drawn held them, and
