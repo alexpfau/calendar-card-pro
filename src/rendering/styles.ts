@@ -743,7 +743,7 @@ const frameStyles = css`
   /* A grid whose lanes scroll sideways under one day (backlog item 773) turns the day from its
      date, a band its lanes share and the card's heading, and leaves the lanes to the browser: the
      events area hands its own axis back over what the card restricts, the head's rows take it
-     again. Days that slide under a finger do so by their dates too. */
+     again. Days that slide take a finger across them everywhere (styles/grid-slide.ts). */
   ha-card.swipe-head,
   ha-card.swipe-head:not(.days-slide) .grid-head,
   ha-card.swipe-head:not(.days-slide) .grid-head * {

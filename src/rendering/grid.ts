@@ -90,7 +90,7 @@ export const columnOf = (element: Element | undefined): number => {
 /**
  * Days drawn on either side of those in view, which slide through the events area (`grid-run.ts`). The
  * grid has columns for more of them than are drawn, so that one that comes or goes moves none of the
- * others, and its axis is a column wide enough to stand where the first of those columns is on the track.
+ * others, and the axis stays at their start while they begin before it.
  */
 export interface GridStrip {
   /** Whether they go from right to left. */
@@ -104,15 +104,20 @@ export interface GridStrip {
   /** How wide a day is, and the hour axis, in pixels. */
   readonly dayPx: number;
   readonly axisPx: number;
-  /** How far down the track the columns begin, and where it ends. */
+  /** Where the columns begin, in pixels from where the axis does: before it by the days drawn there. */
   readonly startPx: number;
-  readonly endPx: number;
-  /** How many rows the days in view give the all-day band, which those that slide in keep to. */
-  readonly rows: { now: number };
+  /**
+   * How many rows the days in view give the all-day band, which those that slide in keep to; and while days
+   * give way to others (`comes`), the most either has, so that what leaves with a day is drawn until then.
+   */
+  readonly rows: { now: number; most: number; readonly comes: boolean };
   /** What a day drawn holds, as text (`GridDays.saysOf`), and what its elements are told by. */
   readonly says: ReadonlyArray<string>;
   readonly keys: ReadonlyArray<string>;
 }
+
+/** Where the strip begins, as its style says it: the grid stands out by its inset. */
+export const stripStart = (px: number): string => `calc(${px}px - var(--calendar-card-grid-inset))`;
 
 /**
  * Split a day's events into the band and the body.
@@ -2560,10 +2565,12 @@ export function renderGridGroupedEvents(
   // The band is as high as the days in view need it, whatever comes in beside them: those that slide in
   // keep to its rows until they rest there, or every hour would move with each of them.
   if (strip && seen.length === strip.inView) {
-    strip.rows.now = layBand(seen, maxRows, undefined, slot + strip.first).rows;
+    const { rows } = layBand(seen, maxRows, undefined, slot + strip.first);
+    strip.rows.most = strip.rows.comes ? Math.max(strip.rows.most, rows) : rows;
+    strip.rows.now = rows;
   }
   const cuts = strip && new Set([strip.first, strip.first + strip.inView].filter((at) => at > 0));
-  const most = strip ? strip.rows.now : maxRows;
+  const most = strip ? strip.rows.most : maxRows;
   // Each day of those that slide has its own band where it is in lanes; the one in view comes last, as
   // to-dos tell by the last band of a draw whether its rows have moved the hours.
   const apart = strip !== undefined && across !== undefined;
@@ -2593,6 +2600,8 @@ export function renderGridGroupedEvents(
   // labels, which only the grid holds. Such an engine also predates container queries (Safari 16,
   // Chrome 105), so the event and banner rules behind Grid's `@container` blocks apply nowhere there.
   const banded = bandRows > 0;
+  /** Whether nothing is left of it but what goes with the day that leaves. */
+  const isSpent = !banded && strip !== undefined && most > 0;
   // What runs the length of a day column, the tints and the day rules, is drawn in two pieces
   // while there is a band: the band's in the band's box and the body's below it. With no band
   // row 3 is empty and one piece spanning both rows draws exactly what the body's would.
@@ -2777,7 +2786,8 @@ export function renderGridGroupedEvents(
   /** What one band holds: that of all days, or of the one it is told. */
   const drawBand = (laid: ReturnType<typeof layBand>, at: number) => {
     // A band that isn't there has no row for what the days beside those in view would have in it.
-    const [banners, mores] = bandRows > 0 || low ? [laid.banners, laid.mores] : [[], []];
+    const isDrawn = banded || isSpent || low;
+    const [banners, mores] = isDrawn ? [laid.banners, laid.mores] : [[], []];
     // Under its day's banners on a row of its own, so none is cut short for it, or beside its date
     // where there is no band.
     const counts = mores.map(({ day, column, row, count, todos: own }) =>
@@ -2819,8 +2829,7 @@ export function renderGridGroupedEvents(
     index < gridDays.length ? (strip?.keys[index] ?? String(index)) : 'todos';
   /** The same for what lies over the hours, of which there is a rule for each day that comes or goes. */
   const planeKeyOf = (_part: unknown, index: number): string => {
-    if (index < ruled.length) return `rule ${index}`;
-    return index === ruled.length ? 'reach' : 'todos';
+    return index < ruled.length ? `rule ${index}` : 'todos';
   };
   /** Every part the to-dos have of one kind, each day's where each has a band. */
   const todoParts = (kind: 'head' | 'plane'): unknown =>
@@ -2897,7 +2906,7 @@ export function renderGridGroupedEvents(
         gridTemplateColumns: `${strip ? `${strip.axisPx}px` : axisWidth} ${dayTracks}`,
         ...(strip && {
           width: 'max-content',
-          'margin-inline-start': `calc(${strip.startPx}px - var(--calendar-card-grid-inset))`,
+          'margin-inline-start': stripStart(strip.startPx),
         }),
         columnGap: gap,
         '--calendar-card-grid-gap': gap,
@@ -3012,15 +3021,16 @@ export function renderGridGroupedEvents(
       <div class="grid-allday-row" style=${boxStyle}>
         ${banded ? renderDayTints(gridDays, hass, weekendTint, todayTint, '3', firstDay, cuts ?? new Set()) : nothing}
         ${
-          banded
+          banded || isSpent
             ? html`
                 <div
-                  class="grid-allday-band"
+                  class=${isSpent ? 'grid-allday-band leaves' : 'grid-allday-band'}
                   style=${styleMap({
                     gridColumn: strip ? '1 / -1' : `1 / span ${gridDays.length + 1}`,
                     gridRow: '3',
                     gridTemplateColumns: boxTracks ?? 'subgrid',
-                    gridTemplateRows: across ? 'auto' : `repeat(${bandRows}, auto)`,
+                    gridTemplateRows:
+                      across || bandRows === 0 ? 'auto' : `repeat(${bandRows}, auto)`,
                   })}
                   .calendarCardDaySlot=${
                     across
@@ -3056,7 +3066,7 @@ export function renderGridGroupedEvents(
       ${
         strip
           ? repeat(
-              withTodoPart([...separators(bodyRows), renderReach(strip)], todoParts('plane')),
+              withTodoPart(separators(bodyRows), todoParts('plane')),
               planeKeyOf,
               (part) => part,
             )
@@ -3064,19 +3074,6 @@ export function renderGridGroupedEvents(
       }
     </div>
   `;
-}
-
-/**
- * Says how far the days' track goes, by the one element that stands at its end.
- *
- * @param strip - The days on it
- * @returns The element
- */
-function renderReach({ startPx, endPx }: GridStrip): TemplateResult {
-  return html`<div
-    class="grid-reach"
-    style=${styleMap({ 'inset-inline-start': `${endPx - startPx}px` })}
-  ></div>`;
 }
 
 /**

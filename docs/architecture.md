@@ -168,9 +168,10 @@ src/
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
 │   ├── grid-run.ts               # Grid's days as they slide sideways: which are drawn, and the page that follows
-│   ├── grid-track.ts             # What they are scrolled on, and how they come to rest
+│   ├── grid-track.ts             # Where they stand, what a finger does with them, and the slide that takes them on
+│   ├── slide-path.ts             # The way they go, which is bent while the browser plays it
+│   ├── hours-shift.ts            # The hours under them as the room over the hours changes
 │   ├── grid-days.ts              # The days they are filled from, beside the card's page
-│   ├── one-way.ts                # Has a slanted finger scroll one way at a time
 │   ├── grid-edits-controller.ts  # A new event drawn into Grid, and one dragged to another time
 │   ├── grid-accessibility.ts     # Full configured names for timed Grid events
 │   ├── month.ts                  # The month view: six week rows, bars, lines and "+N more"

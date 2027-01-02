@@ -27,13 +27,6 @@ export const LANDING = {
   look: 64,
   /** How long a box is kept from moving on by itself, which takes a browser some frames to hear. */
   brake: 90,
-  /**
-   * How long a box left where a finger that was no swipe lifted is watched for what the browser goes on to
-   * move it by, after it was last scrolled at all: an iPhone may begin only after the finger has gone.
-   */
-  kept: 300,
-  /** How far it has to move by itself, in pixels, to be more than a browser putting it on a whole pixel. */
-  drift: 2,
   /** How much later than asked for a timer comes on a page too busy to have said what was scrolled. */
   late: 32,
   /** How much of the way to the next one has to be behind it for a scroll that stands to go on there. */
@@ -106,32 +99,6 @@ export interface LandingHost {
    * @param speed - How fast it moved as that began, in pixels a millisecond, which it sets off with
    */
   land?(rest: Rest, ms: number, speed: number): void;
-  /**
-   * Where a finger's movement ends as the finger lifts, for a box that decides that then rather than
-   * after where the browser would carry it: what the browser would add is ended.
-   *
-   * @param speed - How fast it moved as the finger lifted, in pixels a millisecond; 0 for not at all
-   * @param way - Which way it went last
-   * @returns Where it rests and how long it takes to get there, or null where it stays as it is; and,
-   *   where what the finger did is no swipe (`decides`), whether what moves it by itself is ended at once,
-   *   as for one that moved it, or only once anything does (`'drift'`), so that what goes up or down runs on
-   */
-  release?(
-    speed: number,
-    way: Way,
-  ): { readonly rest: Rest; readonly ms: number; readonly holds?: 'now' | 'drift' } | null;
-  /**
-   * Whether the lift says where it rests though nothing moved it, with no speed: what the finger did is no
-   * swipe, as it went up or down, or another joined it, or the browser took it away, and whatever the
-   * browser goes on to move is no swipe either.
-   */
-  decides?(): boolean;
-  /**
-   * How fast the finger itself went as it lifted, along the box, in pixels a millisecond: a box may not
-   * have moved yet as a quick one lifts, as an iPhone scrolls after the finger has gone. Null where it
-   * barely moved, as for a tap.
-   */
-  swept?(): number | null;
   /** Hears that it came to rest where it is, not brought anywhere. */
   stays?(): void;
 }
@@ -184,9 +151,6 @@ export class Landing {
   private _isLoose = false;
   /** Lets the box be scrolled again (`_brake`). */
   private _release: (() => void) | null = null;
-  /** Where it was left as a finger lifted that was no swipe, and stays until it moves by itself (`decides`). */
-  private _kept: { at: number; readonly rest: Rest; readonly ms: number } | null = null;
-  private _keeps: ReturnType<typeof setTimeout> | undefined;
 
   /** The box was scrolled, by a hand or by what one left it with. */
   scrolled(): void {
@@ -235,21 +199,6 @@ export class Landing {
       moved = last !== undefined && Math.abs(this._host.at() - last.at) >= 1;
       if (moved) this._sample(performance.now());
     }
-    const swept = isDown ? null : (this._host.swept?.() ?? null);
-    // A move the box made is one whether its scroll was told of before the lift or is still to be.
-    const isMoved = this._heard || this._owes || moved;
-    if (isDown) this.unkeep();
-    const isDecided = !isDown && this._host.decides?.() === true;
-    if (
-      !isDown &&
-      !this._observes &&
-      this._host.release &&
-      (isMoved || swept !== null || isDecided)
-    ) {
-      this._isTouched = false;
-      this._released(swept ?? 0, isDecided);
-      return;
-    }
     this._isTouched = isDown;
     // A movement read as it lifts counts as one heard of before, whichever the browser tells of first.
     this._isFlung = !isDown && (this._heard || moved);
@@ -273,86 +222,6 @@ export class Landing {
   }
 
   /**
-   * The last finger lifted from a box that decides where it rests then.
-   *
-   * @param swept - How fast the finger went, which counts where the box went slower
-   * @param isDecided - Whether what it did is no swipe (`decides`)
-   */
-  private _released(swept: number, isDecided = false): void {
-    const last = this._seen[this._seen.length - 1];
-    const went =
-      last !== undefined && performance.now() - last.time < LANDING.look ? this._speed : 0;
-    const fastest = isDecided ? 0 : Math.abs(swept) > Math.abs(went) ? swept : went;
-    const moves = Math.abs(fastest) > this._momentum.least;
-    const speed = moves ? fastest : 0;
-    const way =
-      (Math.sign(this._went) as Way) || (Math.sign(speed) as Way) || this._came || this._caught;
-    const landing = this._host.release!(speed, way);
-    if (!landing) {
-      this.stop();
-      return;
-    }
-    this.stop();
-    if (landing.holds === 'now' || (!isDecided && moves)) this._brake();
-    this._host.land?.(landing.rest, landing.ms, speed);
-    this._stood = landing.rest();
-    if (landing.holds === 'drift') {
-      this._kept = { at: this._host.at(), rest: landing.rest, ms: landing.ms };
-      this._keepFor();
-    }
-  }
-
-  /**
-   * Hears the box scroll, before anything else does: where it was left as a finger lifted that was no swipe
-   * and it now moves by itself, the browser goes on with what that finger did, which is ended, and it goes
-   * back. What goes up or down only goes on.
-   *
-   * @returns Whether it was taken back
-   */
-  drifted(): boolean {
-    const kept = this._kept;
-    if (!kept) return false;
-    if (Math.abs(this._host.at() - kept.at) < LANDING.drift) {
-      this._keepFor();
-      return false;
-    }
-    this.unkeep();
-    this.stop();
-    this._brake();
-    this._host.land?.(kept.rest, kept.ms, 0);
-    this._stood = kept.rest();
-    return true;
-  }
-
-  /**
-   * The card moved it, not the browser: where it was left as a finger lifted that was no swipe is where the
-   * card has it now, and anything the browser goes on to move it by is read from there.
-   */
-  followed(at = this._host.at()): void {
-    if (!this._kept) return;
-    this._kept.at = at;
-    this._keepFor();
-  }
-
-  /** Where it is now, at another width, is where it was left: what it moves by is read from there. */
-  rebase(): void {
-    if (this._kept) this._kept.at = this._host.at();
-  }
-
-  /** Keeps it where it was left for as long as anything still scrolls it. */
-  private _keepFor(): void {
-    clearTimeout(this._keeps);
-    this._keeps = setTimeout(() => this.unkeep(), LANDING.kept);
-  }
-
-  /** Whatever the browser goes on to move it by counts as anything would: the card moves it on, or a hand. */
-  unkeep(): void {
-    clearTimeout(this._keeps);
-    this._keeps = undefined;
-    this._kept = null;
-  }
-
-  /**
    * A hand stopped what the card was scrolling, which is to come to rest from there as from any scroll.
    *
    * @param way - Which way that went
@@ -364,27 +233,8 @@ export class Landing {
     this._cameAt = this._host.at();
   }
 
-  /**
-   * The box was laid out anew, so much larger, with what it shows where it was: what was seen of it is
-   * where that would have been.
-   *
-   * @param by - How much larger, as a ratio
-   */
-  rescale(by: number): void {
-    this._seen = this._seen.map(({ time, at }) => ({ time, at: at * by }));
-    this._stood *= by;
-    if (this._cameAt !== undefined) this._cameAt *= by;
-    this._leads = undefined;
-  }
-
-  /** Where it would be brought from here, if a hand did nothing more; null where it stays as it is. */
-  restFromHere(): Rest | null {
-    return this._rest(0);
-  }
-
   /** A wheel or a key scrolls it, which is waited for. A browser may have done so before it says so. */
   byHand(): void {
-    this.unkeep();
     this._isFlung = false;
     this._release?.();
     if (this._owes) this._wait();
@@ -398,8 +248,7 @@ export class Landing {
   }
 
   /** Whatever was heard so far counts no more: it stands, or was put somewhere. */
-  stop(keepsWatch = false): void {
-    if (!keepsWatch) this.unkeep();
+  stop(): void {
     this._owes = false;
     this._came = 0;
     this._cameAt = undefined;
@@ -504,11 +353,6 @@ export class Landing {
       if (box.scrollLeft !== left) box.scrollLeft = left;
       if (box.scrollTop !== top) box.scrollTop = top;
     };
-  }
-
-  /** Lets the box be scrolled again where it was kept from that, where it is. */
-  unbrake(): void {
-    this._release?.();
   }
 
   /**

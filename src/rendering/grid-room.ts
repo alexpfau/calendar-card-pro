@@ -42,7 +42,7 @@ const BAND_ROW = 24;
  * row it then has none of.
  */
 const datesPx = (head: HTMLElement): number =>
-  head.offsetHeight - (head.querySelector<HTMLElement>('.day-empty')?.offsetHeight ?? 0);
+  head.offsetHeight - ((seenIn(head, '.day-empty')[0] as HTMLElement)?.offsetHeight ?? 0);
 
 /** How much more than the set hours can be in view, with no all-day row over them, in minutes. */
 const BEFORE = 60;
@@ -1019,10 +1019,10 @@ export class GridRoom {
 
 /**
  * How far a transform has moved the hours off their place in the area, as the Day's hours rise while
- * Month opens a day. Their place is where they come to rest: read with the rise in it, it scrolls the
+ * Month opens a day, or go down for the all-day row of one that slides in. Their place is where they come to rest: read with the rise in it, it scrolls the
  * area by the rise, which the hours then fall short of once they settle.
  */
-function movedBy(body: HTMLElement, area: HTMLElement): number {
+export function movedBy(body: HTMLElement, area: HTMLElement): number {
   let moved = 0;
   for (let at: HTMLElement | null = body; at && at !== area; at = at.parentElement) {
     const transform = getComputedStyle(at).transform;
