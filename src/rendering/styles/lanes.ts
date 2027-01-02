@@ -604,7 +604,10 @@ export const laneStyles: CSSResult = css`
     ${PINNED_REACH}
   }
 
-  .lane-matrix:has(> .lane-heads[data-pinned]) .lane-cell * {
+  /* What takes focus, or what a search rings, comes into view below the names. The card writes their
+     height while they are pinned and none otherwise, so the rule doesn't ask: a :has() on the matrix
+     had a browser style every event anew whenever a day came or went. */
+  .lane-matrix .lane-cell * {
     scroll-margin-top: var(--calendar-card-pinned-head-height, 0px);
   }
 
@@ -914,9 +917,10 @@ export const laneStyles: CSSResult = css`
 
   /* The first day keeps the room under the band's rule that every later day keeps under its own
      (day_spacing), so the page has one rhythm from the band down. On the date and on each lane's
-     part rather than on the row, so the dates' ground covers it where the lanes scroll. */
-  .lane-matrix > .lane-heads + .lane-day > *,
-  .lane-matrix > .lane-heads + .lane-week-number + .lane-day > * {
+     part rather than on the row, so the dates' ground covers it where the lanes scroll. By name: a
+     universal selector after a sibling has everything below styled anew. */
+  .lane-matrix > .lane-heads + .lane-day > :where(.date-column, .lane-cell),
+  .lane-matrix > .lane-heads + .lane-week-number + .lane-day > :where(.date-column, .lane-cell) {
     padding-top: var(--calendar-card-day-spacing);
   }
 

@@ -863,6 +863,7 @@ export class DaysRun {
     }
     this._bind(area);
     this._fresh = false;
+    if (this.hasLanes) noteRules(area);
     this._stand();
     // On a dashboard's hidden tab nothing is in view, and all that follows goes by what is. Shown again, the
     // card is drawn anew (`MonthDays._observe`), and the heading once more: that draw may give the toolbar
@@ -1589,6 +1590,28 @@ function inView(each: Element, area: Element, over: number): 'whole' | 'part' | 
   const top = view.top + over * drawnScale(area as HTMLElement);
   if (box.bottom <= top + 1 || box.top >= view.bottom - 1) return null;
   return box.top >= top - 1 && box.bottom <= view.bottom + 1 ? 'whole' : 'part';
+}
+
+/**
+ * Notes on each day drawn in lanes what the next one begins with, as far as the wash behind its date
+ * reaches down to it (styles/day-press.ts): a month's rule, a week's, or nothing but its space or its
+ * week's number.
+ */
+function noteRules(area: Element): void {
+  for (const part of area.querySelectorAll<HTMLElement>(':scope > .days-run > .days-part')) {
+    const next = part.nextElementSibling;
+    const first = next?.matches('.days-part') ? next.firstElementChild : null;
+    const under = first?.matches('.month-separator')
+      ? 'month'
+      : first?.matches('.week-separator')
+        ? 'week'
+        : first?.matches('.week-row-table, .lane-day')
+          ? 'near'
+          : undefined;
+    if (part.dataset.under === under) continue;
+    if (under) part.dataset.under = under;
+    else delete part.dataset.under;
+  }
 }
 
 /** What each row of a day of List's holds beside the date, by the day and its place in it. */

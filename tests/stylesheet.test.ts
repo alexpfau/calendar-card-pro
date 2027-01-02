@@ -1,3 +1,4 @@
+import { css } from 'lit';
 import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
@@ -8,6 +9,7 @@ import * as Constants from '../src/config/constants';
 import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
 import { cardStyles, darkStrengths, generateCustomPropertiesObject } from '../src/rendering/styles';
 import { EVENT_WASH_HOVER, WASHED_INK } from '../src/rendering/styles/wash';
+import { todoStyles } from '../src/todos/styles';
 import {
   PINNED_HEAD_HEIGHT_PROPERTY,
   PINNED_WEEK_ROW_HEIGHT_PROPERTY,
@@ -89,7 +91,10 @@ function scanRules(): { selectors: string[]; body: string }[] {
         // Skip at-rules: their prelude is not a selector list.
         if (!prelude.startsWith('@')) {
           out.push({
-            selectors: prelude.split(',').map((s) => s.replace(/\s+/g, ' ').trim()),
+            // What `:is()` lists stays with its selector.
+            selectors: prelude
+              .split(/,(?![^()]*(?:\([^()]*\)[^()]*)*\))/)
+              .map((s) => s.replace(/\s+/g, ' ').trim()),
             body: CSS.slice(start, i),
           });
         }
@@ -2537,6 +2542,18 @@ describe('card stylesheet', () => {
       expect(declared('.grid-new-event[data-lifted] .grid-carried::after', 'flex')).toBe('none');
     });
 
+    it('keeps the title a Grid to-do has no room for in its line, which its ring stands on', () => {
+      // Without it the ring stands on its own bottom edge, 3 px too high beside the time a drag says.
+      const sheet = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+      const hiding = [...sheet.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(
+        ([, selector, body]) =>
+          selector.includes('.todo-grid-marker') &&
+          selector.includes('.todo-grid-title') &&
+          /display:\s*none/.test(body),
+      );
+      expect(hiding.map(([, selector]) => selector.trim())).toEqual([]);
+    });
+
     it('draws none of the now indicator under the pinned rows, whatever their ground', () => {
       // A transparent card's pinned rows hide nothing. The line's own place in the scrolling area
       // times every part, so none is left behind.
@@ -2661,8 +2678,8 @@ describe('card stylesheet', () => {
       // margin, or its own focus would scroll the area back to the top.
       const margin = `var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px)`;
       expect(declared('.grid-day-body *', 'scroll-margin-top')).toBe(margin);
-      expect(declared('.grid-allday-row:not([data-pinned]) *', 'scroll-margin-top')).toBe(margin);
-      expect(declared('.grid-allday-row *', 'scroll-margin-top')).toBe('');
+      expect(declared('.grid-allday-row *', 'scroll-margin-top')).toBe(margin);
+      expect(declared('.grid-allday-row[data-pinned]', PINNED_HEAD_HEIGHT_PROPERTY)).toBe('0px');
 
       // The week numbers moved into the head with their row.
       expect(declared('.grid-head > .column-week-number', 'margin-bottom')).toBe('2px');
@@ -2732,9 +2749,8 @@ describe('card stylesheet', () => {
       expect(declared('.month-weekdays[data-pinned]', 'position')).toBe('');
 
       const margin = `var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px)`;
-      expect(declared('.column-grid[data-pinned] .column-events *', 'scroll-margin-top')).toBe(
-        margin,
-      );
+      expect(declared('.column-grid .column-events *', 'scroll-margin-top')).toBe(margin);
+      expect(declared('.lane-matrix .lane-cell *', 'scroll-margin-top')).toBe(margin);
       expect(declared('.month-week *', 'scroll-margin-top')).toBe(margin);
     });
 
@@ -2893,7 +2909,6 @@ describe('card stylesheet', () => {
       ).toEqual([
         '.lane-matrix > .lane-heads[data-pinned] + .lane-week-number',
         '.lane-matrix > .lane-heads[data-pinned]',
-        '.lane-matrix:has(> .lane-heads[data-pinned]) .lane-cell *',
       ]);
     });
 

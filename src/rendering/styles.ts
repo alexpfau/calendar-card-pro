@@ -587,6 +587,9 @@ const hostStyles = css`
     /* The room a box keeps at the inline edges where it cuts its text, resolved in each box's
        own font; see "Marks above and below the line". */
     --calendar-card-inline-room: 1px;
+    /* Each card's own: one inside another's events area would take that one's. Unset rather than 0,
+       so what a rule falls back to holds. */
+    --calendar-card-pinned-head-height: initial;
   }
 
   /* Every gate admitting round() or overflow: clip for the marks also asks for
@@ -743,7 +746,9 @@ const frameStyles = css`
   /* A grid whose lanes scroll sideways under one day (backlog item 773) turns the day from its
      date, a band its lanes share and the card's heading, and leaves the lanes to the browser: the
      events area hands its own axis back over what the card restricts, the head's rows take it
-     again. Days that slide take a finger across them everywhere (styles/grid-slide.ts). */
+     again, but for a band drawn in lanes, which the card marks (band-in-lanes) rather than the
+     stylesheet asking what it holds: that had a browser style whole days anew in every view. Days
+     that slide take a finger across them everywhere (styles/grid-slide.ts). */
   ha-card.swipe-head,
   ha-card.swipe-head:not(.days-slide) .grid-head,
   ha-card.swipe-head:not(.days-slide) .grid-head * {
@@ -751,7 +756,7 @@ const frameStyles = css`
     touch-action: pan-y pinch-zoom;
   }
 
-  ha-card.swipe-head:not(.days-slide) .grid-allday-row:not(:has(.grid-band-lanes)) * {
+  ha-card.swipe-head:not(.days-slide) .grid-allday-row:not(.band-in-lanes) * {
     touch-action: pan-y;
     touch-action: pan-y pinch-zoom;
   }

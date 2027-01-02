@@ -335,6 +335,23 @@ describe('the all-day events of one day in lanes', () => {
   });
 });
 
+describe('the mark on a band in lanes', () => {
+  // What a finger may do over the band goes by it (ha-card.swipe-head in styles.ts).
+  it('is there with the lanes, and only with them', async () => {
+    for (const config of [
+      lanes({ days_to_show: 1 }),
+      lanes({ days_to_show: 2 }),
+      lanes({ days_to_show: 1, time_grid: { lane_headers: 'never' } }),
+    ]) {
+      for (const events of [[[16, 0, 0, 'Fair']], []] as [number, number, number, string][][]) {
+        const { root } = await cardWithDays(config, 900, events);
+        const row = root.querySelector('.grid-allday-row')!;
+        expect(row.matches('.band-in-lanes')).toBe(row.querySelector('.grid-band-lanes') !== null);
+      }
+    }
+  });
+});
+
 describe('a press in one day’s all-day lanes', () => {
   it('is in the lane under it, on the band around the lanes as on them', async () => {
     const card = await cardWithDays(lanes({ days_to_show: 1 }), 900, [[16, 0, 0, 'Fair']]);

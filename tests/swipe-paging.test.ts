@@ -1261,9 +1261,7 @@ describe('what a card that swipes declares to the browser', () => {
         declarations,
       },
       {
-        selectors: [
-          'ha-card.swipe-head:not(.days-slide) .grid-allday-row:not(:has(.grid-band-lanes)) *',
-        ],
+        selectors: ['ha-card.swipe-head:not(.days-slide) .grid-allday-row:not(.band-in-lanes) *'],
         declarations,
       },
       { selectors: ['.view-switcher', '.view-switcher-pill'], declarations },
