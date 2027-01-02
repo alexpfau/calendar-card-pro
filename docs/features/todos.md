@@ -411,7 +411,8 @@ a time because some lists use that timestamp to mean the whole day.
 
 In Grid, a to-do is counted in its day's **+N more** rather than drawn when its time is outside the
 hours Grid shows, or when the all-day band is full for a to-do with a date alone. One at the same
-time as more than `max_simultaneous_events` allows is counted in the **+N** strip there. Where the
+time as more than `max_simultaneous_events` allows is counted in the **+N** strip there, before any
+event is. Where the
 band's last row is an all-day event's and the day needs it for its **+N more**, that event is
 counted there too.
 :::
