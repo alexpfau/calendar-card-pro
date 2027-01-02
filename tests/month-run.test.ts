@@ -1167,6 +1167,31 @@ describe('a turn of the month and its list', () => {
     expect(list(card).scrollTop).toBe(dayOf(card, '2027-01-01').offsetTop);
   });
 
+  it.each([
+    ['a wheel', (box: Element) => box.dispatchEvent(new WheelEvent('wheel', { deltaY: 130 }))],
+    ['a key', (box: Element) => box.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))],
+    ['the scroll bar', (box: Element) => box.dispatchEvent(new PointerEvent('pointerdown'))],
+    [
+      'a finger that has let go',
+      (box: Element) => {
+        finger(box, 'touchstart', 1);
+        finger(box, 'touchend', 1);
+      },
+    ],
+  ])('keeps what %s scrolled meanwhile, on top of where it leads', async (_name, hand) => {
+    const card = await mount();
+    await turn(card, 'next', 90);
+    const box = list(card);
+    hand(box);
+    box.scrollTop += 130;
+    box.dispatchEvent(new Event('scroll'));
+    await settle(card, 3 * REST);
+    expect(box.scrollTop).toBe(dayOf(card, '2026-12-01').offsetTop + 130);
+    box.dispatchEvent(new Event('scroll'));
+    await settle(card, REST);
+    expect(seen(card).slice(0, 2)).toEqual(['December 2026', '2026-12-02']);
+  });
+
   it('is off as the card is edited before it set off', async () => {
     const card = await mount();
     const edited = card as CardUnderTest & { editMode: boolean };

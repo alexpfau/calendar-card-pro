@@ -9,8 +9,10 @@
  * List's columns are a track of the same kind that runs sideways (`list-run.ts`), all one width.
  */
 
+import { drawnScale } from './edge-fade';
 import { carriedCurve, keepNotch, notchOf, paceOf } from './glide';
 import { LANDING, LANDING_CURVE, Landing, type Way, landsOn } from './landing';
+import { copyOf, dress } from './page-turn';
 import { SheetSlide } from './sheet-slide';
 import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
@@ -257,6 +259,18 @@ export class MonthTrack {
   private readonly _turn = new SheetSlide(() => this._turned());
   /** Whether the next update turns to its week. */
   private _turnsNext = false;
+  /** The weeks a turn leaves that is too far to go through, which slide out with others right beside them. */
+  private _leaving: {
+    readonly way: -1 | 1;
+    readonly holder: HTMLElement;
+    readonly height: number;
+    /** How far under the box's top they begin. */
+    readonly at: number;
+  } | null = null;
+  private readonly _aside = new SheetSlide(() => {
+    this._endAside();
+    this._arrived();
+  });
 
   /**
    * @param _find - The box, where one is drawn
@@ -320,6 +334,8 @@ export class MonthTrack {
       }
     }
     if (!box) return;
+    // Weeks a draw put there since.
+    if (this._aside.runs) this._veilAside();
     const measured = this._measure();
     const was = this._was;
     this._was = null;
@@ -333,8 +349,11 @@ export class MonthTrack {
     // Laid anew or drawn again where a hand left them: they stay there, by date, never on a week's start.
     if (this._top === null && this._keepAnchor(top)) return;
     const turns = this._turnsNext;
+    const leaving = this._leaving;
     this._turnsNext = false;
+    this._leaving = null;
     if (measured || this._top === null) this._put(top);
+    else if (leaving) this._comeBeside(top, leaving);
     else if (!turns || !this.turnTo(top)) this.moveTo(top);
   }
 
@@ -514,6 +533,7 @@ export class MonthTrack {
       return false;
     }
     if (top === from && !this._hand) return true;
+    if (this._aside.runs) this._endAside();
     const was = this._turn.runs ? this._place(from) : this._line.at(this._box) - this._offset();
     if (!this._turn.runs) {
       clearTimeout(this._later);
@@ -531,6 +551,82 @@ export class MonthTrack {
     return true;
   }
 
+  /**
+   * Keeps the weeks in view for the next update to have them slide out, as it puts others there from too far
+   * away to go through what lies between.
+   *
+   * @param way - Which way those lie: `1` on, `-1` back
+   */
+  takeLeaving(way: -1 | 1): void {
+    this._leaving = null;
+    const box = this._box;
+    const weeks = box?.querySelector<HTMLElement>(this._line.drawn);
+    if (!box || !weeks || this._week === 0 || prefersReducedMotion()) return;
+    const view = box.getBoundingClientRect();
+    const isIn = (week: Element): boolean => {
+      const { top, bottom } = week.getBoundingClientRect();
+      // One cut at the end the others come in at would end in the middle of itself.
+      return way > 0
+        ? bottom > view.top + 1 && bottom < view.bottom + 1
+        : top < view.bottom - 1 && top > view.top - 1;
+    };
+    const goes = ([...weeks.children] as HTMLElement[]).filter(isIn);
+    if (goes.length === 0) return;
+    const at = (goes[0].getBoundingClientRect().top - view.top) / drawnScale(box);
+    this._leaving = { way, at, ...copyOf(goes) };
+  }
+
+  /** Puts a week on top, with those that leave right beside it, and has both slide. */
+  private _comeBeside(
+    top: number,
+    { way, holder, height, at }: NonNullable<typeof this._leaving>,
+  ): void {
+    this._put(top);
+    const box = this._box;
+    const weeks = box?.querySelector<HTMLElement>(this._line.drawn);
+    if (!box || !weeks) return;
+    const before = this._before(top);
+    const until = before + Math.floor((box.clientHeight - before) / this._week) * this._week;
+    const by = way > 0 ? at + height - before : at - until;
+    const first = this._line.at(box) + before;
+    this._comes = [first, first + until - before];
+    this._veilAside();
+    Object.assign(holder.style, {
+      top: `${this._line.at(box) + at - by}px`,
+      insetInlineStart: `${weeks.offsetLeft}px`,
+    });
+    box.append(holder);
+    dress(holder, box.getRootNode() as ShadowRoot);
+    this._gone = holder;
+    for (const each of [weeks, holder]) this._aside.add(each, by);
+    this._aside.go(by);
+  }
+
+  private _gone: HTMLElement | null = null;
+  /** Where in the track the weeks that come begin and end. */
+  private _comes: readonly [from: number, until: number] = [0, 0];
+
+  /** Hides what is drawn around the weeks that come, which would lie over the ones that go. */
+  private _veilAside(): void {
+    const weeks = this._box?.querySelector<HTMLElement>(this._line.drawn);
+    if (!weeks) return;
+    const [from, until] = this._comes;
+    for (const week of weeks.children as HTMLCollectionOf<HTMLElement>) {
+      const at = weeks.offsetTop + week.offsetTop;
+      const isIn = at > from - 2 && at < until - 2;
+      week.style.visibility = isIn ? '' : 'hidden';
+    }
+  }
+
+  /** Ends that where it is: what came is there. */
+  private _endAside(): void {
+    this._aside.end();
+    this._gone?.remove();
+    this._gone = null;
+    const weeks = this._box?.querySelector(this._line.drawn)?.children ?? [];
+    for (const week of weeks as Iterable<HTMLElement>) week.style.removeProperty('visibility');
+  }
+
   /** The week at the top by now on the way there. */
   get passes(): number {
     const at = this._box ? this._line.at(this._box) + this._turn.seen : 0;
@@ -539,7 +635,7 @@ export class MonthTrack {
 
   /** Whether the weeks are on their way there. */
   get turns(): boolean {
-    return this._turn.runs;
+    return this._turn.runs || this._aside.runs;
   }
 
   /** The weeks are there: the box is put there, a finger's own scroll meanwhile included. */
@@ -619,7 +715,8 @@ export class MonthTrack {
   }
 
   private _put(top: number): void {
-    const turned = this._turn.runs;
+    const turned = this._turn.runs || this._aside.runs;
+    if (this._aside.runs) this._endAside();
     this._turn.end();
     this._slide?.cancel();
     this._slide = null;
@@ -692,6 +789,8 @@ export class MonthTrack {
     this._listens.abort();
     this._listens = new AbortController();
     this._turn.end();
+    this._endAside();
+    this._leaving = null;
     this._slide?.cancel();
     this._slide = null;
     this._driving = false;

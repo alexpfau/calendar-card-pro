@@ -779,6 +779,40 @@ describe('weeks that scroll', () => {
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
   });
 
+  it('slide out beside those of a page too far off to go through what lies between', async () => {
+    const arrived = recordArrivals();
+    const card = await wide();
+    const pages = card._pages as unknown as {
+      slidePage(go: () => void): void;
+      goToPickedDate(day: string): void;
+    };
+    const goes = async (day: string, ms: number) => {
+      pages.slidePage(() => pages.goToPickedDate(day));
+      await settle(card, ms);
+    };
+    /** How much is drawn beside the weeks, and whether any of these is kept out of sight. */
+    const aside = () => [
+      card.shadowRoot!.querySelectorAll('.month-track .month-gone').length,
+      cells(card, '.month-week').some(({ style }) => style.visibility !== ''),
+    ];
+    for (const [day, from] of [
+      ['2028-02-16', 'below'],
+      ['2026-11-18', 'above'],
+    ]) {
+      await goes(day, 100);
+      expect(arrived()).toEqual([`month-track-weeks from ${from}`, `month-gone from ${from}`]);
+      expect(aside()[0]).toBe(1);
+      await settle(card, REST);
+      expect(aside()).toEqual([0, false]);
+      expect(cells(card, '.month-week:not([aria-hidden]) .month-day').map(keyOf)).toContain(day);
+    }
+    // One turn after another has nothing of the first left over.
+    await goes('2028-02-16', 60);
+    await goes('2026-11-18', 3 * REST);
+    expect(aside()).toEqual([0, false]);
+    expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
+  });
+
   it('slide up after a swipe sideways too, and the arrows go on from there', async () => {
     const arrived = recordArrivals();
     const card = await wide();

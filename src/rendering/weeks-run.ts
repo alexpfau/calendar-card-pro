@@ -333,7 +333,9 @@ export class WeeksRun {
         this._top.day = start;
         this._part = 0;
         const slides = this._host.arrival()?.down === true;
-        this._track.jump(slides, slides && this._keepsTurn(was, start));
+        const turns = slides && this._keepsTurn(was, start);
+        if (slides && !turns && was) this._track.takeLeaving(start > was ? 1 : -1);
+        this._track.jump(slides, turns);
       }
       this._page.day = page.start;
     }
