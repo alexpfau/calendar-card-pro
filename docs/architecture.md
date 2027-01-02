@@ -158,7 +158,6 @@ src/
 │   ├── week-slide.ts             # That week sliding to another, by itself or with its day
 │   ├── day-marks.ts              # What a day holds as a capsule of colors, in Month and that week
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
-│   ├── motion-ticket.ts          # One motion of a swipe or a switch at a time
 │   ├── far-cards.ts              # Cards far out of the window, without their boxes until somebody is near
 │   ├── relay.ts                  # How a view and what opens under it give way to one another
 │   ├── relay-parts.ts            # Where each view parts for that, and what of it is on which side

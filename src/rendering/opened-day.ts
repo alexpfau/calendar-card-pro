@@ -704,7 +704,6 @@ export class OpenedDayController {
     this._host.setSwipeArrival({
       page: this._pages.pageRequested,
       from: day.getTime() > before.getTime() !== this._host.cardRightToLeft() ? 1 : -1,
-      step: true,
     });
   }
 
@@ -740,19 +739,13 @@ export class OpenedDayController {
     return Dates.addDays(this.dayAsked ?? new Date(), direction);
   }
 
-  /** Turns to it, as ‹ and › do: the days slide there where they can. */
-  private _turnTo(direction: -1 | 1): void {
-    if (!this._host.turnSlid(direction)) this.slideToDay(this._dayBeside(direction));
-  }
-
   /**
-   * Turns to the next day or the one before, for a swipe.
+   * Turns to it, as ‹, › and a swipe do: the days slide there where they can.
    *
    * @param direction - `-1` for back, `1` for forward
-   * @returns Whether it turned
    */
-  turnDay(direction: -1 | 1): boolean {
-    return this.showDay(this._dayBeside(direction));
+  turnTo(direction: -1 | 1): void {
+    if (!this._host.turnSlid(direction)) this.slideToDay(this._dayBeside(direction));
   }
 
   /**
@@ -1157,9 +1150,9 @@ export class OpenedDayController {
         now,
       ),
       homeConfirming: undefined,
-      onPrevious: () => this._turnTo(-1),
+      onPrevious: () => this.turnTo(-1),
       onHome: () => this.slideToDay(this._homeDay(new Date())),
-      onNext: () => this._turnTo(1),
+      onNext: () => this.turnTo(1),
     };
   }
 

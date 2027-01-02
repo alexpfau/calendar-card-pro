@@ -447,7 +447,11 @@ describe('a swipe across the days', () => {
 
   it('pages nothing once the browser takes the gesture for a scroll or a pinch', async () => {
     const card = await mount({ view: 'column' });
-    swipe(content(card), ...LEFT, { lift: 'pointercancel' });
+    // Too slow for a flick, which turns before the finger lifts.
+    pointer(content(card), 'pointerdown', 600, 300);
+    vi.advanceTimersByTime(Constants.TIMING.FLICK + 1);
+    pointer(content(card), 'pointermove', 480, 310);
+    pointer(content(card), 'pointercancel', 480, 310);
     // A pointer-up the browser may still deliver for the canceled pointer finds no gesture.
     pointer(content(card), 'pointerup', 480, 310);
     await settle(card);
@@ -457,6 +461,7 @@ describe('a swipe across the days', () => {
   it('pages nothing once the card has lost the pointer', async () => {
     const card = await mount({ view: 'column' });
     pointer(content(card), 'pointerdown', 600, 300);
+    vi.advanceTimersByTime(Constants.TIMING.FLICK + 1);
     pointer(content(card), 'pointermove', 540, 300);
     pointer(haCard(card), 'lostpointercapture', 540, 300);
     pointer(content(card), 'pointerup', 480, 300);
@@ -1272,7 +1277,7 @@ describe('what a card that swipes declares to the browser', () => {
   });
 });
 
-describe('the motion of a swipe over Day Cards', () => {
+describe('the motion of a page turned by a swipe', () => {
   interface Asked {
     element: Element;
     keyframes: Keyframe[];
@@ -1306,136 +1311,83 @@ describe('the motion of a swipe over Day Cards', () => {
     }));
   }
 
-  /** The offset the days are drawn at, in CSS pixels, read off their inline transform. */
-  function offset(card: CardUnderTest): number | null {
-    const transform = content(card).style.transform;
-    if (!transform) return null;
-    return Number(/translateX\((-?[\d.]+)px\)/.exec(transform)![1]);
-  }
+  /** Day Cards that turn by pages, as those do that go on by nothing. */
+  const PAGED: Partial<Types.Config> = { view: 'column', column: { scroll: 'off' } };
 
   beforeEach(() => {
     reduceMotion(false);
     recordAnimations();
   });
 
-  it('lets the days follow the finger with resistance, never past the cap', async () => {
-    const card = await mount({ view: 'column' });
+  it('leaves the days where they are under the finger, and turns once a flick is clear', async () => {
+    const card = await mount(PAGED);
     const days = content(card);
-    const cap = Constants.UI.SWIPE_NUDGE_MAX;
 
     pointer(days, 'pointerdown', 600, 300);
-    pointer(days, 'pointermove', 590, 300);
-    const first = offset(card)!;
-    expect(first).toBeLessThan(0);
-    expect(Math.abs(first)).toBeLessThan(10);
+    pointer(days, 'pointermove', 580, 300);
+    expect(days.hasAttribute('style')).toBe(false);
+    expect(internals(card)._pages.pageRequested).toBeNull();
+    pointer(days, 'pointermove', 500, 300);
+    const turned = internals(card)._pages.pageRequested;
+    expect(turned).not.toBeNull();
 
-    pointer(days, 'pointermove', 540, 300);
-    const second = offset(card)!;
-    expect(second).toBeLessThan(first);
-
-    pointer(days, 'pointermove', 100, 300);
-    const far = offset(card)!;
-    expect(far).toBeLessThan(second);
-    expect(far).toBeGreaterThanOrEqual(-cap);
-
-    pointer(days, 'pointermove', 1000, 300);
-    expect(offset(card)!).toBeGreaterThan(0);
-    expect(offset(card)!).toBeLessThanOrEqual(cap);
-    pointer(days, 'pointercancel', 1000, 300);
+    // The same touch turns no second time, neither on its way nor as it lifts.
+    pointer(days, 'pointermove', 400, 300);
+    pointer(days, 'pointerup', 400, 300);
+    expect(internals(card)._pages.pageRequested).toBe(turned);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(asked).toHaveLength(1);
   });
 
-  it('keeps the days still while the finger goes mostly up or down', async () => {
-    const card = await mount({ view: 'column' });
+  it('leaves a stroke to the scroll that goes up or down first', async () => {
+    const card = await mount(PAGED);
     const days = content(card);
-
     pointer(days, 'pointerdown', 600, 300);
     pointer(days, 'pointermove', 590, 330);
-    expect(offset(card)).toBeNull();
-
-    pointer(days, 'pointermove', 520, 310);
-    expect(offset(card)).not.toBeNull();
-    pointer(days, 'pointermove', 520, 400);
-    expect(offset(card)).toBeNull();
-    pointer(days, 'pointercancel', 520, 400);
-  });
-
-  it('springs the days back as the gesture ends, and leaves no style behind', async () => {
-    const card = await mount({ view: 'column' });
-    const days = content(card);
-    expect(days.hasAttribute('style')).toBe(false);
-
-    pointer(days, 'pointerdown', 600, 300);
-    pointer(days, 'pointermove', 560, 300);
-    const moved = offset(card)!;
-    pointer(days, 'pointercancel', 560, 300);
-
-    expect(days.hasAttribute('style')).toBe(false);
-    expect(asked).toHaveLength(1);
-    expect(asked[0].element).toBe(days);
-    expect(asked[0].keyframes).toEqual([
-      { transform: `translateX(${moved.toFixed(1)}px)` },
-      { transform: 'translateX(0)' },
-    ]);
-    expect(asked[0].options.duration).toBe(Constants.TIMING.SWIPE_SPRING_BACK);
+    pointer(days, 'pointermove', 400, 330);
+    pointer(days, 'pointerup', 400, 330);
+    expect(internals(card)._pages.pageRequested).toBeNull();
+    expect(asked).toEqual([]);
   });
 
   it('slides the new page in from the side the finger came from, once it is drawn', async () => {
-    const card = await mount({ view: 'column' });
+    const card = await mount(PAGED);
     const release = holdAnswers();
 
     swipe(content(card), ...LEFT);
     await settle(card);
-    // The spring-back only: the page asked for is not drawn yet, home's days still are.
-    expect(asked).toHaveLength(1);
+    // The page asked for is not drawn yet, home's days still are.
+    expect(asked).toEqual([]);
     expect(internals(card)._pages.pageShown).toBeNull();
 
     release();
     await settle(card);
     expect(internals(card)._pages.pageShown).not.toBeNull();
     expect(range(card)).toBe(NEXT);
-    expect(asked).toHaveLength(2);
-    expect(asked[1].element).toBe(content(card));
-    expect(asked[1].keyframes).toEqual([
+    expect(asked).toHaveLength(1);
+    expect(asked[0].element).toBe(content(card));
+    expect(asked[0].keyframes).toEqual([
       {
-        transform: `translateX(${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
+        transform: `translateX(${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
         opacity: Constants.UI.ARRIVAL_OPACITY,
       },
       { transform: 'translateX(0)', opacity: 1 },
     ]);
-    expect(asked[1].options.duration).toBe(Constants.TIMING.SWIPE_ARRIVAL);
+    expect(asked[0].options.duration).toBe(Constants.TIMING.SWIPE_ARRIVAL);
 
     // Drawn once is arrived: a later render slides nothing.
     card.requestUpdate();
     await settle(card);
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(1);
 
     answerFromFixture();
     swipe(content(card), ...RIGHT);
     await settle(card);
     expect(asked[asked.length - 1].keyframes[0]).toEqual({
-      transform: `translateX(-${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
+      transform: `translateX(-${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
       opacity: Constants.UI.ARRIVAL_OPACITY,
     });
-  });
-
-  it('turns a page already loaded at once: its arrival takes over from the spring-back', async () => {
-    const card = await mount({ view: 'column' });
-    swipe(content(card), ...LEFT);
-    await settle(card);
-    const before = asked.length;
-
-    // Home is loaded already, so it is drawn in the update straight after the finger lifts.
-    swipe(content(card), ...RIGHT);
-    await settle(card);
-    expect(range(card)).toBe(HOME);
-    const [springBack, arrival] = asked.slice(before);
-    expect(springBack.keyframes[1]).toEqual({ transform: 'translateX(0)' });
-    expect(arrival.keyframes[0]).toEqual({
-      transform: `translateX(-${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
-      opacity: Constants.UI.ARRIVAL_OPACITY,
-    });
-    expect(springBack.cancel).toHaveBeenCalled();
-    expect(arrival.cancel).not.toHaveBeenCalled();
   });
 
   /** A switcher and Reset beside the arrows. */
@@ -1508,7 +1460,7 @@ describe('the motion of a swipe over Day Cards', () => {
     // around the update that starts an arrival. In Chromium and WebKit that transition outlived
     // its class once the arrival animated the same opacity, and dropped the days to half opacity
     // for 50 to 75 ms as the arrival ended. happy-dom runs no transition, so one stands in for it.
-    const card = await mount({ view: 'column' });
+    const card = await mount(PAGED);
     swipe(content(card), ...LEFT);
     await settle(card);
     const days = content(card);
@@ -1520,7 +1472,7 @@ describe('the motion of a swipe over Day Cards', () => {
     swipe(days, ...RIGHT);
     await settle(card);
     expect(range(card)).toBe(HOME);
-    expect(asked.slice(before).map((a) => a.element)).toEqual([days, days]);
+    expect(asked.slice(before).map((a) => a.element)).toEqual([days]);
     expect(dim.cancel).toHaveBeenCalled();
     expect(other.cancel).not.toHaveBeenCalled();
   });
@@ -1537,55 +1489,24 @@ describe('the motion of a swipe over Day Cards', () => {
     expect(haCard(card).classList.contains('swipe-head')).toBe(true);
     swipe(root(card).querySelector('.grid-day-header')!, ...LEFT);
     await settle(card);
-    expect(asked.map(({ options }) => options.duration)).toEqual([
-      Constants.TIMING.SWIPE_SPRING_BACK,
-      Constants.TIMING.SWIPE_ARRIVAL,
-    ]);
-  });
-
-  it('slides nothing in once the card no longer swipes, home included', async () => {
-    const card = await mount({ view: 'column' });
-    swipe(content(card), ...LEFT);
-    await settle(card);
-    const before = asked.length;
-
-    // Home forgotten and held back, so the swipe home waits for it; meanwhile the date
-    // navigation goes, and home is asked for by nothing but the swipe.
-    localStorage.clear();
-    EventUtils.clearPageStore();
-    const release = holdAnswers();
-    swipe(content(card), ...RIGHT);
-    await settle(card);
-    expect(internals(card)._pages.pageRequested).toBeNull();
-    card.setConfig(buildConfig({ ...BASE, toolbar: { ...NAVIGATION_ONLY, navigation: false } }));
-    await settle(card);
-    release();
-    await settle(card);
-    release();
-    await settle(card);
-
-    expect(internals(card)._pages.pageShown).toBeNull();
-    // The swipe's spring-back, and no arrival.
-    expect(asked.slice(before).map((a) => a.keyframes[0])).toEqual([
-      { transform: expect.stringMatching(/^translateX\(\d/) },
-    ]);
+    expect(asked.map(({ options }) => options.duration)).toEqual([Constants.TIMING.SWIPE_ARRIVAL]);
   });
 
   it('slides nothing in when reduced motion is asked for before the page arrives', async () => {
-    const card = await mount({ view: 'column' });
+    const card = await mount(PAGED);
     const release = holdAnswers();
     swipe(content(card), ...LEFT);
     await settle(card);
-    expect(asked).toHaveLength(1);
+    expect(asked).toEqual([]);
 
     reduceMotion(true);
     release();
     await settle(card);
     expect(internals(card)._pages.pageShown).not.toBeNull();
-    expect(asked).toHaveLength(1);
+    expect(asked).toEqual([]);
   });
 
-  it('slides a page the arrows or home turned to in from the way it went, less far than a swipe', async () => {
+  it('slides a page the arrows or home turned to in from the way it went', async () => {
     // Backlog item 556: the arrows page as a swipe does, from the inline end going forward and
     // the inline start going back, readable from the first frame.
     const card = await mount();
@@ -1613,7 +1534,6 @@ describe('the motion of a swipe over Day Cards', () => {
     expect(range(card)).toBe(HOME);
     expect(asked).toHaveLength(2);
     expect(asked[1].keyframes[0]).toEqual(from(-Constants.UI.STEP_ARRIVAL_OFFSET));
-    expect(Constants.UI.STEP_ARRIVAL_OFFSET).toBeLessThan(Constants.UI.SWIPE_ARRIVAL_OFFSET);
 
     // Home with the card already home turns no page, and slides none in.
     arrow(1);
@@ -1667,7 +1587,7 @@ describe('the motion of a swipe over Day Cards', () => {
   });
 
   it('lets a page asked for since take the arrival with it', async () => {
-    const card = await mount({ view: 'column' });
+    const card = await mount(PAGED);
     const release = holdAnswers();
     const arrow = (which: 0 | 2) =>
       root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[which].click();
@@ -1683,10 +1603,10 @@ describe('the motion of a swipe over Day Cards', () => {
     await settle(card);
     expect(range(card)).toBe(NEXT);
     expect(internals(card)._pages.pageShown).not.toBeNull();
-    // The swipe's spring-back, then one arrival, the last arrow's: from the inline end, since the page
+    // One arrival, the last arrow's: from the inline end, since the page
     // comes after the one on screen till then, whatever was asked for in between.
-    expect(asked).toHaveLength(2);
-    expect(asked[1].keyframes[0]).toEqual({
+    expect(asked).toHaveLength(1);
+    expect(asked[0].keyframes[0]).toEqual({
       transform: `translateX(${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
       opacity: Constants.UI.ARRIVAL_OPACITY,
     });
@@ -1698,7 +1618,7 @@ describe('the motion of a swipe over Day Cards', () => {
 
     pointer(content(card), 'pointerdown', 600, 300);
     pointer(content(card), 'pointermove', 540, 300);
-    expect(offset(card)).toBeNull();
+    expect(content(card).hasAttribute('style')).toBe(false);
     pointer(content(card), 'pointermove', 480, 300);
     pointer(content(card), 'pointerup', 480, 300);
     await settle(card);

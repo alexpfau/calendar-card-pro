@@ -1,6 +1,6 @@
 /** Media queries as the card asks them, where a browser may not answer. */
 
-/** Whether the person asked for less motion, which turns a swipe's nudge and arrival off. */
+/** Whether the person asked for less motion, which turns every arrival off. */
 export function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
 }

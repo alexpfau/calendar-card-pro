@@ -1,15 +1,13 @@
 /**
- * Swiping the card to another page: where a swipe may start, its nudge under the finger, its spring
- * back, and the short slide a page, a view or a body beside the sidebar arrives with. The week over a
- * single day takes a finger on it itself (`week-slide.ts`).
+ * Swiping the card to another page: where a swipe may start and which way it turns, which it does as an
+ * arrow would, and the short slide a page, a view or a body beside the sidebar arrives with. What slides
+ * under a finger takes it itself (`grid-track.ts`, `week-slide.ts`).
  */
 
-import { MotionOwner, type MotionTicket } from './motion-ticket';
 import * as Constants from '../config/constants';
 import type * as Types from '../config/types';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
-import { prefersReducedMotion } from '../utils/media';
 import { type SwitchSide, arrive, arriveFrom } from '../utils/switch-motion';
 
 /** What stands under the toolbar's row: To-do, the calendar beside its lists, or the days alone. */
@@ -105,47 +103,14 @@ function around(whole: HTMLElement, still: HTMLElement): HTMLElement[] {
   return parts;
 }
 
-/**
- * How far the days follow a swipe's finger: half its pace at first, easing toward
- * `SWIPE_NUDGE_MAX` and never past it, so the hint stays a hint however far the finger goes.
- *
- * @param deltaX - Horizontal travel from pointer-down, positive to the right
- * @returns The offset to draw the days at, in CSS pixels, with the finger's sign
- */
-function resistedSwipeOffset(deltaX: number): number {
-  const max = Constants.UI.SWIPE_NUDGE_MAX;
-  return Math.sign(deltaX) * max * (1 - Math.exp(-Math.abs(deltaX) / (2 * max)));
-}
-
-/** Draws an element that far to the side, or up or down, or where it belongs. */
-function shift(element: HTMLElement, offset: number, axis: 'X' | 'Y' = 'X'): void {
-  if (offset === 0) clearInlineTransform(element);
-  else element.style.transform = `translate${axis}(${offset.toFixed(1)}px)`;
-}
-
-/**
- * Takes a swipe's offset off an element, and its `style` attribute with it when nothing else
- * is left in it, so the card's markup reads as it did before the swipe.
- *
- * @param element - The content container the swipe moved
- */
-function clearInlineTransform(element: HTMLElement): void {
-  element.style.removeProperty('transform');
-  if (!element.getAttribute('style')) element.removeAttribute('style');
-}
-
 /** Days asked for that slide in once they are drawn. */
 export interface Arrival {
   readonly page: string | null;
   /**
-   * The side they come from: `1` from the right, `-1` from the left. Physical rather than logical: a
-   * swipe's come from where the finger came from, in either reading direction.
+   * The side they come from: `1` from the right, `-1` from the left. Physical rather than logical, so
+   * whoever asks for them mirrors it right to left.
    */
   readonly from: -1 | 1;
-  /** Whether a press asked for them, and not a swipe. */
-  readonly step?: true;
-  /** Whether the swipe took over at a horizontal scroll edge. */
-  readonly edge?: true;
   /** Whether they go up and down, as the view scrolls: `1` from below, `-1` from above. */
   readonly down?: boolean;
 }
@@ -166,12 +131,8 @@ export interface SwipeHost {
   scrollsSideways(): boolean;
   /** Whether Grid's days slide under the finger themselves, and so have no edge to turn at. */
   gridSlides(): boolean;
-  /** Turns to the next page or the one before; whether it turned. */
-  turnPage(direction: -1 | 1): boolean;
   effectiveView(): Types.EffectiveView;
-  /** Whether what is drawn has a turn of its own, which no finger sideways can take along. */
-  turnsAlone(): boolean;
-  /** Turns that as its arrow does. */
+  /** Turns what is drawn as its arrow does. */
   turnByArrow(direction: -1 | 1): void;
   /** Has the page that way at hand, as a stroke is about to turn there (`PagesController.readAhead`). */
   readAhead(direction: -1 | 1): void;
@@ -222,26 +183,12 @@ export class SwipeController {
     direction: -1 | 0 | 1;
   } | null = null;
 
-  /**
-   * The content container the active swipe nudges, while its days follow the finger, and the
-   * offset last written. Written straight onto its style, which no render binds.
-   */
-  private _swipeNudge: {
-    readonly element: HTMLElement;
-    readonly ticket: MotionTicket;
-    offset: number;
-    /** Which way it is moved: sideways, or up and down on a month a finger turns that way too. */
-    axis: 'X' | 'Y';
-  } | null = null;
-
-  /** The motion last started on the content container: a spring-back or an arrival. */
+  /** The arrival last started. */
   private _swipeMotion: Motion | null = null;
 
-  readonly motionOwner = new MotionOwner();
-
   /**
-   * Ends whatever moves or waits to, as another view comes in (`Relay`): an arrival, a spring-back or a
-   * change of view.
+   * Ends whatever moves or waits to, as another view comes in (`Relay`): an arrival or a change of
+   * view.
    */
   retire(): void {
     this._begun = null;
@@ -254,7 +201,9 @@ export class SwipeController {
   /** Ends what moves as the card leaves the page, is edited or is laid out anew. */
   stopMotion(): void {
     this._endFade();
-    this.motionOwner.stop();
+    const motion = this._swipeMotion;
+    this._swipeMotion = null;
+    motion?.cancel();
   }
 
   /** What fades in beside whatever else moves, until the next motion begins. */
@@ -273,15 +222,6 @@ export class SwipeController {
   fadeIn(elements: ReadonlyArray<HTMLElement>): void {
     this._endFade();
     this._fades = elements.map((element) => arrive(element));
-  }
-
-  private _begins<T>(run: (ticket: MotionTicket) => T): T {
-    this._endFade();
-    return this.motionOwner.wrap(run, () => {
-      const motion = this._swipeMotion;
-      this._swipeMotion = null;
-      motion?.cancel();
-    });
   }
 
   /** The change of view last begun, what moves in it, and how it begins again (`syncPieces`). */
@@ -331,17 +271,6 @@ export class SwipeController {
    */
   get headSwipeAvailable(): boolean {
     return this._host.canSwipeDates() && (this._host.dayLanesScroll() || this._host.gridSlides());
-  }
-
-  /**
-   * Whether a swipe turns the page as the card stands, wherever it started: asked as the finger
-   * lifts and again as the page it turned to arrives.
-   *
-   * @param edge - Whether it took over at a horizontal scroll edge
-   * @returns True where it does
-   */
-  private _mayTurn(edge = false): boolean {
-    return edge ? this.edgeSwipeAvailable : this.swipeAvailable || this.headSwipeAvailable;
   }
 
   /**
@@ -423,8 +352,7 @@ export class SwipeController {
 
   /**
    * Ends a gesture that moved and could swipe: pages the card through the arrows' own path,
-   * when it went far enough and mostly sideways, and remembers the page asked for so its days
-   * slide in from the side the finger came from once they are drawn (`syncSwipeArrival`).
+   * when it went far enough and mostly sideways.
    *
    * @param deltaX - Horizontal travel from pointer-down to pointer-up, positive to the right
    * @param deltaY - Vertical travel, positive downward
@@ -434,19 +362,11 @@ export class SwipeController {
     const direction = this._swipeDirection(deltaX, deltaY);
     // Asked again rather than trusted from pointer-down: the configuration or the layout may
     // have taken swiping away while the finger was down.
-    if (direction === 0 || !this._mayTurn(edge)) return;
+    const mayTurn = edge ? this.edgeSwipeAvailable : this.swipeAvailable || this.headSwipeAvailable;
+    if (direction === 0 || !mayTurn) return;
 
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
-    if (this._host.turnsAlone()) {
-      this._host.turnByArrow(direction);
-      return;
-    }
-    if (!this._host.turnPage(direction) || prefersReducedMotion()) return;
-    this.swipeArrival = {
-      page: this._host.pageRequested(),
-      from: deltaX < 0 ? 1 : -1,
-      ...(edge && { edge: true }),
-    };
+    this._host.turnByArrow(direction);
   }
 
   /**
@@ -464,7 +384,7 @@ export class SwipeController {
 
   /**
    * Fixes the axis of a stroke on weeks that turn both ways, once it has gone `SWIPE_AXIS_LOCK` and
-   * clearly one way: a stroke that bends afterwards keeps to it, in its nudge and at the lift.
+   * clearly one way: a stroke that bends afterwards keeps to it to the lift.
    */
   private _lockAxis(deltaX: number, deltaY: number): void {
     if (this._strokeAxis || !this._swipesDown) return;
@@ -488,63 +408,14 @@ export class SwipeController {
   }
 
   /**
-   * Lets the days follow a swipe's finger while it moves mostly sideways: with resistance and
-   * no further than `SWIPE_NUDGE_MAX`, a hint at the page to come rather than a drag of this
-   * one. Back where they belong once the finger turns mostly vertical, and never under
-   * `prefers-reduced-motion`.
-   *
-   * The offset is written straight onto the content container's style, which no render binds,
-   * and only while a swipe is under way: a transform left standing would make the container a
-   * containing block and a stacking context for everything drawn in it.
+   * Turns as soon as a flick is clear, and not again in the same touch. Nothing follows the finger, as most
+   * of it goes up or down while that goes sideways: a slower one is waited for to lift, and may still be
+   * taken back.
    *
    * @param deltaX - Horizontal travel from pointer-down, positive to the right
    * @param deltaY - Vertical travel, positive downward
    */
-  nudgeSwipe(deltaX: number, deltaY: number): void {
-    // Keep a retired nudge until the finger lifts, so another move of the same press can't take
-    // ownership back from the transition that interrupted it.
-    if (this._host.turnsAlone()) {
-      this._flicks(deltaX, deltaY);
-      return;
-    }
-    let nudge = this._swipeNudge;
-    if (this._host.isBeingEdited() || (nudge && this.motionOwner.current !== nudge.ticket)) return;
-    this._lockAxis(deltaX, deltaY);
-    const locked = this._strokeAxis;
-    const sideways =
-      locked !== 'Y' && Math.abs(deltaX) >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaY);
-    const upright = !sideways && locked !== 'X' && this._isUpright(deltaX, deltaY);
-    if (!nudge) {
-      if ((!sideways && !upright) || prefersReducedMotion()) return;
-      const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
-      if (!element) return;
-      this.bodyArrival = undefined;
-      nudge = this.motionOwner.wrap(
-        (ticket) => (this._swipeNudge = { element, ticket, offset: 0, axis: 'X' }),
-        () => {
-          if (nudge && nudge.offset !== 0) shift(element, 0);
-        },
-      );
-    }
-
-    const axis = upright ? 'Y' : 'X';
-    const offset = sideways
-      ? resistedSwipeOffset(deltaX)
-      : upright
-        ? resistedSwipeOffset(deltaY)
-        : 0;
-    if (offset === nudge.offset && (offset === 0 || axis === nudge.axis)) return;
-    nudge.offset = offset;
-    if (offset !== 0) nudge.axis = axis;
-    shift(nudge.element, offset, nudge.axis);
-  }
-
-  /**
-   * Turns what has a turn of its own as soon as a flick is clear, and not again in the same touch. Nothing of
-   * it follows the finger, as a month goes up or down while that goes sideways: a slower one is waited for to
-   * lift, and may still be taken back.
-   */
-  private _flicks(deltaX: number, deltaY: number): void {
+  flicks(deltaX: number, deltaY: number): void {
     if (!this.pointerSwipeable) return;
     const [across, along] = [deltaX, deltaY].map(Math.abs);
     if (!this._swipesDown && along > across && along > Constants.UI.SWIPE_AXIS_LOCK) {
@@ -598,46 +469,11 @@ export class SwipeController {
     this._kept?.abort();
   }
 
-  /** Springs the days a swipe moved back to where they belong, as its gesture ends. */
-  springBackSwipe(): void {
-    const nudge = this._swipeNudge;
-    if (!nudge) return;
-    this._swipeNudge = null;
-    if (this.motionOwner.current !== nudge.ticket) return;
-    const { element, offset, axis } = nudge;
-    if (offset === 0 || this._host.isBeingEdited()) {
-      this.motionOwner.end(nudge.ticket);
-      return;
-    }
-
-    const motion = this._begins(() => {
-      if (typeof element.animate !== 'function' || prefersReducedMotion()) return null;
-      const motion = element.animate(
-        [
-          { transform: `translate${axis}(${offset.toFixed(1)}px)` },
-          { transform: `translate${axis}(0)` },
-        ],
-        { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
-      );
-      motion.finished?.catch(() => undefined);
-      return (this._swipeMotion = motion);
-    });
-    if (!motion) return;
-    for (const running of element.getAnimations?.() ?? []) {
-      if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
-    }
-  }
-
   /**
    * Slides in the page a swipe or a step asked for once its days are drawn: at once for a page
    * already loaded, after its events arrive for one that is not.
    * A page asked for any other way since, by the arrows, the picker, home or another swipe,
-   * takes the arrival with it (`PagesController.requestPage`), and so does the card ceasing to swipe.
-   *
-   * A page already loaded is drawn in the update straight after the finger lifts, before the
-   * days have sprung back, and the arrival takes over from the spring-back. That is the turn of
-   * a page rather than a jump: the days that followed the finger are gone by then, and the new
-   * ones come in from the other side.
+   * takes the arrival with it (`PagesController.requestPage`).
    *
    * Days that slide are there by themselves.
    *
@@ -648,8 +484,7 @@ export class SwipeController {
     const arrival = this.swipeArrival;
     // A month that turns is its own to slide in (`MonthController.syncTurn`).
     if (!arrival || (arrival.down && this._host.effectiveView() === 'month')) return;
-    // A page the arrows asked for slides in wherever they do, a crammed grid's included.
-    if (arrival.step ? this._host.isBeingEdited() : !this._mayTurn(arrival.edge)) {
+    if (this._host.isBeingEdited()) {
       this.swipeArrival = null;
       return;
     }
@@ -660,9 +495,7 @@ export class SwipeController {
     const element = root.querySelector<HTMLElement>('.content-container');
     if (!element) return;
 
-    const offset =
-      arrival.from *
-      (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
+    const offset = arrival.from * Constants.UI.STEP_ARRIVAL_OFFSET;
     this._play([element], (part) => arrive(part, offset, arrival.down ? 'Y' : 'X'));
     this._host.daysArrive();
   }
@@ -751,11 +584,9 @@ export class SwipeController {
     const moving = () => this._arriving(all ? null : stood.body);
     const whole = moving();
     if (!whole) return null;
-    let parts: HTMLElement[] = [];
-    const motion = this._begins(() => {
-      parts = this._pieces(stood, whole);
-      return this._playParts(parts, play);
-    });
+    this.stopMotion();
+    const parts = this._pieces(stood, whole);
+    const motion = this._play(parts, play);
     if (!motion) return null;
     const pieces = () => {
       const now = moving();
@@ -793,13 +624,7 @@ export class SwipeController {
     parts: ReadonlyArray<HTMLElement>,
     play: (part: HTMLElement) => Animation | undefined,
   ): Motion | null {
-    return this._begins(() => this._playParts(parts, play));
-  }
-
-  private _playParts(
-    parts: ReadonlyArray<HTMLElement>,
-    play: (part: HTMLElement) => Animation | undefined,
-  ): Motion | null {
+    this.stopMotion();
     this.swipeArrival = null;
     const motions = parts.map(play);
     return (this._swipeMotion = together(motions.filter((motion) => motion !== undefined)));
