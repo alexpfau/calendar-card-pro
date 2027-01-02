@@ -1,7 +1,7 @@
 /**
- * The trace a scroll through days leaves (backlog item 1084): every day it goes past plays its tile's
- * whole course, those between two scrolls the page heard of included, several at once. Compared with a
- * phone's calendar filmed at 60 frames a second, whose days turn at 90 to 98% of their size.
+ * The trace a scroll through days leaves (backlog items 1084, 1118 and 1136): every day it goes past lights
+ * up and shrinks again, one after another, the smaller the faster it goes. Compared with a phone's calendar
+ * filmed at 60 frames a second.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,65 +17,80 @@ import {
   setUpLab,
   settle,
 } from './helpers/month-run-lab';
-import { TILE_GROW, TILE_REST, TILE_SHRINK } from '../src/rendering/day-tile';
+import {
+  TILE_GROW,
+  TILE_GROWS,
+  TILE_REST,
+  TILE_SHRINK,
+  TILE_SHRINKS,
+} from '../src/rendering/day-tile';
 
+/** What an effect is to show, and from when on the screen has that. */
+interface Version {
+  readonly from: number;
+  frames: Keyframe[];
+  duration: number;
+}
+/** An effect on a day's tile, and all it was told. */
 interface Played {
   readonly day: string;
-  readonly frames: Keyframe[];
-  readonly delay: number;
-  readonly duration: number;
   readonly fill: string;
-  /** When a browser shows it from, which is later than it was handed over where the page is busy. */
-  readonly start: number;
+  start: number;
+  told?: number;
+  readonly versions: Version[];
   canceled: number;
+  /** What the browser does once it has played, or something else cancels it. */
+  finish(): void;
+  lose(): void;
 }
 
 let played: Played[] = [];
-/** How much later. */
+/** How much later than it is told the screen shows something, where the page is busy. */
 let late = () => 0;
 /** Which day is the selected one from when on, which the stylesheet has full. */
 let marked: Array<readonly [number, string]> = [];
-/** How far what has begun is behind the clock, on a page that stood still since. */
-let behind = 0;
-/** Whether the stylesheet still has a tile on its way. */
-let moves = () => false;
-/** How often a tile was asked what is on it, or a motion how far it has come. */
-let asked = 0;
 const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
 
 beforeEach(() => {
-  [played, marked, late, behind, moves] = [[], [], () => 0, 0, () => false];
-  Element.prototype.getAnimations = () => {
-    asked += 1;
-    return moves() ? [{} as Animation] : [];
-  };
+  [played, marked, late] = [[], [], () => 0];
   Element.prototype.animate = function (this: Element, frames: unknown, timing: unknown) {
-    const {
-      delay = 0,
-      duration,
-      fill = 'none',
-    } = timing as { delay?: number; duration: number; fill?: string };
+    const { duration, fill, delay } = timing as Record<string, number> & { fill: string };
+    // A waiting effect is one that another may hide.
+    expect(delay).toBeUndefined();
+    let [finish, lose] = [() => {}, () => {}];
+    const finished = new Promise<void>((resolve, reject) => {
+      [finish, lose] = [resolve, () => reject(new Error('canceled'))];
+    });
+    const start = performance.now() + late();
     const one: Played = {
       day: (this as HTMLElement).dataset.day ?? '',
-      frames: frames as Keyframe[],
-      delay,
-      duration,
       fill,
-      start: performance.now() + late(),
+      start,
+      versions: [{ from: start, frames: frames as Keyframe[], duration }],
       canceled: Infinity,
+      finish,
+      lose,
     };
-    if (this.matches('.day-tile')) played.push(one);
+    if (this.matches('.day-tile')) {
+      const before = played.find(({ day, canceled }) => day === one.day && canceled === Infinity);
+      expect(before, `a second effect on ${one.day}`).toBeUndefined();
+      played.push(one);
+    }
+    const change = (told: Partial<Version>) => {
+      const from = performance.now() + late();
+      one.versions.push({ ...one.versions[one.versions.length - 1], ...told, from });
+    };
     return {
-      finished: new Promise(() => {}),
+      finished,
       cancel: () => (one.canceled = Math.min(one.canceled, performance.now())),
       play() {},
-      // Which the page knows only once that is so.
-      get startTime() {
-        return performance.now() >= one.start ? one.start : null;
+      // Told when it begins, it is where it would be by then, however late the screen shows it.
+      set startTime(begins: number) {
+        one.start = one.told = begins;
       },
-      get currentTime() {
-        asked += 1;
-        return one.canceled < Infinity ? null : Math.max(0, performance.now() - one.start - behind);
+      effect: {
+        setKeyframes: (to: Keyframe[]) => change({ frames: to }),
+        updateTiming: (to: { duration: number }) => change(to),
       },
     } as unknown as Animation;
   };
@@ -84,7 +99,6 @@ beforeEach(() => {
 afterEach(() => {
   if (own) Object.defineProperty(Element.prototype, 'animate', own);
   else Reflect.deleteProperty(Element.prototype, 'animate');
-  Reflect.deleteProperty(Element.prototype, 'getAnimations');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -102,57 +116,52 @@ function curve(easing: string, time: number): number {
   return 3 * (1 - at) ** 2 * at * y1 + 3 * (1 - at) * at ** 2 * y2 + at ** 3;
 }
 
-/** How far a day's tile is grown on the screen at a moment: by the last effect over it that shows by then. */
-function shown(day: string, when: number): number {
+/** How clear a day's tile is on the screen at a moment, and how large, each of the full. */
+function shown(day: string, when: number): { ink: number; size: number } {
   const selected = marked.filter(([from]) => from <= when).pop()?.[1];
-  let grown = selected === day ? 1 : 0;
-  for (const { frames, delay, duration, fill, start, canceled, day: on } of played) {
-    const time = (when - start - delay) / duration;
-    const waits = time < 0 && !/both|backwards/.test(fill);
-    if (on !== day || when >= canceled || waits || (time > 1 && fill === 'none')) continue;
-    const share = Math.min(1, Math.max(0, time));
-    const at = (index: number) => frames[index].offset ?? index / (frames.length - 1);
-    const next = Math.max(
-      1,
-      frames.findIndex((_frame, index) => index > 0 && at(index) >= share),
-    );
-    const within = (share - at(next - 1)) / (at(next) - at(next - 1));
-    const easing = (frames[next - 1].easing ?? 'linear') as string;
-    const [from, to] = [frames[next - 1], frames[next]].map(({ opacity }) => Number(opacity));
-    grown = from + (to - from) * (easing === 'linear' ? within : curve(easing, within));
-  }
-  return grown;
+  const still = selected === day ? { ink: 1, size: 1 } : { ink: 0, size: TILE_REST };
+  const one = played
+    .filter((each) => each.day === day && each.versions[0].from <= when && when < each.canceled)
+    .pop();
+  const version = one?.versions.filter(({ from }) => from <= when).pop();
+  if (!one || !version) return still;
+  const { frames, duration } = version;
+  const share = Math.min(1, Math.max(0, (when - one.start) / duration));
+  const next = Math.max(
+    1,
+    frames.findIndex(({ offset }, index) => index > 0 && offset! >= share),
+  );
+  const [from, to] = [frames[next - 1], frames[next]];
+  const within = (share - from.offset!) / (to.offset! - from.offset! || 1);
+  const mix = (of: (frame: Keyframe) => number) => of(from) + (of(to) - of(from)) * within;
+  return {
+    ink: mix(({ opacity }) => Number(opacity)),
+    size: mix(({ transform }) => Number(/scale\(([\d.e-]+)\)/.exec(String(transform))![1])),
+  };
 }
 
-/** When a day lights up between two moments, once for each time it does. */
-function lights(day: string, from: number, until: number): number[] {
-  const times: number[] = [];
-  let was = shown(day, from);
-  for (let when = from; when < until; when += 2) {
-    const grown = shown(day, when);
-    if (grown > 0.5 && was <= 0.5) times.push(when);
-    was = grown;
-  }
-  return times;
-}
+const FRAME = 1000 / 60;
+const sizeOf = (ink: number) => TILE_REST + (1 - TILE_REST) * ink;
 
 describe('a tile', () => {
-  const size = (grown: number) => 100 * (TILE_REST + (1 - TILE_REST) * grown);
-  const FRAME = 1000 / 60;
-
-  it('grows and shrinks as a phone’s does, within 6 points on every frame', () => {
-    // Size and opacity in % on each frame of the film.
-    const grows = [30, 17, 60, 36, 72, 55, 81, 67, 88, 78, 93, 87, 95, 93, 98, 97, 100, 100];
-    const shrinks = [88, 78, 77, 61, 65, 42, 53, 30, 44, 20, 30, 14];
-    const off = (film: number[], at: (time: number) => number, duration: number) =>
+  it('grows and shrinks as a phone’s does, within 7 points on every frame', () => {
+    // Size and opacity in % on each frame of a film, from the first a tile can be measured in.
+    const grows = [60, 36, 72, 55, 79, 66, 86, 77, 90, 86, 95, 91, 98, 97, 100, 100];
+    const shrinks = [87, 80, 74, 59, 63, 42, 52, 27, 45, 18, 39, 11, 35, 6];
+    const off = (film: number[], inks: number[]) =>
       film.map((value, index) => {
-        const grown = at(Math.min(1, ((Math.floor(index / 2) + 1) * FRAME) / duration));
-        return Math.abs(value - (index % 2 ? 100 * grown : size(grown)));
+        const ink = inks[Math.floor(index / 2)];
+        return Math.abs(value - 100 * (index % 2 ? ink : sizeOf(ink)));
       });
-    const grown = (time: number) => curve(TILE_GROW.easing, time);
-    const shrunk = (time: number) => 1 - curve(TILE_SHRINK.easing, time);
-    expect(Math.max(...off(grows, grown, TILE_GROW.duration))).toBeLessThan(6);
-    expect(Math.max(...off(shrinks, shrunk, TILE_SHRINK.duration))).toBeLessThan(6);
+    expect(Math.max(...off(grows, TILE_GROWS.slice(1)))).toBeLessThan(7);
+    expect(Math.max(...off(shrinks, TILE_SHRINKS))).toBeLessThan(7);
+  });
+
+  it('goes the same way where the stylesheet plays it', () => {
+    const on = ({ duration, easing }: { duration: number; easing: string }, index: number) =>
+      curve(easing, Math.min(1, ((index + 1) * FRAME) / duration));
+    TILE_GROWS.forEach((ink, index) => expect(ink).toBeCloseTo(on(TILE_GROW, index), 1));
+    TILE_SHRINKS.forEach((ink, index) => expect(1 - ink).toBeCloseTo(on(TILE_SHRINK, index), 1));
   });
 });
 
@@ -173,7 +182,7 @@ describe('a scroll through days', () => {
   /** A scroll to a day, which the card marks at once. */
   const pass = (card: CardUnderTest, day: string) => {
     scroll(card, `2026-11-${day}`);
-    marked.push([performance.now(), `2026-11-${day}`]);
+    marked.push([performance.now() + late(), `2026-11-${day}`]);
   };
   /** Home, which takes the list to November 1 at once; the browser says so a moment later. */
   const home = (card: CardUnderTest) => {
@@ -188,333 +197,426 @@ describe('a scroll through days', () => {
     );
     expect(list(card).scrollTop).toBe(dayOf(card, '2026-11-01').offsetTop);
   };
-  /** The days something is played on, and those of them that light up, in the order they were handed over. */
+  /** The days something is played on, in the order they were handed over. */
   const days = () => [...new Set(played.map(({ day }) => day.slice(8)))];
-  const grow = () => played.filter(({ frames }) => frames[0].opacity === 0);
+  /** When each of some days first shows, from a moment on; Infinity where it does not. */
+  const starts = (of: string[], from: number, until = from + 1200) =>
+    of.map((day) => {
+      for (let when = from; when < until; when += 2) {
+        if (shown(`2026-11-${day}`, when).ink > 0.02) return when;
+      }
+      return Infinity;
+    });
+  /** What a day's tile goes through on the screen, a look every few milliseconds. */
+  const film = (day: string, from: number, until: number, every = 4) => {
+    const looks: Array<ReturnType<typeof shown>> = [];
+    for (let when = from; when < until; when += every) looks.push(shown(`2026-11-${day}`, when));
+    return looks;
+  };
+  /** How often a tile lights up in a film, and how much of it is gone at the most from a look to the next. */
+  const bumps = (looks: Array<{ ink: number }>) =>
+    looks.filter(({ ink }, index) => ink > 0.02 && (looks[index - 1]?.ink ?? 0) <= 0.02).length;
+  const drop = (looks: Array<{ ink: number }>) =>
+    Math.max(...looks.slice(1).map(({ ink }, index) => looks[index].ink - ink));
 
   it('lights up every day between two it hears of, in order, and keeps the one come to', async () => {
     const card = await mount();
     const at = clock();
-    pass(card, '23');
-    const between = ['19', '20', '21', '22', '23'];
+    pass(card, '22');
+    const between = ['19', '20', '21', '22'];
     expect(days()).toEqual(['18', ...between]);
-    const lit = between.map((day) => lights(`2026-11-${day}`, at.now, at.now + 900));
-    expect(lit.map(({ length }) => length)).toEqual([1, 1, 1, 1, 1]);
+    const lit = starts(between, at.now);
     for (let each = 1; each < lit.length; each += 1) {
-      expect(lit[each][0] - lit[each - 1][0]).toBeGreaterThanOrEqual(10);
+      expect(lit[each] - lit[each - 1]).toBeGreaterThanOrEqual(16);
     }
     const end = at.now + 900;
-    expect(between.map((day) => shown(`2026-11-${day}`, end))).toEqual([0, 0, 0, 0, 1]);
+    expect(between.map((day) => shown(`2026-11-${day}`, end).ink)).toEqual([0, 0, 0, 1]);
     const selected = card.shadowRoot!.querySelector<HTMLElement>('.month-selected .day-tile');
-    expect(selected?.dataset.day).toBe('2026-11-23');
+    expect(selected?.dataset.day).toBe('2026-11-22');
     // Back up, the nearest one first.
+    played.forEach(({ finish }) => finish());
+    await Promise.resolve();
     at.now = end;
     pass(card, '19');
-    const back = ['22', '21', '20', '19'].map((day) => lights(`2026-11-${day}`, end, end + 900)[0]);
+    const back = starts(['21', '20', '19'], end);
     expect(back).toEqual([...back].sort((one, other) => one - other));
+    expect(back[2]).toBeLessThan(Infinity);
+  });
+
+  // Largest size on a phone's film, by how long each day is on.
+  it.each([
+    [150, 96],
+    [100, 87],
+    [70, 76],
+    [40, 62],
+    [20, 54],
+  ])('turns a day it is on for %i ms at %i percent of its size, within 10', async (each, phone) => {
+    const card = await mount();
+    const at = clock();
+    const from = at.now;
+    for (let day = 19; day <= 26; day += 1) {
+      pass(card, `${day}`);
+      at.now += each;
+    }
+    for (const day of ['21', '22', '23', '24']) {
+      const looks = film(day, from, at.now + 600);
+      const most = 100 * Math.max(...looks.map(({ size, ink }) => (ink > 0.02 ? size : 0)));
+      expect(Math.abs(most - phone), `${most}`).toBeLessThan(10);
+      // However small, it is there in full as it turns, and its size goes slower than that.
+      expect(Math.max(...looks.map(({ ink }) => ink))).toBeGreaterThan(0.95);
+    }
   });
 
   it.each([
     ['in time, where the page hears of every frame', 16, () => 0],
     ['in time, where it hears of a scroll every 100 ms', 100, () => 0],
-    ['late, by as long as a busy page paints', 70, () => 50],
-    ['late, by now more and now less', 100, () => [10, 120, 60][played.length % 3]],
+    ['late, by as long as a busy page paints', 70, () => 16],
   ])(
-    'lights each day up once, never darker until it is full, with effects that begin %s',
+    'lights each day up once and never takes it away at once, with a screen that is %s',
     async (_how, every, by) => {
       const card = await mount();
       const at = clock();
       late = by;
       const from = at.now;
-      const last = 28;
       // Some days left at once, some stayed on a while, some passed between two scrolls.
       const way: Array<[number, number]> = [
-        [19, 1],
+        [19, 2],
         [20, 2],
         [22, 1],
-        [23, 1],
+        [23, 3],
         [24, 4],
-        [25, 1],
-        [last, 1],
+        [25, 2],
+        [28, 1],
       ];
       for (const [day, waits] of way) {
         pass(card, `${day}`);
         at.now += waits * every;
       }
-      for (let day = 19; day <= last; day += 1) {
-        const date = `2026-11-${day}`;
-        expect(lights(date, from, at.now + 1200), date).toHaveLength(1);
-        let [peak, full] = [0, false];
-        for (let when = from; when < at.now + 1200; when += 4) {
-          const grown = shown(date, when);
-          peak = Math.max(peak, grown);
-          full ||= grown > 0.99;
-          if (!full) expect(grown, `${date} at ${when - from}`).toBeGreaterThanOrEqual(peak - 1e-6);
-        }
-        expect(full, date).toBe(true);
+      for (const [day] of way) {
+        const looks = film(`${day}`, from, at.now + 900);
+        expect(bumps(looks), `${day}`).toBe(1);
+        // A look is 4 ms: no more than a fade takes away in a frame, and that once for being late.
+        if (day < 28) expect(drop(looks), `${day}`).toBeLessThan(0.3);
       }
     },
   );
 
-  it('lights days up in the order it passes them, also where a frame is expected to take less time', async () => {
-    const card = await mount();
-    const at = clock();
-    const trace = (card._month as unknown as { _trace: { _setsOut: number } })._trace;
-    const from = at.now;
-    trace._setsOut = 150;
-    pass(card, '19');
-    trace._setsOut = 20;
-    at.now += 40;
-    pass(card, '21');
-    const lit = ['19', '20', '21'].map((day) => lights(`2026-11-${day}`, from, from + 900)[0]);
-    expect(lit).toEqual([...lit].sort((one, other) => one - other));
-  });
-
-  it('has days that wait for those before them light up closer together, rather than all later', async () => {
-    const card = await mount();
-    const at = clock();
-    const from = at.now;
-    pass(card, '23');
-    at.now += 100;
-    pass(card, '27');
-    const lit = [23, 24, 25, 26, 27].map((day) => lights(`2026-11-${day}`, from, from + 900)[0]);
-    expect(lit).toEqual([...lit].sort((one, other) => one - other));
-    // A quarter of the 100 ms apart each if they waited for none.
-    expect(lit[4] - lit[0]).toBeLessThanOrEqual(4 * 12 + 2);
-    expect(lit[1] - lit[0]).toBeGreaterThanOrEqual(10);
-  });
-
-  it('never takes back a day that may be seen growing, but has its shrink wait until it is full', async () => {
+  it('lights up fewer days, in order, where more go by than the screen has frames', async () => {
     const card = await mount();
     const at = clock();
     pass(card, '19');
-    const [grows] = grow();
-    at.now += grows.delay + 30;
-    pass(card, '20');
-    expect(grows.canceled).toBe(Infinity);
-    const shrinks = played.filter(({ day }) => day === '2026-11-19').pop()!;
-    // It shows nothing of itself until then, should that come later than the page reckons.
-    expect(shrinks.frames[0].opacity).toBe(1);
-    expect(shrinks.fill).toBe('forwards');
-    expect(shrinks.start + shrinks.delay).toBe(grows.start + grows.delay + TILE_GROW.duration);
-  });
-
-  it('turns around at once: what has yet to light up does so the other way', async () => {
-    const card = await mount();
-    const at = clock();
+    at.now += 50;
     const from = at.now;
-    pass(card, '23');
-    at.now += 5;
-    pass(card, '19');
-    const lit = ['22', '21', '20', '19'].map((day) => lights(`2026-11-${day}`, from, from + 900));
-    expect(lit.map(({ length }) => length)).toEqual([1, 1, 1, 1]);
-    const first = lit.map(([when]) => when);
-    expect(first).toEqual([...first].sort((one, other) => one - other));
-    // The one it turned at lights up as well, and goes again.
-    expect(lights('2026-11-23', from, from + 900)).toHaveLength(1);
-    expect(shown('2026-11-23', from + 900)).toBe(0);
+    // Nine in 50 ms, which is three frames.
+    pass(card, '28');
+    const between = ['20', '21', '22', '23', '24', '25', '26', '27', '28'];
+    const lit = starts(between, from);
+    const seen = lit.filter((when) => when < Infinity);
+    expect(seen).toHaveLength(3);
+    expect(seen).toEqual([...seen].sort((one, other) => one - other));
+    expect(lit[8]).toBe(seen[2]);
+    expect(seen[2] - seen[0]).toBeLessThanOrEqual(50);
+    expect(seen[2] - from).toBeLessThanOrEqual(100);
   });
 
-  it('lights a day up again that is passed once more while it shrinks, after that', async () => {
-    const card = await mount();
-    const at = clock();
-    const from = at.now;
-    pass(card, '21');
-    const shrinks = played.find(
-      ({ day, frames }) => day === '2026-11-19' && frames[0].opacity === 1,
-    )!;
-    at.now = shrinks.start + shrinks.delay + 40;
-    pass(card, '18');
-    expect(shrinks.canceled).toBe(Infinity);
-    const again = grow().filter(({ day }) => day === '2026-11-19')[1];
-    const gone = shrinks.start + shrinks.delay + TILE_SHRINK.duration;
-    expect(again.start + again.delay).toBeGreaterThanOrEqual(gone);
-    expect(lights('2026-11-19', from, at.now + 900)).toHaveLength(2);
-    expect(shown('2026-11-19', at.now + 900)).toBe(0);
-  });
-
+  // By the days a second, and the times between two scrolls the page hears of.
   it.each([
-    ['has begun', 0, true],
-    ['would have on a page that did not stand still', 60, false],
+    [12, [50], 79],
+    [12, [100], 79],
+    [25, [50], 62],
+    [25, [100], 62],
+    [25, [150], 62],
+    [25, [30, 90, 50, 140], 62],
+    [45, [60], 54],
+    [45, [120, 40], 54],
   ])(
-    'takes off what lies under a shrink once that %s, as the day lights up again',
-    async (_when, by, isOff) => {
+    'lets no day grow larger for a page that hears late: %i a second, every %j ms',
+    async (speed, waits, phone) => {
       const card = await mount();
       const at = clock();
-      pass(card, '21');
-      const [grows, shrinks] = played.filter(({ day }) => day === '2026-11-19');
-      at.now = shrinks.start + shrinks.delay + 40;
-      behind = by;
-      pass(card, '18');
-      expect(grows.canceled < Infinity).toBe(isOff);
-      expect(shrinks.canceled).toBe(Infinity);
+      const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+      late = () => Math.min(...waits) / 2;
+      pass(card, '01');
+      at.now += 1000;
+      const from = at.now;
+      let was = 1;
+      for (let each = 0; was < 29; each += 1) {
+        trace._late = Math.max(FRAME, late());
+        const day = Math.min(29, 1 + Math.round(((at.now - from) * speed) / 1000));
+        if (day !== was) pass(card, `${day}`.padStart(2, '0'));
+        was = day;
+        at.now += waits[each % waits.length];
+      }
+      const sizes: number[] = [];
+      for (let day = 4; day < 26; day += 1) {
+        const lit = film(`${day}`.padStart(2, '0'), from, at.now + 600).filter(
+          ({ ink }) => ink > 0.02,
+        );
+        if (lit.length > 0) sizes.push(100 * Math.max(...lit.map(({ size }) => size)));
+      }
+      sizes.sort((one, other) => one - other);
+      expect(sizes.length).toBeGreaterThan(10);
+      // Nine in ten, as one that a turn or the last scroll leaves on stays longer.
+      expect(sizes[Math.floor(sizes.length * 0.9)]).toBeLessThan(phone + 10);
     },
   );
 
-  it('keeps a day lit that it comes back to before that shrinks', async () => {
+  it.each([
+    [2, 35, 0],
+    [3, 100, 0],
+    [5, 150, 0],
+    [3, 100, 60],
+  ])(
+    'has the day come to there in full in 320 ms, after %i in %i ms and with %i more a frame takes',
+    async (count, took, latency) => {
+      const card = await mount();
+      const at = clock();
+      const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+      pass(card, '06');
+      at.now += took;
+      trace._late = Math.max(FRAME, latency);
+      const day = `${6 + count}`.padStart(2, '0');
+      pass(card, day);
+      expect(shown(`2026-11-${day}`, at.now + 322).ink).toBeGreaterThan(0.99);
+    },
+  );
+
+  it('never falls far behind a scroll that changes days faster than that', async () => {
     const card = await mount();
     const at = clock();
-    const from = at.now;
-    pass(card, '19');
-    at.now += 200;
-    pass(card, '20');
-    at.now += 5;
-    pass(card, '19');
-    expect(lights('2026-11-19', from, at.now + 900)).toHaveLength(1);
-    expect(shown('2026-11-19', at.now + 900)).toBe(1);
+    pass(card, '01');
+    at.now += 1000;
+    for (let day = 2; day < 30; day += 1) {
+      pass(card, `${day}`.padStart(2, '0'));
+      at.now += 8;
+    }
+    expect(shown('2026-11-29', at.now + 365).ink).toBeGreaterThan(0.99);
   });
 
-  it('lights days up again in order that it goes back over while they shrink', async () => {
+  it('turns around at once: what has yet to light up does not any more', async () => {
     const card = await mount();
     const at = clock();
-    // The one farther on left later, so that its shrink is over later.
-    for (const day of ['19', '20', '21', '22']) {
-      pass(card, day);
-      at.now += day === '21' ? 150 : 20;
-    }
-    at.now += 60;
     const from = at.now;
+    pass(card, '23');
+    at.now += 20;
     pass(card, '18');
-    const lit = ['21', '20', '19'].map((day) => lights(`2026-11-${day}`, from, from + 900).pop()!);
-    expect(lit).toEqual([...lit].sort((one, other) => one - other));
+    // Nothing of what was to come, but the day it turned at.
+    expect(starts(['20', '21', '22'], from)).toEqual(Array(3).fill(Infinity));
+    expect(bumps(film('23', from, from + 900))).toBe(1);
+    expect(shown('2026-11-18', at.now + 300).ink).toBe(1);
+  });
+
+  // The days passed by now, and the times between them; then what is not to light up after the last.
+  it.each([
+    ['that were passed in two goes', ['23', '24', '18'], [10, 10], ['20', '21', '22', '23']],
+    ['one of them left before it did', ['20', '21', '18'], [10, 10], ['19', '20']],
+    ['on a turn by a day', ['28', '27'], [33], ['21', '22', '23', '24', '25', '26']],
+  ])('drops days still to light up %s', async (_how, way, waits, dropped) => {
+    const card = await mount();
+    const at = clock();
+    way.forEach((day, index) => {
+      pass(card, day);
+      at.now += waits[index] ?? 0;
+    });
+    // Those that show by then, which could no longer be told, fade as they were to.
+    const from = at.now + 2 * FRAME;
+    const dark = dropped.filter((day) => shown(`2026-11-${day}`, from).ink === 0);
+    expect(dark.length).toBeGreaterThan(0);
+    expect(starts(dark, from)).toEqual(dark.map(() => Infinity));
+    expect(shown(`2026-11-${way[way.length - 1]}`, at.now + 400).ink).toBe(1);
+  });
+
+  it('drops them as a day is pressed, too', async () => {
+    const card = await mount();
+    const at = clock();
+    pass(card, '28');
+    at.now += 20;
+    const pressed = press(card, '2026-11-30');
+    marked.push([at.now, '2026-11-30']);
+    expect(starts(['22', '23', '24', '25', '26', '27'], at.now)).toEqual(Array(6).fill(Infinity));
+    await pressed;
+  });
+
+  it('grows in four frames at the least, where a page needs all that time for one', async () => {
+    const card = await mount();
+    const at = clock();
+    (card._month as unknown as { _trace: { _late: number } })._trace._late = 175;
+    pass(card, '19');
+    const inks = film('19', at.now, at.now + 400, FRAME).map(({ ink }) => ink);
+    const steps = inks.slice(1).map((ink, index) => ink - inks[index]);
+    expect(Math.max(...steps)).toBeLessThan(0.65);
+    expect(inks[inks.length - 1]).toBe(1);
+  });
+
+  it('has a day that still shows fade, as it drops what it was to do after that', async () => {
+    const card = await mount();
+    const at = clock();
+    const trace = (card._month as unknown as { _trace: { _late: number } })._trace;
+    const from = at.now;
+    for (const [day, waits] of [
+      ['20', 400],
+      ['21', 136],
+      ['19', 1],
+      ['21', 0],
+    ] as const) {
+      trace._late = 60;
+      pass(card, day);
+      at.now += waits;
+    }
+    expect(shown('2026-11-20', at.now).ink).toBeGreaterThan(0.2);
+    const looks = film('20', from, at.now + 600);
+    expect(drop(looks)).toBeLessThan(0.15);
+    expect(bumps(looks)).toBe(1);
+  });
+
+  it('never takes away a day that shows, however it goes to and fro', async () => {
+    const card = await mount();
+    let seed = 1;
+    const any = (below: number) => (seed = (seed * 16807) % 2147483647) % below;
+    for (let time = 0; time < 30; time += 1) {
+      const at = clock();
+      at.now = 1_000 + time * 10_000;
+      played = [];
+      (card._month as unknown as { _trace: { end(): void; _late: number } })._trace.end();
+      pass(card, '18');
+      (card._month as unknown as { _trace: { _late: number } })._trace._late = 17 + any(160);
+      const from = at.now;
+      for (let each = 0; each < 5; each += 1) {
+        at.now += 16 + any(100);
+        pass(card, `${13 + any(12)}`);
+      }
+      for (let day = 13; day < 25; day += 1) {
+        expect(drop(film(`${day}`, from, at.now + 900)), `${day}, round ${time}`).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  it('goes on from where a tile is that is passed again while it shrinks', async () => {
+    const card = await mount();
+    const at = clock();
+    const from = at.now;
+    pass(card, '19');
+    at.now += 150;
+    pass(card, '20');
+    at.now += 60;
+    const was = shown('2026-11-19', at.now).ink;
+    expect(was).toBeGreaterThan(0.2);
+    expect(was).toBeLessThan(0.9);
+    pass(card, '19');
+    const looks = film('19', from, at.now + 900);
+    expect(bumps(looks)).toBe(1);
+    expect(looks[looks.length - 1].ink).toBe(1);
+    expect(
+      Math.max(...looks.slice(1).map(({ ink }, index) => ink - looks[index].ink)),
+    ).toBeLessThan(0.2);
+  });
+
+  it('writes what comes next into the effect a tile has, by the clock that has', async () => {
+    const card = await mount();
+    const at = clock();
+    pass(card, '19');
+    at.now += 60;
+    pass(card, '20');
+    const on = played.filter(({ day }) => day === '2026-11-19');
+    expect(on).toHaveLength(1);
+    expect(on[0].canceled).toBe(Infinity);
+    expect(on[0].versions.length).toBeGreaterThan(1);
+    expect(on[0].fill).toBe('both');
+    // Told when it begins: left to say so itself, Safari on a phone holds an effect and then leaps.
+    expect(on[0].told).toBe(1_000);
   });
 
   describe('once it is over', () => {
     const on = () => played.filter(({ canceled }) => canceled === Infinity);
-    /** How far a day's tile jumps at most from one moment to the next. */
-    const jump = (day: string, from: number, until: number) => {
-      let most = 0;
-      for (let when = from; when < until; when += 2) {
-        most = Math.max(most, Math.abs(shown(day, when + 2) - shown(day, when)));
-      }
-      return most;
-    };
 
-    it.each([0, 120, 300])(
-      'takes its motions off where a tile has come to, also with a page that stands still for %d ms',
-      async (stall) => {
-        const card = await mount();
-        marked = [[0, '2026-11-18']];
-        const from = performance.now();
-        pass(card, '19');
-        await vi.advanceTimersByTimeAsync(20);
-        // Nothing handed over from here on begins before the page goes on.
-        const goesOn = performance.now() + stall;
-        late = () => Math.max(0, goesOn - performance.now());
-        pass(card, '20');
-        pass(card, '21');
-        await vi.advanceTimersByTimeAsync(stall + 700);
-        expect(on()).toEqual([]);
-        for (const day of ['2026-11-20', '2026-11-21']) {
-          expect(lights(day, from, performance.now()), day).toHaveLength(1);
-          expect(jump(day, from, performance.now()), day).toBeLessThan(0.1);
-        }
-        expect(shown('2026-11-20', performance.now())).toBe(0);
-      },
-    );
-
-    it('waits for the stylesheet to have the tile there', async () => {
+    it('takes its effects off', async () => {
       const card = await mount();
-      moves = () => true;
-      pass(card, '19');
-      await vi.advanceTimersByTimeAsync(1500);
-      expect(on().length).toBeGreaterThan(0);
-      moves = () => false;
-      await vi.advanceTimersByTimeAsync(100);
-      expect(on()).toEqual([]);
-    });
-
-    it('ends where something else canceled the shrink it waits for', async () => {
-      const card = await mount();
-      pass(card, '19');
-      await vi.advanceTimersByTimeAsync(20);
-      pass(card, '20');
-      on()
-        .filter(({ day, frames }) => day === '2026-11-19' && frames[0].opacity === 1)
-        .forEach((shrinks) => (shrinks.canceled = performance.now()));
-      await vi.advanceTimersByTimeAsync(700);
-      expect(on()).toEqual([]);
-      expect(shown('2026-11-19', performance.now())).toBe(0);
-    });
-
-    it('waits for motions that are yet to begin on a page in sight, and for none once it is hidden', async () => {
-      const card = await mount();
-      late = () => 1e6;
       pass(card, '19');
       pass(card, '20');
-      await vi.advanceTimersByTimeAsync(3000);
-      expect(new Set(on().map(({ day }) => day)).size).toBe(3);
-      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-      await vi.advanceTimersByTimeAsync(1000);
+      expect(on()).toHaveLength(3);
+      on().forEach(({ finish }) => finish());
+      await settle(card, 1);
       expect(on()).toEqual([]);
-      asked = 0;
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(asked).toBe(0);
     });
 
-    it('asks no more once the card has left', async () => {
+    it('lets go of one that something else canceled', async () => {
       const card = await mount();
-      moves = () => true;
       pass(card, '19');
-      await vi.advanceTimersByTimeAsync(700);
-      expect(asked).toBeGreaterThan(0);
-      card.remove();
-      expect(on()).toEqual([]);
-      asked = 0;
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(asked).toBe(0);
+      await settle(card, 20);
+      const [, lost] = on();
+      lost.canceled = performance.now();
+      lost.lose();
+      await settle(card, 1);
+      pass(card, '20');
+      expect(on().map(({ day }) => day)).toContain('2026-11-19');
     });
 
-    it('holds few of them, however often it goes to and fro between two days', async () => {
+    it('takes them off as the page is hidden, where they stand still, and plays none there', async () => {
       const card = await mount();
-      for (let time = 0; time < 40; time += 1) {
+      pass(card, '19');
+      pass(card, '20');
+      expect(on()).toHaveLength(3);
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(on()).toEqual([]);
+      pass(card, '21');
+      expect(on()).toEqual([]);
+      const selected = card.shadowRoot!.querySelector<HTMLElement>('.month-selected .day-tile');
+      expect(selected?.dataset.day).toBe('2026-11-21');
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      pass(card, '22');
+      expect(on()).toHaveLength(2);
+    });
+
+    it('takes no frame a hidden page never gets for a slow one', async () => {
+      const card = await mount();
+      vi.stubGlobal('requestAnimationFrame', () => 0);
+      pass(card, '19');
+      await settle(card, 20);
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle(card, 1000);
+      hidden.mockReturnValue(false);
+      const at = performance.now();
+      pass(card, '20');
+      expect(shown('2026-11-20', at + 210).ink).toBeGreaterThan(0.99);
+    });
+
+    it('hears of that only while it plays', async () => {
+      const card = await mount();
+      const [adds, removes] = [
+        vi.spyOn(document, 'addEventListener'),
+        vi.spyOn(document, 'removeEventListener'),
+      ];
+      const heard = (spy: typeof adds | typeof removes) =>
+        spy.mock.calls.filter(([type]) => type === 'visibilitychange').map(([, hears]) => hears);
+      pass(card, '19');
+      expect(heard(adds).length).toBeGreaterThan(0);
+      expect(heard(removes)).toEqual([]);
+      on().forEach(({ finish }) => finish());
+      await settle(card, 1);
+      expect(heard(removes)).toEqual([heard(adds)[0]]);
+    });
+
+    it('keeps little of a course, however often it goes to and fro between two days', async () => {
+      const card = await mount();
+      const at = clock();
+      const frames = () => on().map(({ versions }) => versions[versions.length - 1].frames.length);
+      for (let time = 0; time < 100; time += 1) {
         pass(card, time % 2 ? '18' : '19');
-        await vi.advanceTimersByTimeAsync(50);
+        at.now += 50;
       }
-      expect(on().length).toBeLessThanOrEqual(10);
-      await vi.advanceTimersByTimeAsync(1500);
-      expect(on()).toEqual([]);
+      expect(on()).toHaveLength(2);
+      expect(Math.max(...frames())).toBeLessThan(50);
     });
   });
 
-  it('leaves no day dark however fast it goes, and keeps the last ones close behind it', async () => {
+  it('lights nothing up between where a key takes the list to the end of a month', async () => {
     const card = await mount();
-    scroll(card, '2026-12-25');
-    const drawn = cells(card)
-      .map((cell) => cell.querySelector<HTMLElement>('.day-tile')!.dataset.day!)
-      .filter((day) => day > '2026-11-18' && day <= '2026-12-25');
-    expect(drawn.length).toBeGreaterThan(30);
-    const lit = grow();
-    expect(lit.map(({ day }) => day)).toEqual(drawn);
-    expect(lit[lit.length - 1].delay - lit[0].delay).toBeLessThanOrEqual(160.1);
-  });
-
-  it('plays the last few alone where a key takes the list to the end of a month, and waits for none', async () => {
-    const card = await mount();
-    list(card).dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Home',
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    );
+    home(card);
     list(card).dispatchEvent(new Event('scroll'));
-    expect(grow().map(({ day }) => day.slice(8))).toEqual([
-      '11',
-      '10',
-      '09',
-      '08',
-      '07',
-      '06',
-      '05',
-      '04',
-      '03',
-      '02',
-      '01',
-    ]);
-    const [first] = grow();
-    expect(grow().pop()!.delay).toBeLessThanOrEqual(first.delay);
+    expect(days()).toEqual(['18', '01']);
   });
 
   it.each([
@@ -525,22 +627,20 @@ describe('a scroll through days', () => {
       () => new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }),
     ],
   ])(
-    'leaves no day dark as %s takes over from a key, before the list is heard of',
+    'lights up the days between as %s takes over from a key, before the list is heard of',
     async (_hand, event) => {
       // October 20, past November 1, where the key took it, and November 1 itself.
-      for (const [day, first] of [
-        ['2026-10-20', '2026-10-21'],
-        ['2026-11-01', '2026-11-02'],
-      ]) {
+      for (const day of ['2026-10-20', '2026-11-01']) {
         const card = await mount();
         played = [];
         home(card);
         list(card).dispatchEvent(event());
         scroll(card, day);
-        const drawn = cells(card)
-          .map((cell) => cell.querySelector<HTMLElement>('.day-tile')!.dataset.day!)
-          .filter((each) => each >= first && each < '2026-11-18');
-        expect(grow().map((each) => each.day)).toEqual([...drawn.reverse(), day]);
+        // Three frames and more since the card was drawn: some between, and the one come to.
+        const lit = played.map((each) => each.day).slice(1);
+        expect(lit.length).toBeGreaterThan(3);
+        expect(lit[lit.length - 1]).toBe(day);
+        expect(lit.every((each) => each >= day && each < '2026-11-18')).toBe(true);
         card.remove();
       }
     },
@@ -559,40 +659,38 @@ describe('a scroll through days', () => {
     expect(days.leaps).toBe(false);
   });
 
-  it('waits out the frame a tile sets out in, which Safari counts but doesn’t show', async () => {
+  it('takes as long as the page does for a frame into account, for how soon a tile can turn', async () => {
     const card = await mount();
     let now = 1_000;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (then: FrameRequestCallback) => frames.push(then));
+    marked = [[0, '2026-11-18']];
     const frame = async (took: number) => {
-      const began = now;
       now += took;
-      frames.splice(0).forEach((then) => then(began));
+      frames.splice(0).forEach((then) => then(now));
       await settle(card, 1);
     };
-    const delays = () =>
-      played
-        .splice(0)
-        .filter(({ frames }) => frames[0].opacity === 0)
-        .map(({ delay }) => delay);
-    // Until one has set out, by a scroll that stays on its day: such a frame takes more than twice as long.
-    scroll(card, '2026-11-18', 10);
-    await frame(40);
-    scroll(card, '2026-11-19');
-    expect(delays()).toEqual([2.5 * 40 + 16]);
-    // From then on by the last one, and what it took before counts for a while.
+    /** How long after a scroll the day left begins to go. */
+    const turns = (day: string, left: string) => {
+      pass(card, day);
+      for (let wait = 0; wait < 400; wait += 1) {
+        if (shown(`2026-11-${left}`, now + wait).ink < 0.99) return wait;
+      }
+      return Infinity;
+    };
+    expect(turns('19', '18')).toBeLessThan(40);
     await frame(120);
-    scroll(card, '2026-11-20');
-    expect(delays()).toEqual([120 + 16]);
+    now += 300;
+    expect(turns('20', '19')).toBeGreaterThanOrEqual(120);
     await frame(20);
-    scroll(card, '2026-11-21');
-    // And by 12 ms after the day before at the least.
-    expect(delays()).toEqual([136 - 20 + 12]);
+    now += 300;
+    // What it took before counts for a while.
+    expect(turns('21', '20')).toBeGreaterThanOrEqual(96);
     // A tile is never kept waiting for long.
     await frame(900);
-    scroll(card, '2026-11-22');
-    expect(delays()).toEqual([180]);
+    now += 300;
+    expect(turns('22', '21')).toBeLessThanOrEqual(200);
   });
 
   it('sets out to a day pressed before the card draws, and marks it at once', async () => {

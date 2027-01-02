@@ -58,3 +58,28 @@ describe('bending it', () => {
     expect(frames[frames.length - 1]).toMatchObject({ offset: 1, transform: '2700' });
   });
 });
+
+describe('what fades on the way', () => {
+  /** Full at 200, and gone 100 to either side. */
+  const seen = (px: number): number => Math.max(0, 1 - Math.abs(px - 200) / 100);
+  const fades = { seen, step: 100 };
+
+  it.each([
+    ['on', 40, 360],
+    ['back', 360, 40],
+  ])('is whole as it stands in the middle, however it came there: %s', (_name, from, to) => {
+    const legs = way(from, to, 240, (to - from) / 100);
+    const { frames } = framesOf(legs, String, fades);
+    expect(frames.map(({ opacity }) => Number(Number(opacity).toFixed(2)))).toEqual([
+      0, 0, 1, 0, 0,
+    ]);
+    for (const { offset, transform } of frames) {
+      expect(placeAt(legs, Number(offset) * 240)).toBeCloseTo(Number(transform), 0);
+    }
+  });
+
+  it('has no part of no length where it passes one right at its end', () => {
+    const { frames } = framesOf([{ ...way(0, 100.51, 120)[0], ends: 9 }], String, fades);
+    expect(new Set(frames.map(({ offset }) => offset)).size).toBe(frames.length);
+  });
+});

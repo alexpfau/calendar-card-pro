@@ -15,9 +15,6 @@ import { ownSize } from '../utils/content-box';
 const PANE = '.month-pane';
 const SHEET = '.month-sheet';
 
-/** How many pages that went are kept for turns in quick succession: those before have long left the pane. */
-const KEPT = 3;
-
 /** Set on a pane for as long as it turns. */
 const TURNS = 'data-turns';
 
@@ -43,7 +40,7 @@ interface Taken {
 export class PageTurn {
   private readonly _slide = new SheetSlide(() => this._rests());
   /** What is on its way out. */
-  private _gone: HTMLElement[] = [];
+  private readonly _gone = new Map<HTMLElement, number>();
   private _taken: Taken | null = null;
   private _pane: HTMLElement | null = null;
   private _boxes: readonly Box[] = [];
@@ -146,12 +143,7 @@ export class PageTurn {
     if (this._slide.runs) this._down += by;
     else this._slide.add(sheet, by);
     // Each page a layer of its own: on one for all of them Safari draws them anew once that is too tall.
-    this._gone.push(holder);
-    while (this._gone.length > KEPT) {
-      const [last] = this._gone.splice(0, 1);
-      this._slide.drop(last);
-      last.remove();
-    }
+    this._gone.set(holder, taken.height);
     pane.append(holder);
     dress(holder, sheet.getRootNode() as ShadowRoot);
     Object.assign(pane.style, { height: `${height}px`, width: `${boxes[0].width}px` });
@@ -163,13 +155,27 @@ export class PageTurn {
     pane.setAttribute(TURNS, '');
     this._slide.add(holder, this._slide.way);
     this._slide.go(by);
+    this._dropPassed(height);
+  }
+
+  /** Lets go of the pages that went which are out of the pane for the rest of the way. */
+  private _dropPassed(tall: number): void {
+    const way = [this._slide.seen, this._slide.soon, this._slide.way];
+    const [from, until] = [Math.min(...way), Math.max(...way) + tall];
+    for (const [holder, high] of this._gone) {
+      const at = this._slide.offOf(holder);
+      if (at < until && at + high > from) continue;
+      this._slide.drop(holder);
+      holder.remove();
+      this._gone.delete(holder);
+    }
   }
 
   /** Ends a turn: the page is there, and what went is gone. */
   end(): void {
     this._slide.end();
-    for (const holder of this._gone) holder.remove();
-    this._gone = [];
+    for (const holder of this._gone.keys()) holder.remove();
+    this._gone.clear();
     this._taken = this._holder = null;
     this._down = 0;
     this._boxes = [];

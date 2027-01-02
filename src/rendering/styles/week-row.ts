@@ -19,6 +19,7 @@ export const weekRowStyles: CSSResult = css`
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     margin-block-end: 8px;
+    position: relative;
   }
 
   .week-band {
@@ -98,7 +99,7 @@ export const weekRowStyles: CSSResult = css`
     cursor: default;
   }
 
-  .week-day[aria-pressed='true'] > .weekday {
+  .week-day:is([aria-pressed='true'], [data-open]) > .weekday {
     color: var(--primary-text-color);
     font-weight: 600;
   }
@@ -109,7 +110,8 @@ export const weekRowStyles: CSSResult = css`
     cursor: default;
   }
 
-  .week-day[aria-disabled]:not([aria-pressed='true']) {
+  .week-day[aria-disabled]:not([aria-pressed='true']),
+  .week-day[data-out]:not([data-open]) {
     opacity: 0.45;
   }
 
@@ -154,11 +156,11 @@ export const weekRowStyles: CSSResult = css`
       grid-area: 2 / 2;
     }
 
-    .with-week-band > .week-day {
+    .with-week-band .week-day {
       grid-template-columns: auto;
     }
 
-    .with-week-band > .week-day > .month-narrow-marks {
+    .with-week-band .week-day > .month-narrow-marks {
       grid-column: 1;
     }
 
@@ -167,6 +169,65 @@ export const weekRowStyles: CSSResult = css`
       content: '';
       position: absolute;
       inset: -2px 0;
+    }
+  }
+
+  /* The weeks that slide past (week-slide.ts), each a piece as wide as the seven dates, in the place of the
+     row's own, whose buttons stay under them for focus and a reader. They go out at the card's edges. The
+     weekdays over the numbers stand where they are and beside them they go along. */
+  .week-pages {
+    --calendar-card-week-reach: 16px;
+    --calendar-card-week-inset: 16px;
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc(-1 * var(--calendar-card-week-reach));
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .over-lanes > .week-pages {
+    --calendar-card-week-reach: 0px;
+    --calendar-card-week-inset: 6px;
+    border-radius: inherit;
+  }
+
+  .week-pages-room {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: var(--calendar-card-week-inset);
+  }
+
+  .with-week-numbers > .week-pages > .week-pages-room {
+    inset-inline-start: calc(
+      var(--calendar-card-week-inset) + var(--calendar-card-month-week-gutter)
+    );
+  }
+
+  .week-page {
+    position: absolute;
+    inset-block: 0;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  [data-slides] > .week-pages {
+    visibility: visible;
+  }
+
+  [data-slides] > .week-day > :not(.weekday),
+  [data-slides] .week-page > .week-day > .weekday {
+    visibility: hidden;
+  }
+
+  @container (min-width: 520px) {
+    [data-slides] > .week-day > .weekday {
+      visibility: hidden;
+    }
+
+    [data-slides] .week-page > .week-day > .weekday {
+      visibility: visible;
     }
   }
 
@@ -205,7 +266,7 @@ export const weekRowStyles: CSSResult = css`
   }
 
   @container (min-width: 520px) {
-    .over-lanes > .week-day {
+    .over-lanes .week-day {
       min-height: 44px;
     }
 

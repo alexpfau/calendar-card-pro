@@ -205,6 +205,7 @@ describe("the selected day's tile (backlog item 1077)", () => {
     '.month-narrow .month-day.month-selected .day-tile',
     ".month-day[aria-selected='true'] + .month-date .day-tile",
     ".week-day[aria-pressed='true'] .day-tile",
+    '.week-day[data-open] .day-tile',
   ];
   const motion = '@media (prefers-reduced-motion: no-preference)';
 
@@ -212,7 +213,7 @@ describe("the selected day's tile (backlog item 1077)", () => {
     expect(rules('.day-tile', 'position')).toMatchObject([{ at: [], value: 'absolute' }]);
     expect(rules('.day-tile', 'pointer-events')).toMatchObject([{ at: [], value: 'none' }]);
     expect(rules('.day-tile', 'transform')).toMatchObject([
-      { at: [], value: 'translate(-50%, -50%) scale(0.25)' },
+      { at: [], value: 'translate(-50%, -50%) scale(0.32)' },
     ]);
     expect(rules('.day-tile', 'opacity')).toMatchObject([{ at: [], value: '0' }]);
     for (const selected of SELECTED) {

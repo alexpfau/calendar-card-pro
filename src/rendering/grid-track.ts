@@ -39,7 +39,7 @@ const FRAME = 16;
  * For how many frames a slide has the page to itself before the card draws what it comes to: a browser takes
  * a motion over once it has painted it.
  */
-const SETS_OUT = 2;
+export const SETS_OUT = 2;
 
 /** How much later than it should a slide is taken to have ended, where the browser says nothing of it. */
 const OVERDUE = 200;
@@ -60,13 +60,21 @@ const STAYS = [
   '.grid-now-rail',
   '.grid-now-pill-track',
 ].join();
-const PARTS = `.slides > :not(${STAYS}), .grid-head > *, .grid-allday-row > :not(.grid-allday-band, .grid-boundary), .grid-allday-band > *`;
+const DAYS = `.slides > :not(${STAYS}), .grid-head > *, .grid-allday-row > :not(.grid-allday-band, .grid-boundary), .grid-allday-band > *`;
 
 /** What a press carries, which is drawn in a day. */
 const HELD = '.grid-day-body .grid-new-event[data-lifted] > *';
 
 /** What the track tells of itself. */
 export interface GridTrackHost {
+  /** Hears that a wheel is about to move them, before it does. */
+  wheels?(): void;
+  /** What moves with them, of all there is in the area. The days' own where it is not said. */
+  parts?(area: HTMLElement): HTMLElement[];
+  /** Has them stand at a day, none of them moved. By where the strip begins where it is not said. */
+  stands?(day: number): void;
+  /** How much of a part is seen, from 0 to 1, where they are; all of it where it is not said. */
+  fades?(part: HTMLElement, at: number): number;
   /** The first and the last day a hand may have come first, which all in view then are drawn for. */
   reach(): readonly [number, number];
   /** Hears where a hand has the days, by the number of the first in view, with the part of it out of view. */
@@ -328,10 +336,15 @@ export class GridTrack {
     this._px = 0;
     for (const part of this._parts) {
       part.style.removeProperty('transform');
+      part.style.removeProperty('opacity');
       part.style.removeProperty('will-change');
     }
     this._parts = [];
     if (!this._area || this._step === 0) return;
+    if (this._host.stands) {
+      this._host.stands(day);
+      return;
+    }
     const grid = this._area.querySelector<HTMLElement>('.grid-container.slides');
     grid?.style.setProperty('margin-inline-start', stripStart(this._host.startOf(day)));
   }
@@ -361,7 +374,8 @@ export class GridTrack {
 
   /** Finds what moves, and has all of it where the days are now. */
   private _carry(): void {
-    const parts = [...this._area!.querySelectorAll<HTMLElement>(PARTS)];
+    const area = this._area!;
+    const parts = this._host.parts?.(area) ?? [...area.querySelectorAll<HTMLElement>(DAYS)];
     const { _slide: slide } = this;
     for (const part of this._parts) {
       if (parts.includes(part)) continue;
@@ -408,10 +422,30 @@ export class GridTrack {
 
   /** Writes how far on the days are on every piece of them, and come to be where they slide. */
   private _write(px: number): void {
-    for (const { style } of this._parts) {
+    for (const part of this._parts) {
+      const { style } = part;
+      const seen = this._seenOf(part)?.(px);
+      if (seen !== undefined) style.opacity = String(seen);
       style.transform = `translateX(${-this._sign * px}px)`;
       style.willChange = 'transform';
     }
+  }
+
+  /** How much of a part is seen by how far on they are, in pixels, or undefined for one that never fades. */
+  private _seenOf(part: HTMLElement): ((px: number) => number) | undefined {
+    const { _host: host } = this;
+    return host.fades && ((px) => host.fades!(part, this._base + px / this._step));
+  }
+
+  /**
+   * Has them along with something else a hand moves, until they are told where to go (`goTo`).
+   *
+   * @param at - Where they are, by the number of the first in view
+   */
+  lead(at: number): void {
+    if (!this._hand) this._catch();
+    this._hand = true;
+    this._put((at - this._base) * this._step);
   }
 
   //---------------------------------------------------------------------------
@@ -482,18 +516,28 @@ export class GridTrack {
 
   /** Gives every motion of a slide the way it goes now: the same ones, so that none of them has a seam. */
   private _reframe(slide: Slide): void {
-    const give = (motion: Animation, by: (px: number) => number): void => {
-      const { frames, duration } = this._framesOf(slide, by);
+    const give = (motion: Animation, by: (px: number) => number, part?: HTMLElement): void => {
+      const { frames, duration } = this._framesOf(slide, by, part);
       const effect = motion.effect as KeyframeEffect;
       effect.setKeyframes(frames);
       effect.updateTiming({ duration });
     };
-    for (const motion of slide.motions.values()) give(motion, this._partBy);
+    for (const [part, motion] of slide.motions) give(motion, this._partBy, part);
     for (const motion of this._held.values()) give(motion, this._heldBy);
   }
 
-  private _framesOf(slide: Slide, by: (px: number) => number): ReturnType<typeof framesOf> {
-    return framesOf(slide.legs, (px) => `translateX(${by(px + slide.by)}px)`);
+  private _framesOf(
+    slide: Slide,
+    by: (px: number) => number,
+    part?: HTMLElement,
+  ): ReturnType<typeof framesOf> {
+    const seen = part && this._seenOf(part);
+    const legs = slide.legs.map((leg) => ({
+      ...leg,
+      from: leg.from + slide.by,
+      to: leg.to + slide.by,
+    }));
+    return framesOf(legs, (px) => `translateX(${by(px)}px)`, seen && { seen, step: this._step });
   }
 
   private readonly _partBy = (px: number): number => -this._sign * px;
@@ -542,7 +586,7 @@ export class GridTrack {
 
   private _play(part: HTMLElement, slide: Slide): void {
     if (slide.motions.has(part)) return;
-    const motion = this._moves(part, slide, this._partBy);
+    const motion = this._moves(part, slide, this._partBy, part);
     if (!motion) return;
     slide.motions.set(part, motion);
     motion.onfinish = () => motion.playState === 'finished' && this._arrives(slide);
@@ -553,9 +597,10 @@ export class GridTrack {
     part: HTMLElement,
     slide: Slide,
     by: (px: number) => number,
+    fades?: HTMLElement,
   ): Animation | undefined {
     if (typeof part.animate !== 'function') return undefined;
-    const { frames, duration } = this._framesOf(slide, by);
+    const { frames, duration } = this._framesOf(slide, by, fades);
     const motion = part.animate(frames, { duration, fill: 'backwards' });
     motion.finished?.catch(() => undefined);
     // By when the slide began, by the clock. Without a time of its own Safari on a phone has it stand for a
@@ -784,6 +829,7 @@ export class GridTrack {
     const by = this._sign * notchOf(area, ev, 'scrollLeft');
     if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
     ev.preventDefault();
+    this._host.wheels?.();
     this._catch();
     this._hand = true;
     this._put(this._px + by);

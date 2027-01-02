@@ -875,7 +875,9 @@ export class PagesController {
   private _monthBeside(direction: -1 | 1): Date | null {
     if (this._host.effectiveView() !== 'month' || this._month.monthStartsAtWeek) return null;
     const month =
-      this._month.namedMonth ?? Paging.majorityMonth(this.pageRange(this.pageRequested));
+      this._month.pageWaiting ??
+      this._month.namedMonth ??
+      Paging.majorityMonth(this.pageRange(this.pageRequested));
     return Zone.at(Zone.year(month), Zone.month(month) + direction, 1);
   }
 
@@ -928,7 +930,13 @@ export class PagesController {
       this.goToPage(week);
       return;
     }
-    this.turnToPage(Paging.stepPage(this._month.weekOnTop ?? from.start, from.days, direction));
+    this.turnToPage(
+      Paging.stepPage(
+        this._month.pageWaiting ?? this._month.weekOnTop ?? from.start,
+        from.days,
+        direction,
+      ),
+    );
   }
 
   /**

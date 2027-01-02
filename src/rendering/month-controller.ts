@@ -1074,6 +1074,15 @@ export class MonthController {
     return read && (this._run.browsedMonth ?? read);
   }
 
+  /** The first day of the page asked for while a turn is under way that it has to wait for, or null. */
+  get pageWaiting(): Date | null {
+    const then = this._turnsThen;
+    if (!then || then.read !== this.monthSelection) return null;
+    if (this.monthStartsAtWeek) return this.monthRowsStart(then.page);
+    const day = then.picked ?? this.monthOwnDay(then.page, new Date());
+    return Zone.at(Zone.year(day), Zone.month(day), 1);
+  }
+
   /** The month of the day being read, which the weeks may be browsed away from. */
   private get _readMonth(): Date | null {
     if (!this._runsOn || this._host.effectiveView() !== 'month') return null;
@@ -1102,7 +1111,9 @@ export class MonthController {
   /** The month the heading names, its 1st, on the page asked for. */
   private get _headed(): Date {
     return (
-      this.namedMonth ?? Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()))
+      this.pageWaiting ??
+      this.namedMonth ??
+      Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()))
     );
   }
 
@@ -2661,7 +2672,6 @@ export class MonthController {
    * @returns Whether it was another day
    */
   private _readDay(day: string): boolean {
-    this._trace.heard();
     // The list still stands where it did before a press: that day is no reading.
     if (this._trace.presses) return false;
     const before = this.monthSelectedDay();
@@ -3470,7 +3480,7 @@ export class MonthController {
     this._host.sayDates();
     const turns = this._host.turnToPage(
       this.monthStartsAtWeek
-        ? Paging.stepPage(this.weekOnTop ?? start, days, direction)
+        ? Paging.stepPage(this.pageWaiting ?? this.weekOnTop ?? start, days, direction)
         : Zone.at(Zone.year(named), Zone.month(named) + direction, 1),
     );
     if (!turns) this.headingSelection = this.monthSelection = null;

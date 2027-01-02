@@ -1299,7 +1299,8 @@ export const monthStyles: CSSResult = css`
 
   .month-narrow .month-day.month-selected .day-tile,
   .month-day[aria-selected='true'] + .month-date .day-tile,
-  .week-day[aria-pressed='true'] .day-tile {
+  .week-day[aria-pressed='true'] .day-tile,
+  .week-day[data-open] .day-tile {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
   }
@@ -1313,7 +1314,8 @@ export const monthStyles: CSSResult = css`
 
     .month-narrow .month-day.month-selected .day-tile,
     .month-day[aria-selected='true'] + .month-date .day-tile,
-    .week-day[aria-pressed='true'] .day-tile {
+    .week-day[aria-pressed='true'] .day-tile,
+    .week-day[data-open] .day-tile {
       transition:
         transform ${TILE_GROW.duration}ms ${unsafeCSS(TILE_GROW.easing)},
         opacity ${TILE_GROW.duration}ms ${unsafeCSS(TILE_GROW.easing)};

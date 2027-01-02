@@ -1136,10 +1136,9 @@ class CalendarCardPro extends LitElement {
     }
     const { dayAsked, dayDrawn } = this._day;
     const own = dayAsked ?? this._gridDay;
-    // Days that slide say where they go as they set off, within the week there is.
-    const ahead = own && this._gridRun.slides ? this._gridRun.dayAhead : null;
-    const asked = ahead && this._week.sameWeek(ahead, own!) ? ahead : own;
-    if (!asked || !this._pages.pageLoads) return asked;
+    // Days that slide say where they go as they set off, and stand there before its events are loaded.
+    const asked = (own && this._gridRun.dayAhead) ?? own;
+    if (!asked || !this._pages.pageLoads || this._gridRun.isOn(asked)) return asked;
     // Another week comes with its day, once that is loaded.
     const shown = dayDrawn ?? this._pages.pageRange(this._pages.pageShown).start;
     return this._week.sameWeek(asked, shown) ? asked : Dates.startOfDay(shown);
@@ -1163,13 +1162,19 @@ class CalendarCardPro extends LitElement {
     return Dates.startOfDay(this._pages.pageRange(this._pages.pageRequested).start);
   }
 
-  /** Has the week say the day the days slide to as they set off, where it is the same one. */
+  /** Has the week say the day the days slide to as they set off. */
   private _sayWeekDay(): void {
     const was = this._weekDrawn;
     const day = was && this._weekDay();
-    if (!day || +day === +was || !this._week.sameWeek(day, was)) return;
+    if (!day || +day === +was) return;
     this._weekDrawn = day;
     this._drawWeek();
+  }
+
+  /** Shows another day in the place of the one under the week, as a page comes in. */
+  private _showWeekDay(day: Date): void {
+    if (this._day.dayIsOpen) this._day.slideToDay(day);
+    else this._pages.slidePage(() => this._pages.goToPickedDate(Paging.pageKey(day)));
   }
 
   /** Draws the week over the day, between the header and the days, before anything is measured. */
@@ -1181,7 +1186,14 @@ class CalendarCardPro extends LitElement {
     if (area?.parentElement && (day || this._weekIn === area)) {
       this._weekIn = area;
       renderInto(
-        day ? this._week.render(day, this._isBeingEdited, this._day.dayWeekdays) : nothing,
+        day
+          ? this._week.render(
+              day,
+              this._isBeingEdited,
+              this._day.dayWeekdays,
+              this._weekSlide.pages,
+            )
+          : nothing,
         area.parentElement!,
         { host: this, renderBefore: area },
       );
@@ -1197,7 +1209,7 @@ class CalendarCardPro extends LitElement {
       );
     }
     this._week.updated(day);
-    this._weekSlide.weekDrawn(day);
+    this._weekSlide.drawn(day);
   }
 
   /** The day this render draws in Grid, where a week stands over it (`_weekDay`). */
@@ -2704,9 +2716,15 @@ class CalendarCardPro extends LitElement {
       dayRunConfig: () => this._day.dayRunConfig,
       dayPending: () => this._day.dayPending,
       daysSetOff: () => this._sayWeekDay(),
+      readAhead: (direction) => this._pages.readAhead(direction),
       monthTurns: () => this.effectiveView === 'month' && !this._day.dayIsOpen && !this._yearDrawn,
+      dayBetween: (one, other, part) => {
+        if (this._weekDrawn) this._weekSlide.dayBetween(one, other, part);
+      },
+      dayGoes: (day, ms, share) => {
+        if (this._weekDrawn) this._weekSlide.dayGoes(day, ms, share);
+      },
       monthSwipesDown: () => this._monthSwipesDown,
-      gridCame: () => this._gridRun.takeCame(),
       gridDaysConfig: () => this._gridDaysConfig(),
       daysScroll: () => this._scroll.daysScroll,
       hoursStay: () => this._gridRoom.stay(),
@@ -3002,16 +3020,14 @@ class CalendarCardPro extends LitElement {
       showTodosBody: (shown, side) => this._showTodos(shown, undefined, side),
       startOnTodos: (todos, goes) => this._startOnTodos(todos, goes),
       lanesDrawn: () => this._lanes.lanesDrawn,
-      weekSlide: () => this._weekSlide,
+      daysArrive: () => this._weekSlide.arrives(),
       turnPage: (direction) => {
-        if (this._day.dayIsOpen) return this._day.turnDay(direction, this._pressedWeek ? 7 : 1);
+        if (this._day.dayIsOpen) return this._day.turnDay(direction);
         if (this._year.yearShown) return this._year.turnYear(direction, false);
         const before = this._pages.pageRequested;
         this._pages.sayDates();
         this._daysRun?.takePut();
-        const day = this._pressedWeek && this._gridDay;
-        if (day) this._pages.goToPickedDate(Paging.pageKey(Dates.addDays(day, direction * 7)));
-        else this._pages.turnPage(direction, false);
+        this._pages.turnPage(direction, false);
         // Days that scroll on turn without the page being another, and so does a page higher than its room.
         return (
           this._pages.pageRequested !== before ||
@@ -3380,23 +3396,28 @@ class CalendarCardPro extends LitElement {
     pageLoad: (day, days, alone) => this._pages.pageLoad(day, days, alone),
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),
-    showDay: (day) => {
-      if (this._day.dayIsOpen) this._day.slideToDay(day);
-      else this._pages.slidePage(() => this._pages.goToPickedDate(Paging.pageKey(day)));
-    },
+    showDay: (day) => this._showWeekDay(day),
     shownEvents: () => this._shownEvents,
     shownOf: (events) => this._shownOf(events),
     todosOn: (start, days) => this._todosOn(start, days),
   });
-  /** Whether the press under way began on that week, whose swipe turns it. */
-  private _pressedWeek = false;
-  /** That week turning with its day. */
+  /** That week as it slides to another. */
   private readonly _weekSlide = new WeekSlide({
-    day: () => this._weekDrawn && (this._day.dayAsked ?? this._gridDay),
-    onPages: (day) => this._week.offers(day),
-    overWeek: () => this._pressedWeek,
+    cardRightToLeft: () => this._cardRightToLeft,
+    canSwipeDates: () => this._canSwipeDates,
+    day: () => this._weekDrawn,
+    dayAsked: () => this._gridRun.dayAhead ?? this._day.dayAsked ?? this._gridDay,
+    dayStands: () => this._gridRun.stands,
+    drawWeek: () => this._drawWeek(),
     row: () => this.renderRoot.querySelector<HTMLElement>('.week-row'),
+    turnWeeks: (day, by) => {
+      if (!this._gridRun.turnWeeks(day, by)) this._showWeekDay(day);
+    },
     weekOf: (day) => this._week.weekOf(day),
+    weekTouched: (day) => {
+      this._week.reaches(day);
+      this._gridRun.reachWeeks();
+    },
   });
   /** When Grid starts with the next day (`time_grid → next_day_at`). */
   private readonly _nextDay = new NextDayController({
@@ -3414,7 +3435,7 @@ class CalendarCardPro extends LitElement {
     asksForQuiet: () =>
       mayStepEarly(this._upgrade.config.time_grid) || EventUtils.retiresAllDay(this.config),
     answerFor: (key) => this._coreConditions.answer(key, this.hass),
-    bodyMoves: () => this._swipe.moves || this._relay.runs,
+    bodyMoves: () => this._swipe.moves || this._relay.runs || this._weekSlide.moves,
     menuStandsOpen: () => Menu.hasOpenMenu(this.renderRoot),
     shutMenus: () => Menu.closeMenus(this.renderRoot),
     // Full size stands on none, and asking for one would warn of that.
@@ -6799,6 +6820,7 @@ class CalendarCardPro extends LitElement {
     this._listColumns?.release();
     this._daysRun?.release();
     this._gridRun.rest();
+    this._weekSlide.leave();
     this._steps.forget();
     this._dayCards.release();
     if (DEV_READING_TRACE) stopReadingTrace(this.renderRoot);
@@ -10365,7 +10387,8 @@ class CalendarCardPro extends LitElement {
       'data-own-press',
       Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
-    const canSwipe = this._swipe.swipeStartsAt(ev);
+    // The week slides under a finger by itself.
+    const canSwipe = !onWeek && this._swipe.swipeStartsAt(ev);
     const swipePath = path ?? this._pathOf(ev) ?? [];
     const swipeable = canSwipe && this._swipe.swipesFrom(swipePath);
     const edges =
@@ -10424,7 +10447,6 @@ class CalendarCardPro extends LitElement {
       window.addEventListener('pointerdown', this._swipe.edgeSecondContact, true);
     }
     this._pointerOnLink = onLink;
-    this._pressedWeek = onWeek;
     this._edits.pressBegan(ev, draftFrom, moveFrom);
     // A new gesture: whatever click the last one owed has had its chance.
     this._derivedClick = null;
@@ -10864,9 +10886,6 @@ class CalendarCardPro extends LitElement {
       }
 
       this._pointerMoved = true;
-      if (this._swipe.pointerSwipeable && this.effectiveView === 'month') {
-        this._pages.readAhead(deltaX > 0 === this._cardRightToLeft ? 1 : -1);
-      }
       // A moved press is never a tap, so it adds nothing.
       this._washDay(undefined);
 

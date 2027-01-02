@@ -14,6 +14,7 @@ interface Played {
   readonly el: HTMLElement;
   frames: Keyframe[];
   fill?: string;
+  duration?: unknown;
   bends: number;
   onfinish: (() => void) | null;
   canceled: boolean;
@@ -37,6 +38,7 @@ beforeEach(() => {
       el: this,
       frames: frames as Keyframe[],
       fill: (options as KeyframeAnimationOptions).fill,
+      duration: (options as KeyframeAnimationOptions).duration,
       bends: 0,
       onfinish: null,
       canceled: false,
@@ -170,10 +172,22 @@ describe('a page that turns', () => {
     expect(sheet.style.marginBlockStart).toBe('0px');
   });
 
-  it('keeps no more than the last pages that went, however often it is turned in a row', async () => {
+  it('keeps every page that is still to pass, and none that has', async () => {
     const { to, gone } = card('a');
+    const weeks = () => gone().map((page) => page.weeks.map((week) => week[0]).join());
     for (const name of ['b', 'c', 'd', 'e', 'f']) to(1, name);
-    expect(gone().map(({ weeks }) => weeks)).toEqual([['c@0px'], ['d@0px'], ['e@0px']]);
+    // However many were asked for before the first of them could be seen to go.
+    expect(weeks()).toEqual(['a', 'b', 'c', 'd', 'e']);
+    await begins();
+    await vi.advanceTimersByTimeAsync(300);
+    to(1, 'g');
+    expect(weeks()).toEqual(['e', 'f']);
+  });
+
+  it('takes 320 ms', async () => {
+    card('a').to(1, 'b');
+    await begins();
+    expect(played.map(({ duration }) => duration)).toEqual([320, 320]);
   });
 
   it('goes without the card’s stylesheets where a browser adopts none', async () => {

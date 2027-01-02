@@ -1103,6 +1103,23 @@ describe('a turn of the month and its list', () => {
     expect(firsts(card)).not.toContain('2026-11-02');
   });
 
+  it.each([
+    ['next', '2027-10-01'],
+    ['previous', '2027-08-01'],
+  ] as const)(
+    'counts each arrow pressed on the way to a month far off: next, %s',
+    async (to, day) => {
+      const card = await mount();
+      const pages = card._pages as unknown as { goToPickedDate(day: string): void };
+      pages.goToPickedDate('2027-08-15');
+      await settle(card, 60);
+      await turn(card, 'next', 60);
+      await turn(card, to, 60);
+      await settle(card, 4 * REST);
+      expect(seen(card)[1]).toBe(day);
+    },
+  );
+
   it('leaves the next month in view as the days before it grow with what comes in on the way', async () => {
     const card = await mount();
     for (let turns = 0; turns < 2; turns += 1) await turn(card, 'next', 100);

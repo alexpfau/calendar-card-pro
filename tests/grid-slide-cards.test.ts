@@ -937,7 +937,7 @@ describe('the days slide as well', () => {
     // However far a finger takes a single day, it goes on by one (backlog item 1061).
     await drag(card, 600);
     expect(stands(5)).toBe(0);
-    expect(plays.mock.calls.map(([parts]) => parts)).toEqual([[root.querySelector('.week-row')]]);
+    expect(plays).not.toHaveBeenCalled();
   });
 
   it.each([

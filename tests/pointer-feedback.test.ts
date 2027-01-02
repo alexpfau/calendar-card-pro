@@ -294,6 +294,9 @@ describe('the rewrite', () => {
       'data-narrow',
       'data-on-line',
       'data-opens',
+      // A day of a week that slides by: the one open, or one the card does not offer (week-row.ts).
+      'data-open',
+      'data-out',
       // Mutes the card's ripple under a press that answers with a wash of its own.
       'data-own-press',
       'data-pinned',
@@ -308,6 +311,8 @@ describe('the rewrite', () => {
       'data-scroll-labels',
       // A list something of which has scrolled under the day's name over it (edge-fade.ts).
       'data-scrolled-under',
+      // A week that slides by, whose own numbers are out of sight (week-row.ts).
+      'data-slides',
       // An area something of which has scrolled under what stays at its start (edge-fade.ts).
       'data-scrolled-beside',
       'data-sheet-drag',

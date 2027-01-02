@@ -201,6 +201,28 @@ describe('Full Month on a card that scrolls on its own', () => {
     expect(await slides(card)).toBe('down');
   });
 
+  it('loads the next month once a stroke goes its way, and for none that scrolls the page', async () => {
+    // Months no other test has loaded.
+    vi.setSystemTime(new Date('2028-03-15T10:00:00Z'));
+    const card = await mount({ card_height: 'auto' });
+    const asked = vi.spyOn(card.hass, 'callApi');
+    const stroke = (dx: number, dy: number) => {
+      pointer(weeks(card), 'pointerdown', 400, 300);
+      for (const step of [0.25, 0.5, 1]) {
+        pointer(weeks(card), 'pointermove', 400 + dx * step, 300 + dy * step);
+      }
+    };
+    stroke(6, -80);
+    pointer(weeks(card), 'pointercancel', 406, 220);
+    await settle(card);
+    expect(asked).not.toHaveBeenCalled();
+    // Not far enough to turn yet.
+    stroke(-30, 4);
+    await settle(card);
+    expect(card._pages.pageRequested).toBeNull();
+    expect(asked).toHaveBeenCalled();
+  });
+
   it('slides the month up or down for a finger sideways too', async () => {
     const card = await mount();
     await swipe(card, weeks(card), LEFT);
