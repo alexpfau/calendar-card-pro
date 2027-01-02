@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
 import { choiceKey, readWidth, writeView } from './helpers/device-choice';
+import { clearDocumentCache } from './helpers/dock-month';
 import { pickView } from './helpers/pick-view';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -67,8 +68,12 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.replaceChildren();
-  vi.useRealTimers();
+  // A date format the card keeps holds the clock it was made under, and that one every timer still to run,
+  // with the card that set it: the file came to the heap's limit with cards long gone from the page.
+  vi.clearAllTimers();
   recorder.uninstall();
+  vi.useRealTimers();
+  clearDocumentCache();
 });
 
 /** Home Assistant with one calendar and one list. */

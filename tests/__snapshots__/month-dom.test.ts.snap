@@ -19,6 +19,8 @@ exports[`a representative month > matches its snapshot 1`] = `
           Sun
         </div>
 </div>
+<div class="month-pane" role="presentation">
+<div class="month-sheet" role="presentation">
 <div class="month-week" role="row" style="grid-template-rows:auto repeat(4, auto) minmax(0, 1fr);">
 <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day other-month " style="grid-column:1;" tabindex="-1" aria-label="Monday, October 26, 2026, No events"></div>
 <div class="month-date" aria-hidden="true" style="grid-column:1;">
@@ -246,6 +248,8 @@ exports[`a representative month > matches its snapshot 1`] = `
 <span class="day"><span class="day-n">6</span><span class="day-tile" aria-hidden="true" data-day="2026-12-06" data-n="6"></span></span>
 </div>
 <div class="month-week-number" aria-hidden="true">49</div>
+</div>
+</div>
 </div>
 <div data-probe="date" aria-hidden="true" class="month-probe"></div>
 <div data-probe="title" aria-hidden="true" class="month-probe"></div>

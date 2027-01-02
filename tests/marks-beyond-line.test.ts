@@ -127,6 +127,8 @@ const COMPACT =
 describe('a box that hides its overflow only as a backstop for a long word', () => {
   it('cuts the inline axis alone, every such box pinned by value', () => {
     expect(clipRules()).toEqual({
+      // A month's page while it turns, cut above and below alone.
+      '.month-pane[data-turns]': { overflow: 'visible clip' },
       '.summary': { ...INLINE_AXIS, 'min-width': '0' },
       // A labeled summary clamps the title's line where a limit is set, and only there.
       '.summary:not(.summary-scroll):has(> .event-title:not(:only-child))': {
@@ -439,6 +441,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.summary-date::before, .summary-date::after':
     'invisible copies of the weekdays and months, which keep their room in every date',
   '.week-dates': 'the dates a week is named by, no text of an event',
+  '.week-pages': 'the numbers of weeks sliding by, no text of an event',
   '.summary-date:not(.names-month) > .month': 'a month read out with its date, never drawn',
   '.summary-snippet .calendar-label:not(.label-emoji)':
     'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',
@@ -492,6 +495,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.grid-more > .grid-more-words': 'the words around a count, shown whole or not at all',
   '.month-narrow-marks': 'a capsule of colored segments, which draws no text',
   '.month-day-list-probe': 'the day’s list staged for the card to fit from, never seen',
+  '.month-pane[data-turns]': 'a page while it turns, whose weeks and rows keep their own',
   '.month-weeks': 'a low card’s small weeks, which hold no event’s text',
   '.month-tall > .month-weeks': 'the small weeks beside that list, which hold no event’s text',
   '.key-control:not(:focus-visible)': 'a button for the keyboard, unseen until focus is on it',

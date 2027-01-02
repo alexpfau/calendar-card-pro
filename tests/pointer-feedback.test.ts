@@ -259,6 +259,8 @@ describe('the rewrite', () => {
       'data-drop-over',
       'data-end',
       'data-grabbed',
+      // The dates of Grid as the all-day rows come from under them or go back there (hours-shift.ts).
+      'data-covers',
       'data-grid-cut',
       'data-grid-label-cut',
       'data-grid-label-omitted',
@@ -279,6 +281,9 @@ describe('the rewrite', () => {
       'data-instead',
       'data-label-failed',
       'data-lanes-before',
+      // The last of Grid's all-day rows as they go with their day, and once they have (hours-shift.ts).
+      'data-leaves',
+      'data-left',
       // An event a drag carries in Grid, drawn over the now line.
       'data-lifted',
       'data-list-head',
@@ -289,6 +294,9 @@ describe('the rewrite', () => {
       'data-narrow',
       'data-on-line',
       'data-opens',
+      // A day of a week that slides by: the one open, or one the card does not offer (week-row.ts).
+      'data-open',
+      'data-out',
       // Mutes the card's ripple under a press that answers with a wash of its own.
       'data-own-press',
       'data-pinned',
@@ -303,6 +311,8 @@ describe('the rewrite', () => {
       'data-scroll-labels',
       // A list something of which has scrolled under the day's name over it (edge-fade.ts).
       'data-scrolled-under',
+      // A week that slides by, whose own numbers are out of sight (week-row.ts).
+      'data-slides',
       // An area something of which has scrolled under what stays at its start (edge-fade.ts).
       'data-scrolled-beside',
       'data-sheet-drag',
@@ -318,6 +328,8 @@ describe('the rewrite', () => {
       'data-title-motion',
       'data-title-unhyphenated',
       'data-todo-place',
+      // A page of Month while it turns (page-turn.ts).
+      'data-turns',
       'data-under',
       'data-unlaid',
       'data-week',

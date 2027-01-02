@@ -42,7 +42,7 @@ ahead, the last once they are all over.
 
 A single day is named in the heading, "Tuesday, December 29", with its year where that is another one and there is room. Over it
 stand the seven dates of its week, each with a mark for every event and to-do on it. A press shows that day, and a swipe across
-the dates turns a week. In [lanes](/features/lanes) the dates stand on a gray strip of their own, over the names.
+the dates pulls in the next week or the one before. In [lanes](/features/lanes) the dates stand on a gray strip of their own, over the names.
 
 A value for one mode goes in its block:
 

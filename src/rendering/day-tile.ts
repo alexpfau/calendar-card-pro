@@ -23,7 +23,11 @@ export const TILE_SHRINK = {
 } as const;
 
 /** The size a tile grows from and shrinks to, clear at that. */
-export const TILE_REST = 0.25;
+export const TILE_REST = 0.32;
+
+/** The same two frame by frame, for a tile that turns on its way: how much of it is there after each. */
+export const TILE_GROWS = [0.13, 0.41, 0.59, 0.72, 0.8, 0.87, 0.92, 0.96, 0.99, 1];
+export const TILE_SHRINKS = [0.81, 0.63, 0.46, 0.32, 0.2, 0.1, 0.02, 0];
 
 /**
  * The tile a day's control draws, if it draws one: inside it, or, on the wide month, where the date

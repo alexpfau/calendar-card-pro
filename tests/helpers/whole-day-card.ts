@@ -4,6 +4,7 @@
  */
 import { vi } from 'vitest';
 
+import { shiftOf } from './motions';
 import { relayEnds } from './relay-ends';
 import * as Constants from '../../src/config/constants';
 import type * as Types from '../../src/config/types';
@@ -94,16 +95,16 @@ export async function wholeDayCard(
   /** The minutes of the hours drawn, a pixel each. */
   const drawn = () => (card.effectiveConfig._gridWholeDay ? 1440 : 900);
   const most = () => size.head + drawn() - size.area;
-  /** Where a day of a grid whose days slide is on screen, by its column and how far they are scrolled. */
-  const slidTo = (at: HTMLElement): number | null => {
+  /** Where a day of a grid whose days slide is on screen, and how wide, by its column and how far it is shifted. */
+  const slidTo = (at: HTMLElement): readonly [left: number, width: number] | null => {
     const style = at.closest('.grid-container.slides')?.getAttribute('style');
     if (!style) return null;
-    const [start] = numbersIn(/margin-inline-start: calc\(([\d.]+)px/, style);
+    const [start] = numbersIn(/margin-inline-start: calc\((-?[\d.]+)px/, style);
     const [axis, day] = numbersIn(/columns: ([\d.]+)px repeat\(\d+, ([\d.]+)px\)/, style);
     const [gap] = numbersIn(/column-gap: ([\d.]+)px/, style);
     const [on] = numbersIn(/(\d+)/, at.style.gridColumn);
     const from = start + axis + gap + (on - 2) * (day + gap);
-    return isRtl() ? 350 - from - day - area().scrollLeft : 40 + from - area().scrollLeft;
+    return [(isRtl() ? 350 - from - day : 40 + from) + shiftOf(at) - area().scrollLeft, day];
   };
   const own = (
     name:
@@ -182,10 +183,10 @@ export async function wholeDayCard(
     const day = bodies().indexOf(this);
     const header = [...root().querySelectorAll('.grid-day-header')].indexOf(this);
     if (header < 0 && day < 0) return new DOMRect();
-    const left = slidTo(this as HTMLElement) ?? 50 + Math.max(header, day) * 100;
+    const [left, width] = slidTo(this as HTMLElement) ?? [50 + Math.max(header, day) * 100, 100];
     return header >= 0
-      ? new DOMRect(left, 0, 100, size.head)
-      : new DOMRect(left, size.head - area().scrollTop, 100, drawn());
+      ? new DOMRect(left, 0, width, size.head)
+      : new DOMRect(left, size.head - area().scrollTop, width, drawn());
   });
   Element.prototype.scrollTo = function (this: Element, to?: ScrollToOptions | number) {
     this.scrollTop = (to as ScrollToOptions).top!;

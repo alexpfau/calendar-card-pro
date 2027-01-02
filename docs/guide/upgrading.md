@@ -157,7 +157,8 @@ Grid, the hour-by-hour layout, now lets you scroll to appointments outside the h
   to the events. An event that began earlier keeps its title in view as you scroll into it. If Grid draws only the set hours,
   as on a phone or with `scroll: 'off'`, pressing a count opens the Day Panel, a list over the card.
 - **Swipe sideways to browse days.** In Grid's Several Days mode, a short swipe can move a day or two, while a longer or faster one
-  can turn a whole page. From Day mode, a swipe that changes the date moves one day at a time. The toolbar arrows still turn a page.
+  can turn a whole page. In Day mode, and in a day you opened from another
+  layout, a swipe that changes the date moves one day at a time. The toolbar arrows still turn a page.
   On a card that starts with the week, they show any other pages in that week before moving to the next or previous week.
 - **To show only your usual hours again,** open **Grid → How It Opens → Outside These Hours** in the visual editor and choose
   **Stop there**, or use the YAML below. Sideways swipes turn pages instead of sliding through days. In Day mode, swiping over

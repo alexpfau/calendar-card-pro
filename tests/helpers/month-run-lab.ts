@@ -278,7 +278,7 @@ export function setUpLab(): void {
           top += lab.hidden ? 0 : dayHigh(day);
         }
       }
-      return lab.laid.tops.get(this.dataset.day!) ?? 0;
+      return (lab.laid.tops.get(this.dataset.day!) ?? 0) + (parseFloat(this.style.top) || 0);
     });
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,

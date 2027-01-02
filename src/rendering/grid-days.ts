@@ -187,6 +187,18 @@ export class GridDays {
     return this._loads.find((load) => load.first <= day && untilOf(load) > day)?.events;
   }
 
+  /** Whether every calendar shown has answered for a day drawn, so that it holds nothing else. */
+  knows(day: Date): boolean {
+    const shown = this._host.calendarsShown();
+    return this._loads.some(
+      (load) =>
+        load.first <= day &&
+        untilOf(load) > day &&
+        // One still to answer is no failure yet.
+        shown.every((id) => load.loadedAt[id] !== undefined && !load.failed.includes(id)),
+    );
+  }
+
   /** Hears that events may have changed (`MonthsHeld.heldMonthsChanged`). */
   daysChanged(load: 'live' | 'reload', afterWrite?: number): void {
     this._held.heldMonthsChanged(load, afterWrite);

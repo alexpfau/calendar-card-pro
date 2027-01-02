@@ -155,7 +155,7 @@ src/
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
 │   ├── week-row.ts               # The week over a single day
-│   ├── week-slide.ts             # That week turning with its day
+│   ├── week-slide.ts             # That week sliding to another, by itself or with its day
 │   ├── day-marks.ts              # What a day holds as a capsule of colors, in Month and that week
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
 │   ├── motion-ticket.ts          # One motion of a swipe or a switch at a time
@@ -168,9 +168,10 @@ src/
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
 │   ├── grid-run.ts               # Grid's days as they slide sideways: which are drawn, and the page that follows
-│   ├── grid-track.ts             # What they are scrolled on, and how they come to rest
+│   ├── grid-track.ts             # Where they stand, what a finger does with them, and the slide that takes them on
+│   ├── slide-path.ts             # The way they go, which is bent while the browser plays it
+│   ├── hours-shift.ts            # The hours under them as the room over the hours changes
 │   ├── grid-days.ts              # The days they are filled from, beside the card's page
-│   ├── one-way.ts                # Has a slanted finger scroll one way at a time
 │   ├── grid-edits-controller.ts  # A new event drawn into Grid, and one dragged to another time
 │   ├── grid-accessibility.ts     # Full configured names for timed Grid events
 │   ├── month.ts                  # The month view: six week rows, bars, lines and "+N more"
@@ -184,6 +185,8 @@ src/
 │   ├── month-run.ts              # The weeks that follow that list, and the months it holds
 │   ├── month-track.ts            # A box of many weeks, or of List's columns, moved by whole ones
 │   ├── weeks-run.ts              # Weeks that scroll in a wide month, and where their events come from
+│   ├── page-turn.ts              # A month's page turned where it stands still: what goes beside what comes
+│   ├── sheet-slide.ts            # The slide a month turns by, which another turn bends on
 │   ├── tile-trace.ts             # The tiles of the days a scroll of the Day List goes past
 │   ├── months-held.ts            # The months and weeks beside the page: loaded, followed live, let go
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures

@@ -345,7 +345,7 @@ describe('a month as a grid', () => {
       expect(grid.getAttribute('role')).toBe('grid');
       expect(grid.getAttribute('aria-label')).toBe('November 2026');
 
-      const rows = [...grid.querySelectorAll(':scope > [role="row"]')];
+      const rows = [...grid.querySelectorAll('[role="row"]')];
       expect(rows).toHaveLength(7);
       const headers = [...rows[0].querySelectorAll('[role="columnheader"]')];
       expect(headers.map((header) => header.getAttribute('aria-label'))).toEqual([

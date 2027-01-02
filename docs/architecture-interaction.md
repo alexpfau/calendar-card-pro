@@ -71,12 +71,14 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   container whose days fit counts as resting at both edges. A contact that starts away from an
   edge, or while it is bouncing past one, cannot page. Over one day whose lanes scroll nothing pages
   from the lanes at all (`SwipeController.swipesFrom`): the day's date, a band its lanes share and the
-  card's heading do, under `swipe-head`. Days of Grid that slide are the browser's to scroll, so there the pager has
+  card's heading do, under `swipe-head`. Days of Grid that slide follow a finger by themselves (`GridTrack`), so there the pager has
   the heading alone (`SwipeController.headSwipeAvailable`), and a swipe over it leads where an arrow does. The swipe's motion runs through the Web
   Animations API, so the grid's structure observers see nothing.
-- **Full Month turns up and down.** Every turn of Full Month slides the whole month in on the Y axis,
-  from below for the next month and from above for the one before, whether a swipe, an arrow or a
-  step turned it (`MonthController.turnsDown`, read by the host's `scrollsDown`). Where the card
+- **A month follows no finger.** It [turns up and down](/architecture-toolbar#month-paging), so a finger sideways has
+  nothing to take along. A clear flick, `UI.SWIPE_MIN_DISTANCE` within `TIMING.FLICK`, turns it at once, a slower one as
+  it lifts, until which it may be taken back, and a touch turns once (`SwipeController._flicks`). One that goes up or
+  down first is the scroll's for the rest of the touch.
+- **Full Month turns for a finger up or down as well.** Where the card
   scrolls on its own (`MonthController.swipesDown`: a height of its own, full size or a panel view;
   on a phone only a height its author gave it, a `card_height` or a Sections slot's `rows`), and its
   weeks fit their area (`MonthController.syncWeeksOverflow`, read again whenever a font or a theme
@@ -84,8 +86,7 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   a vertical swipe on the weeks turns it too, so `swipe-down` declares `touch-action: pinch-zoom` on
   `.month-container` and the browser pans nothing there; the heading and toolbar keep `pan-y`.
   A stroke is one axis: it pages only once it is half again as long on its axis as across it
-  (`UI.SWIPE_MIN_SLOPE_RATIO`), so a slanted one does nothing, and its nudge follows the finger on
-  that axis. Once it has gone `UI.SWIPE_AXIS_LOCK`, it keeps the axis it took to the lift, and a card
+  (`UI.SWIPE_MIN_SLOPE_RATIO`), so a slanted one does nothing. Once it has gone `UI.SWIPE_AXIS_LOCK`, it keeps the axis it took to the lift, and a card
   that stops turning up or down under the finger, as a narrowed one drawing the Day List, doesn't for
   the rest of the stroke. A card that grows with the page keeps vertical pans for the page.
 - **Drawing.** With `day_tap_action: add-event` and a calendar that takes new events
@@ -125,6 +126,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   (`draftStillShown`), so a press that stepped takes them as its own (`GridEditsController._rebaseOnStep`): only where its
   days moved sideways by whole columns, and the card and each day's width stayed where they were. Where the days it came to
   need more or fewer rows over the hours, which moves those, what it moves keeps its time (`_keepTime`).
+  What it carries stays under the finger meanwhile: it lies in a day that slides away, so a motion of its own takes it the
+  other way as far and as fast, over the day that comes in (`GridTrack.carryHeld`).
 - **Moving a to-do** (backlog item 1129) is the same press with another load (`TodoDrag`). `todos.js` says at
   pointer-down whether the pill or marker pressed may move and hands over how it is drawn, opened and saved
   (`TodoRuntime.gridMove`, `grid.ts` › `lift`); the controller lifts, follows, paints and reports it (`moveTodoFrom`),
@@ -223,8 +226,8 @@ popover to open at.
 
 `SwipeController` owns one `MotionOwner` per card. A swipe, a page or a change of view takes a
 ticket before it paints, and whatever begins next ends the one before with all it holds.
-Timers and effect completions act only on their own ticket. A swipe's ticket clears both its body and
-week offsets when another motion takes over.
+Timers and effect completions act only on their own ticket. A swipe's ticket clears its body's offset
+when another motion takes over. Days and weeks that slide are on tracks of their own (`GridTrack`).
 
 A view and the day or the month opened under it give way to one another by the
 [relay](/architecture-rendering#an-opened-day), which has no ticket: it ends whatever the owner holds as it

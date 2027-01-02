@@ -7,7 +7,7 @@
 
 import * as Activation from './activation';
 import type { EmptyDays } from './month';
-import { MonthTrack, WEEK, WeekCount, veilWeeks } from './month-track';
+import { MonthTrack, WEEK, WeekCount, stillSeen, veilWeeks } from './month-track';
 import { type HeldSpan, type MonthLists, MonthsHeld, type MonthsHeldHost } from './months-held';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -153,6 +153,7 @@ export class MonthRun {
     undefined,
     undefined,
     true,
+    () => this.veilWeeks(),
   );
   private readonly _held: MonthsHeld;
 
@@ -407,9 +408,99 @@ export class MonthRun {
     if (this._track.held) this._track.jump(true);
   }
 
-  /** Has the weeks stand where the month is put at once, as it slides in as a whole. */
-  jumpRun(): void {
-    this._track.jump();
+  /**
+   * What a turn goes through, which stays drawn until it is over (`keepTurn`): the week it set off from, and
+   * the month read then.
+   */
+  private _keeps: {
+    readonly week: number;
+    readonly month: Date;
+    /** Set where what lies between is left out: which way it goes, where to, and where that stands meanwhile. */
+    readonly far?: { readonly way: -1 | 1; readonly to: Date; readonly at: number };
+  } | null = null;
+  /** How many weeks are drawn from the first. */
+  private _drawn = 0;
+
+  /** Whether a week on top has all it takes to be seen drawn. */
+  private _drawsFrom(week: number): boolean {
+    return (
+      this._from !== null && week >= this._from && week + this._weeks <= this._from + this._drawn
+    );
+  }
+
+  /**
+   * Says where a turn sets off and where it goes, for the draw that brings what is missing.
+   *
+   * @param day - The day read as it sets off, or the last that is still seen of a turn under way
+   * @param top - The first week it goes to
+   * @returns Whether it can
+   */
+  keepTurn(day: Date, top: Date): boolean {
+    if (!this.runTop || this._keeps?.far) return false;
+    if (this._keeps) {
+      // However often it is turned in a row: what is out of view by now is drawn no longer.
+      const week = stillSeen(this._keeps.week, this._track.passes);
+      this._keeps = { week, month: monthFrom(day) };
+      return true;
+    }
+    const week = this._count.weekOutside(this.runTop);
+    const away = this._count.weekOutside(top) - week;
+    if (Math.abs(away) <= FOLLOW.turns) {
+      this._keeps = { week, month: monthFrom(day) };
+      return true;
+    }
+    const way = away > 0 ? 1 : -1;
+    this._keeps = {
+      week,
+      month: monthFrom(day),
+      far: { way, to: top, at: week + way * this._weeks },
+    };
+    return true;
+  }
+
+  /** Whether a turn is under way that leaves out what lies between, and so ends before another. */
+  get turnsFar(): boolean {
+    return this._keeps?.far !== undefined;
+  }
+
+  /** Lets go of that, once it is over or where it never began. */
+  dropTurn(): void {
+    // The next draw has the weeks at their own place again.
+    if (this._keeps?.far) this._track.jump();
+    this._keeps = null;
+  }
+
+  /** Where a week on top stands in the track: beside what a far turn leaves, until that is over. */
+  private _standsAt(top: Date): number {
+    return this._keeps?.far?.at ?? this._number(top);
+  }
+
+  /**
+   * Turns to a page, where its weeks are drawn.
+   *
+   * @param top - Its first week
+   * @returns Whether it does
+   */
+  turnRun(top: Date): boolean {
+    const number = this._standsAt(top);
+    if (!this._drawsFrom(number) || !this._track.turnTo(number)) return false;
+    this._onward = this._top.day && top < this._top.day ? -1 : 1;
+    this._top.day = top;
+    this._browse.day = null;
+    this.veilWeeks();
+    return true;
+  }
+
+  /**
+   * Has the months on either side asked for, as somebody is about to turn or to scroll.
+   *
+   * @param day - The day being read
+   * @returns Whether one was at hand, which is to be drawn
+   */
+  readAhead(day: Date): boolean {
+    if (!this._page || this._page.only) return false;
+    this._reads = true;
+    return this._hold(day, this._page, false);
   }
 
   /**
@@ -518,7 +609,7 @@ export class MonthRun {
 
   /** Hides the weeks out of view from a screen reader (`month-track.ts`). */
   veilWeeks(): void {
-    if (!this.runTop || this._from === null) return;
+    if (!this.runTop || this._from === null || this._keeps?.far) return;
     const held = this._host.focusedInCard()?.closest('.month-week');
     const top = this._number(this.runTop) - this._from + (this._browse.day ? this._part : 0);
     const rows = this._browse.day ? this._rows : this._weeks;
@@ -551,6 +642,15 @@ export class MonthRun {
       ? this._number(page.start)
       : drawnFrom(named.getTime() === this._named ? this._from : null, top, this._weeks);
     this._named = named.getTime();
+    let drawn = only ? this._all : this._weeks + 2 * FOLLOW.beyond;
+    const far = this._keeps?.far;
+    const goal = far ? this._number(far.to) : top;
+    if (this._keeps && !far && !only) {
+      const until = Math.max(this._from + drawn, this._keeps.week + this._weeks + 1);
+      this._from = Math.min(this._from, this._keeps.week);
+      drawn = until - this._from;
+    }
+    this._drawn = drawn;
 
     const lists = new Map<number, MonthLists | undefined>();
     const listsOf = (first: Date) => {
@@ -575,47 +675,76 @@ export class MonthRun {
       };
     };
     const from = this._from;
-    const drawn = only ? this._all : this._weeks + 2 * FOLLOW.beyond;
     const shown = this._weeks;
     const dims = this._start ? null : named;
-    const weeks = Array.from({ length: drawn }, (_week, row) =>
+    const weekOf = (number: number) =>
       Array.from({ length: 7 }, (_day, column) =>
-        dayOf(Dates.addDays(this._weekStart(from + row), column)),
-      ),
-    );
+        dayOf(Dates.addDays(this._weekStart(number), column)),
+      );
+    const numbers = Array.from({ length: drawn }, (_week, row) => from + row);
+    if (far) {
+      // The weeks it leaves, and right beside them those it goes to.
+      const count = (first: number) =>
+        Array.from({ length: this._weeks }, (_week, at) => first + at);
+      const [leaves, comes] = [count(this._keeps!.week), count(goal)];
+      numbers.splice(0, drawn, ...(far.way > 0 ? [...leaves, ...comes] : [...comes, ...leaves]));
+      this._from = far.way > 0 ? this._keeps!.week : far.at;
+      this._drawn = numbers.length;
+    }
+    const weeks = numbers.map(weekOf);
     if (only) {
       const months = [{ first: only, days: weeks.flat() }];
       const spans = [{ start: page.start, count: drawn * 7 }];
       return { spans, named, dims, scrolls: false, shown, from, weeks, months };
     }
-    const firstWeek = this._weekStart(from);
-    const firstMonth = monthFrom(day, -1);
+    const firstWeek = this._weekStart(far ? goal : from);
+    // A turn goes through the month it set off from as well.
+    const kept = this._keeps?.month;
+    const sets = kept
+      ? (Zone.year(kept) - Zone.year(day)) * 12 + Zone.month(kept) - Zone.month(day)
+      : 0;
+    const [before, after] = far ? [-1, 1] : [Math.min(-1, sets), Math.max(1, sets)];
+    const aways = Array.from({ length: after - before + 1 }, (_month, at) => before + at);
+    if (far && !aways.includes(sets)) aways[far.way > 0 ? 'unshift' : 'push'](sets);
+    const firstMonth = monthFrom(day, before);
     const spanOf = (start: Date, end: Date) => ({
       start,
       count: FormatUtils.getCalendarDayDiff(start, end),
     });
-    const [weeksEnd, monthsEnd] = [this._weekStart(from + drawn), monthFrom(day, 2)];
+    const [weeksEnd, monthsEnd] = [
+      this._weekStart(far ? goal + this._weeks : from + drawn),
+      monthFrom(day, after + 1),
+    ];
     const apart = weeksEnd < firstMonth || monthsEnd < firstWeek;
+    const left = far
+      ? [
+          spanOf(
+            this._weekStart(this._keeps!.week),
+            this._weekStart(this._keeps!.week + this._weeks),
+          ),
+          spanOf(kept!, monthFrom(kept!, 1)),
+        ]
+      : [];
     return {
       spans: apart
-        ? [spanOf(firstWeek, weeksEnd), spanOf(firstMonth, monthsEnd)]
+        ? [spanOf(firstWeek, weeksEnd), spanOf(firstMonth, monthsEnd), ...left]
         : [
             spanOf(
               firstWeek < firstMonth ? firstWeek : firstMonth,
               weeksEnd > monthsEnd ? weeksEnd : monthsEnd,
             ),
+            ...left,
           ],
       named,
       dims,
       back: this._back,
       scrolls: shown > 1,
       shown,
-      from,
+      from: this._from,
       weeks,
-      months: [-1, 0, 1].map((away) => {
+      months: aways.map((away) => {
         const first = monthFrom(day, away);
-        const after = monthFrom(day, away + 1);
-        const count = FormatUtils.getCalendarDayDiff(first, after);
+        const count = FormatUtils.getCalendarDayDiff(first, monthFrom(day, away + 1));
         const days = Array.from({ length: count }, (_day, index) =>
           dayOf(Dates.addDays(first, index)),
         );
@@ -635,7 +764,7 @@ export class MonthRun {
    * @param rests - Whether the reader rests
    */
   syncRun(day: Date, ready: boolean, rests: boolean): void {
-    if (this.runTop) this._track.syncTrack(this._number(this.runTop));
+    if (this.runTop) this._track.syncTrack(this._standsAt(this.runTop));
     if (this._fitRows()) this._browsed(true);
     this.veilWeeks();
     if (ready && this._page && this._hold(day, this._page, rests)) this._host.requestUpdate();
@@ -688,6 +817,7 @@ export class MonthRun {
 
   /** Rests as the card leaves the page: the weeks stand where they did when it is put back. */
   restRun(): void {
+    this._keeps = null;
     this._endScroll();
     this._held.dropMonths();
   }

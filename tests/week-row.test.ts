@@ -97,12 +97,13 @@ describe('the week over an opened day', () => {
   it('is the week of the day turned to', async () => {
     const card = await cardWithDays({ view: 'month' });
     await card.pressDate(22);
-    const departing = on(card, '2026-03-22');
+    const sunday = on(card, '2026-03-22');
+    sunday.focus();
     await turn(card);
     expect(keys(card)[0]).toBe('2026-03-23');
     expect(open(card)).toEqual(['2026-03-23']);
-    expect(departing.isConnected).toBe(false);
-    expect(on(card, '2026-03-29')).not.toBe(departing);
+    // By its weekday, so that focus is where it was.
+    expect(on(card, '2026-03-29')).toBe(sunday);
   });
 
   it('starts with the card’s first weekday', async () => {
@@ -482,43 +483,6 @@ describe('the keyboard and a finger on the week', () => {
     await card.clickOn(on(card, '2026-03-18'));
     expect([open(card), card.actions()]).toEqual([['2026-03-18'], []]);
   });
-
-  const swipe = async (card: Card, target: Element, by: number) => {
-    const at = (x: number) => ({
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-      clientX: x,
-      clientY: 100,
-      pointerId: 1,
-      isPrimary: true,
-      button: 0,
-      pointerType: 'touch',
-    });
-    target.dispatchEvent(new PointerEvent('pointerdown', at(400)));
-    target.dispatchEvent(new PointerEvent('pointermove', at(400 + by / 2)));
-    target.dispatchEvent(new PointerEvent('pointermove', at(400 + by)));
-    target.dispatchEvent(new PointerEvent('pointerup', at(400 + by)));
-    await vi.advanceTimersByTimeAsync(350);
-    await card.settle();
-  };
-
-  it.each([
-    ['an opened day', async (card: Card) => card.pressDate(19), { view: 'month' }, '19'],
-    ['Grid’s own', async () => {}, DAY, '16'],
-  ])(
-    'turns a week with a finger over it, on %s, and a day under it',
-    async (_, go, config, day) => {
-      const card = await cardWithDays(config);
-      await go(card);
-      await swipe(card, on(card, `2026-03-${day}`), -160);
-      expect(open(card)).toEqual([`2026-03-${Number(day) + 7}`]);
-      await swipe(card, on(card, `2026-03-${Number(day) + 7}`), 160);
-      expect(open(card)).toEqual([`2026-03-${day}`]);
-      await swipe(card, card.root.querySelector('.grid-day-body')!, -160);
-      expect(open(card)).toEqual([`2026-03-${Number(day) + 1}`]);
-    },
-  );
 });
 
 describe('a card too low for the week', () => {

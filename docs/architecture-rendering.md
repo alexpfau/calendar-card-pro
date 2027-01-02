@@ -98,14 +98,25 @@ the warning names a fault to fix.
   height nobody told of is put right as the day gets its boxes, out of sight, by the lead over the first day.
   A month's draw is the other thing a scroll has no time for, so another month's name and days, and events that
   come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`).
-- **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up to the full and
-  shrinks again, those between two scrolls the card heard of included, in the order they are passed. Each step is an
-  effect of its own, handed to the browser at once with what it waits for, so it runs while the page is busy. None is
-  taken back once it may be seen, since a busy page can't know how far a tile has got on the screen: a growth ends in
-  being full and goes on being that, and the shrink is another effect over it that shows nothing until then. Both are taken off by what has played rather than by the clock, which goes on while the page stands still. A hand's
-  scroll leaves no day it passed dark, however many at once; where the card or a key takes the list there
-  (`MonthDays.leaps`) only the last few play. A day pressed is marked at once, and the card draws four frames
-  later, for the last of two presses: Safari shows nothing of a motion a draw comes before it has taken over.
+- **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up and
+  shrinks again, those between two scrolls the card heard of included, in the order they are passed. A tile grows for
+  as long as the scroll is on its day and turns from there, as a phone's calendar has it: a day on for a tenth of a second
+  comes to about 90% of its size, one on for a fiftieth to about half. As it turns it shows in full at once, however
+  small. Every day takes the same time to grow, the one come to as well, since nobody knows whether the scroll stays on it:
+  grown in less time, each day of a fling was nearly full as the next one came. Of days that go by faster than the screen has
+  frames, 60 a second, only some light up. A turn drops those still to come, and a hidden page all of it, as an effect stands
+  still there.
+  Where the card or a key takes the list there (`MonthDays.leaps`), no day between lights up. A day pressed is
+  marked at once, and the card draws four frames later, for the last of two presses: Safari shows nothing of a motion a
+  draw comes before it has taken over.
+
+  **A tile has one effect, which holds its whole course**, and what comes next is written into that (`setKeyframes`), by
+  the clock it has. Safari drops an effect under another one that sets the same properties at its first and last keyframe,
+  even while that one still waits for its `delay`, and shows the stylesheet's value until it begins. A shrink that waited
+  over a growth so had every day go dark and light up twice. Anywhere else too, an effect that waits over another needs
+  `fill: 'both'` or `'backwards'`. Safari on a phone does so and the iOS 27.2 simulator does not: there, the setting
+  `WebKitExperimentalThreadedTimeBasedAnimationsEnabled` has to be switched on first.
+
 - **`month-run.ts`** is what that list and its weeks have in common: which weeks are in view and
   drawn, and which three months the list holds. How the weeks follow the day read is decided from
   numbers alone in `utils/month-follow.ts`, where every number of the rule is (`FOLLOW`).
@@ -976,57 +987,70 @@ state on the card and nowhere else.
   (`rendering/grid-past.ts`) counts what is out of view from the days' data, not from what is drawn, and keeps the title of an
   event that began earlier in sight, both on scroll alone, without a render. To-dos due outside the set hours stay
   counted in the band.
-- **The days slide sideways**, one or several of them, wherever the card can turn them and they fit it side by side
-  (`GridRun.may` in `rendering/grid-run.ts`). An opened day, days or lanes wider than the card (`daysScroll`), `scroll: 'off'` and
-  `show_empty_days: false` keep pages. A working week cut short by the card's width slides too, and its pages are all as
-  long as the card has days (`PagesController._evenWeeks`, `even` in `utils/paging.ts`), so the last ends with the week by
-  showing a day again, and is cut again where the card grows past it (`PagesController.openAgain`). They are cut by whether the
-  days slide as configured (`GridRun.isMeantTo`), so they stay the same while days wider than the card scroll through a page,
-  a day is open or the card is edited. Whether they slide comes from the configuration and the width alone, as pages may start on any day where it is yes. The
-  days stand on a track of ten years (`GridTrack`), a day's place its number on it, which the events area scrolls natively
-  both ways: the hour axis and the pinned rows are sticky in that same box, and would go along with a transform. From
-  right to left the browser counts the same places below zero (`GridTrack._sign`). The grid has columns for five screens
-  of days and a week, as an arrow leads one day of a working week over its weekend, and about three screens are drawn, so
-  one that comes or goes moves no other (`GridStrip`). What they are filled from is the page and loads on either side
-  (`GridDays`), and a day is drawn again only where what it says changed (`saysOf`).
-- **A swipe is decided as the finger lifts** (`rendering/swipe.ts` › `swipeTo`), and the browser's own movement is braked
-  there: what the hand did, not how far an iPad would carry it, says where the days rest. Its speed is the finger's own
-  where that was faster than the days (`GridTrack._swept`), as an iPhone may scroll them only after a quick one lifts. It
-  counts only for a finger that went more across than up or down. One that went more up or down is no swipe at all,
-  whatever the days did under it (`GridTrack._isUpright`): an iPad's area scrolls both ways and takes them a little
-  way along, and they go back to the day they set off from, braked, in a short slide. The stroke is read up to where
-  the finger lifted, which a lift may be the first to say. A mouse or a trackpad has no finger, and goes on as before.
-  A finger another one joined, or one the browser took away (`touchcancel`), which is no lift, turns no page whatever the
-  days did: they rest on the nearest day, braked, or on the day they set off from where nothing moved them yet
-  (`GridTrack._isDecided`). Neither waits on what the days did before the lift. Where they had not moved by then, nothing
-  is braked, so a flick straight up or down keeps all its way; the first sideways step the browser takes after it, of
-  more than the pixel a browser puts them on, brakes them and takes them back (`Landing.drifted`). Only the browser's
-  steps count: a scroll to where the card last put the days itself is its own (`GridTrack._wrote`), including the slide
-  to where the finger found them going, which the watch follows while it waits to be drawn and as it goes, and anything
-  after ‹, ›, a wheel or another width ends the watch or is read from where the days are then. The brake is the card's alone: a finger coming down while it holds lets it go first, putting
-  the days back where they were, as an iPhone moves a box that may be scrolled again to its start, and only then reads
-  where they are; `OneWay` lets go only of the way it held itself. A hand that stood rests on the
-  nearest day, a quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
+- **The days slide sideways**, one or several of them and an opened one alike, wherever the card can turn them and they fit
+  it side by side (`GridRun.may` in `rendering/grid-run.ts`). Days or lanes wider than the card (`daysScroll`),
+  `scroll: 'off'` and `show_empty_days: false` keep pages. A working week cut short by the card's width slides too, and its
+  pages are all as long as the card has days (`PagesController._evenWeeks`, `even` in `utils/paging.ts`), so the last ends
+  with the week by showing a day again, and is cut again where the card grows past it (`PagesController.openAgain`). They
+  are cut by whether the days slide as configured (`GridRun.isMeantTo`), so they stay the same while days wider than the
+  card scroll through a page, a day is open or the card is edited. Whether they slide comes from the configuration and the
+  width alone, as pages may start on any day where it is yes. The grid has columns for five screens of days and a week, as an
+  arrow leads one day of a working week over its weekend, and about three screens are drawn, so one that comes or goes moves
+  no other (`GridStrip`). What they are filled from is the page and loads on either side (`GridDays`), and a day is drawn
+  again only where what it says changed (`saysOf`).
+- **They rest by layout and move by a transform** (`GridTrack`). At rest the strip begins as many days before the area's
+  start as are drawn before the one in view, by a margin, and nothing is scrolled sideways, so nothing of the browser's can
+  move them: what an iPhone tells of a scroll is some 50 to 100 ms old, and a card that brakes one puts the days back by
+  that much. On their way each piece of a day (`PARTS`) is shifted, on a layer of its own for that long. The hour axis and
+  the rows over the hours stay, and the days pass under them, which takes the ground of both at rest as well
+  (`FadePins.beside`): days beside those in view lie there.
+- **A finger takes them along pixel by pixel,** heard by the card itself (`touch-action: pan-y pinch-zoom`), and the browser
+  scrolls the hours alone. What it does is decided as it lifts (`rendering/swipe.ts` › `swipeTo`), by its own path of the
+  last moments. It counts only where it went more across than up or down. One that another joined, or that the browser took
+  away (`touchcancel`), turns no page: the days rest on the nearest one. A hand that stood rests on the nearest day, a
+  quarter of the way on enough to go on. One that moves goes on a day past where it lifted, two when quicker
   (`SWIPE.further`), and a whole page when quicker still (`SWIPE.page`) or once it has dragged half the days; a single day
   goes one on or back, whatever the length, and where the hand stood once it was dragged by `SWIPE.dayShare` of it, counted
-  from where the finger came down, so one that only stops a slide goes on with it. The slide takes about a quarter of a
-  second (`swipeMs`), and sets off as ‹ does, once the days on its way are drawn (`GridTrack._handOff`) and no finger is on
-  them: one that comes down first decides anew. A card that gets another width meanwhile has it go on from where the days are at the new one, and
-  what a finger did before then is read at the new width (`Landing.rescale`).
+  from where the finger came down. A wheel or a trackpad moves them too, and they rest once nothing more comes.
+- **One motion takes them on from there** (`GridTrack._go`), setting off as fast as the finger went and at rest about a quarter of a second later (`swipeMs`). The browser plays it by itself, whatever
+  the page is busy with. So the card draws what the days come to meanwhile, two frames after they set off (`SETS_OUT`), and
+  between two frames: WebKit takes over what is set off within one only with the next, which a long draw holds up. What
+  such a draw adds joins the motion by its start time. Each is given one at once: Safari on a phone has a motion
+  without one stand for another frame of the page's, and then leap to where it should be. Under a press that holds an event nothing is drawn until they rest, as
+  it reads its day by where the days lie.
+- **On their way they are bent, never stopped** (`GridTrack._bend`, `slide-path.ts`). Where a browser shows a motion by now is
+  nothing a page can tell: Safari's `currentTime` is that of the last frame the page drew, and what the page does is seen
+  only with its next one, up to 60 ms later. Stopped or begun anew, the days would jump back by what they went meanwhile.
+  So the same motion gets new keyframes: another swipe, an arrow or a key has it go on from where it is by the clock,
+  as fast as it is. A finger that comes down doesn't slow it either. The days come to where they were going, and it moves
+  them on top of that, from its first pixel on (`Slide.by`). What slowed them would be seen late as well, and so as a jump.
+- **However fast the days go, all in view is drawn.** From where they are to where they come to (`GridTrack.span`) is drawn
+  in one, and only what the page has by now counts (`GridRun._there`), not what the card was asked to draw. A hand takes
+  them no farther than that (`reach`). Once more days are there, they go on from where the last one drawn held them, and
+  not from where the finger is by then. ‹, › and a swipe wait for the days on the way, and a page far away is set beside
+  the one in view in the draw that has it (`_leads`). A way that would leave the columns has the strip laid anew while
+  they slide (`rebase`), which moves the keyframes by as much and so nothing in the picture. What a series of swipes
+  leaves drawn, more than a screen too many, goes in one draw once the days stood for a second (`_tidy`).
+- **The hours move with the room over them** (`hours-shift.ts`). A day with all-day events may need rows the one before had
+  none of. They are laid out in that one draw, and the grid as a whole then moves from where the hours stood to where they
+  stand, in the time the days have left, while the dates and the rows move against it: a browser doesn't reliably play two
+  motions on one element, and every piece of a day has one already. They set off as that draw is about to be seen (`SEEN`), and where they
+  are on their way already they go on from there. An entry rides in and out with its day, under the
+  dates and the hour axis. What grows with its content, as a card on a phone may, gets its new height at once.
 - **The first picture is a page's.** The strip takes its place once that is painted, with the days on either side in one draw
   (`GridRun.fill`), never while a hand, a move or a press is on it. Each draw is the whole card's, so a day at a time held a page
-  of cards up for seconds. After a turn or a swipe the next page is in the draw it lands with. ‹ and › set off once the days on their way are drawn, so nothing is while they move.
-- **At rest the first day in view becomes the card's page** (`adoptPage`), once its events are at hand. Until then the page is the
+  of cards up for seconds. After a turn or a swipe the next page is in the draw it lands with. ‹ and › set off once the days on their way are drawn.
+- **The first day they come to becomes the card's page** as they set off for it (`adoptPage`), once its events are at hand, and
+  an opened day is the one open from then on (`OpenedDayController.slidTo`). Until then the page is the
   one before, and what is drawn by the page goes by it. The all-day band has the rows the days in view need, and keeps
-  them while the days move: one that comes in with more of them says "+N more" until they rest. In lanes each day drawn has a
+  them under a finger: one that comes in with more of them says "+N more" until it is on its way to rest. In lanes each day drawn has a
   band of its own over them (`.grid-band-lanes`).
 - **An arrow says the dates it leads to, a finger doesn't** (`adoptPage`'s `asked`), and a finger leaves the hours where they
-  are (`GridRoom.stay`). A single day in another week brings the week row along once it rests (`GridRun.takeCame`). What is
+  are (`GridRoom.stay`). The week over a single day marks the one they go to as they set off (`daysSetOff`), and one of another week takes that week along (`dayBetween`, `dayGoes`). What is
   beside the days in view stays out of reach of Tab, screen readers and whatever looks for a day by its place (`veil.ts` › `seenIn`).
-- **Only a hand and the card's own turns scroll the days** (`GridTrack.keep`). WebKit scrolls the area by itself while a mouse holds
-  an event past its edge, so `follow` puts the days back before it reads one, or the event would be written on another day.
-  Whatever else places the area asks `gridSlides` first. A slanted finger moves one way only (`one-way.ts`), but not on an
-  iPhone or an iPad, where a box that stops scrolling one way loses its place in it.
+- **Nothing scrolls the area sideways** (`GridTrack.keep`). A browser does so by itself to what has focus, and WebKit while a mouse
+  holds an event past its edge, so the area is put back at once, and `follow` does before it reads a day, or the event would
+  be written on another. Whatever else places the area asks `gridSlides` first.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
@@ -1040,16 +1064,27 @@ state on the card and nowhere else.
   before `.content-container` after each update (`_drawWeek`): outside the area that scrolls, so it stays while
   days turn under it, and a card that never shows one keeps its nodes. Its marks are Month's (`day-marks.ts`), from Month's
   configuration. Grid's own day (`_gridDay`) is named in the heading as an opened one is, so it draws no date of its own, whether
-  or not the week has room, and what a date's header says besides is drawn where that was (`_datedByHeading`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for a swipe
-  alone, which turns seven days (`_pressedWeek`). A card held to a height, or grown to its cap, has to leave the days 160 px under it
+  or not the week has room, and what a date's header says besides is drawn where that was (`_datedByHeading`). Its dates are buttons, so a press there is theirs, as a link's in a row is, and arms the card for nothing. A card held to a height, or grown to its cap, has to leave the days 160 px under it
   (`LEAST_ROOM`), or the row goes, before any hour does: told from what both take together and what the cap still leaves,
   so going never brings it back, and heard as the days change their size (`WeekRowController._fit`). What the card has
   loaded says each day it holds. The other days of the week, as where Month is not offered, are asked for by themselves,
   nothing waits for them, and one that holds nothing says so only where every calendar answered. A calendar that did not
   answer the card for a day is drawn as it answered the week. At another width the row is drawn once to be measured.
-  Where another day is of another week, the row turns with it (`week-slide.ts`): it goes along under a finger, springs back
-  and comes in from the same side, all as a second part of the one motion `SwipeController` owns, so whatever ends that ends
-  both. Until that day has loaded it keeps the week drawn, as the days do. Within a week only its mark moves.
+- **That week slides as the days do** (`week-slide.ts`), on a track of the same kind (`GridTrack`) on which a place is a week.
+  From a touch until it rests, three weeks are drawn over the row's own dates (`WeekPage`), each one layer that is moved and
+  faded by one motion; the row's buttons stay under them for focus and a screen reader, and the weekdays over the
+  numbers stand still. On a wide card, where they are beside the numbers, they go along. At rest nothing of it is there.
+  - **A finger or a wheel on the week** moves the week alone. Left for another one, it goes on by itself, and the day turns
+    by one page to the same weekday (`GridRun.turnWeeks`): the day in view keeps its place and its date until it is out
+    of view (`_kept`), and every other place is numbered from the day turned to. That day is drawn once the browser has
+    the week's motion, and its events are asked for as the finger comes down. Days that don't slide come in as a page does.
+  - **The lift draws nothing**, so that the picture which starts the slide is a cheap one: under a hand each week has
+    its day marked from the touch on (`WeekSlide._markOf`), and the new day is drawn two pictures later, whatever
+    draws the card before (`GridRun._holds`). One more draw of the row held the week for about 100 ms on a full
+    dashboard, as Lit writes every inline style of its dates anew.
+  - **A day that goes over the week's edge**, by a finger, a wheel or an arrow, takes the week along, as far and as fast by its
+    own width. One that comes in with no slide of its own has the week slide in beside it (`arrives`).
+  - **A click after such a swipe** opens no date, nor does one that only stopped the week.
 - **A view and what opens under it give way to one another by a relay** (`relay.ts`): a year and its month, and any
   view and its day, in both directions, Grid's own change between several days and one included. The view one goes
   deeper from lies over the one it opens and parts at what was pressed. On the way back it closes over it. Every way in and

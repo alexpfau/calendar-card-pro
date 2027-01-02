@@ -11,6 +11,7 @@
 
 import { carriedCurve, keepNotch, notchOf, paceOf } from './glide';
 import { LANDING, LANDING_CURVE, Landing, type Way, landsOn } from './landing';
+import { SheetSlide } from './sheet-slide';
 import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
 import { watchFingers } from '../utils/fingers';
@@ -138,6 +139,19 @@ export class WeekCount {
 }
 
 /**
+ * The week a turn set off from, or the last of those on its way that are out of view by now: what lies
+ * before that is drawn no longer as another turn comes.
+ *
+ * @param from - The one it is drawn from so far
+ * @param passes - The one at the top by now
+ * @returns The one to draw from
+ */
+export const stillSeen = (from: number, passes: number): number => {
+  const by = passes - from;
+  return Math.abs(by) <= 1 ? from : passes - Math.sign(by);
+};
+
+/**
  * Keeps the weeks drawn outside their box from a screen reader, which knows nothing of the box: those
  * of which nothing is in view. One that holds focus stays until focus has left it.
  *
@@ -236,6 +250,13 @@ export class MonthTrack {
   /** When a hand last wheeled or scrolled the weeks: a wheel after a quiet that long is another gesture. */
   private _handAt = -Infinity;
   private _over?: ReturnType<typeof setTimeout>;
+  /**
+   * A month or a page of weeks turned: a slide of its own, under which the box stays where it is until the
+   * weeks are there, and is put there then.
+   */
+  private readonly _turn = new SheetSlide(() => this._turned());
+  /** Whether the next update turns to its week. */
+  private _turnsNext = false;
 
   /**
    * @param _find - The box, where one is drawn
@@ -249,6 +270,7 @@ export class MonthTrack {
    * @param _lifted - Hears that the last finger went and left the weeks where they rest
    * @param _native - Whether they scroll natively, as weeks up and down do, resting wherever a hand leaves
    *   them: the card only watches, and writes a place only to keep them where they were (`syncTrack`)
+   * @param _arrived - Hears that a turn is over (`turnTo`)
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
@@ -260,6 +282,7 @@ export class MonthTrack {
     private readonly _rests: (top: number) => number = (top) => top,
     private readonly _lifted: () => void = () => undefined,
     private readonly _native = false,
+    private readonly _arrived: () => void = () => undefined,
   ) {}
 
   /**
@@ -309,8 +332,10 @@ export class MonthTrack {
     if (measured && this._read !== null && top === this._top) return;
     // Laid anew or drawn again where a hand left them: they stay there, by date, never on a week's start.
     if (this._top === null && this._keepAnchor(top)) return;
+    const turns = this._turnsNext;
+    this._turnsNext = false;
     if (measured || this._top === null) this._put(top);
-    else this.moveTo(top);
+    else if (!turns || !this.turnTo(top)) this.moveTo(top);
   }
 
   /**
@@ -405,6 +430,8 @@ export class MonthTrack {
     const box = this._box;
     this._taken = false;
     const left = this._offset();
+    // A turn goes on to its end, with what the hand scrolls on top of it.
+    if (this._turn.runs) return;
     if (!box || this._week === 0 || Math.abs(left) < 1) return;
     const { axis } = this._line;
     const [goal, had] = [this._place(this._top ?? 0), this._line.at(box)];
@@ -429,7 +456,7 @@ export class MonthTrack {
 
   private readonly _scrolled = (): void => {
     const box = this._box;
-    if (!box || this._week === 0) return;
+    if (!box || this._week === 0 || this._turn.runs) return;
     const put = this._read === null ? this._place(this._top ?? 0) : this._readAt(this._read);
     if (!this._hand && Math.abs(this._line.at(box) - put) <= 1.5) return;
     // Momentum of a hand the card took the weeks from moves them nowhere: weeks that scroll natively
@@ -458,6 +485,7 @@ export class MonthTrack {
     if (!box || week === this._week) return false;
     // None while hidden, after which the browser may have the box at its start.
     this._week = week;
+    if (this._turn.runs) this._put(this._top!);
     if (week === 0) return false;
     this._line.size(box, week);
     // Kept where they were, part of a week and all: under a finger each time, and once at most while
@@ -474,6 +502,59 @@ export class MonthTrack {
   }
 
   /**
+   * Turns to a week, as one does a page: all the way there, or on from a turn under way.
+   *
+   * @param top - The week to put first in view
+   * @returns Whether it does; not where nobody would see it go there
+   */
+  turnTo(top: number): boolean {
+    const weeks = this._box?.querySelector<HTMLElement>(this._line.drawn);
+    const from = this._top;
+    if (!this._box || !weeks || this._week === 0 || from === null || prefersReducedMotion()) {
+      return false;
+    }
+    if (top === from && !this._hand) return true;
+    const was = this._turn.runs ? this._place(from) : this._line.at(this._box) - this._offset();
+    if (!this._turn.runs) {
+      clearTimeout(this._later);
+      clearTimeout(this._over);
+      this._landing.stop();
+      this._slide?.cancel();
+      this._slide = null;
+      this._driving = this._hand = this._taken = false;
+      this._line.put(this._box, was);
+      this._turn.add(weeks);
+    }
+    this._anchor = this._read = null;
+    this._top = top;
+    this._turn.go(this._place(top) - was);
+    return true;
+  }
+
+  /** The week at the top by now on the way there. */
+  get passes(): number {
+    const at = this._box ? this._line.at(this._box) + this._turn.seen : 0;
+    return this._week > 0 ? Math.floor(at / this._week) : 0;
+  }
+
+  /** Whether the weeks are on their way there. */
+  get turns(): boolean {
+    return this._turn.runs;
+  }
+
+  /** The weeks are there: the box is put there, a finger's own scroll meanwhile included. */
+  private _turned(): void {
+    const box = this._box;
+    const at = box ? this._line.at(box) + this._turn.way : 0;
+    this._turn.end();
+    if (!box) return;
+    this._line.put(box, at);
+    // A finger on the weeks or its momentum has them from here on.
+    if (Math.abs(at - this._place(this._top!)) > 1.5) this._scrolled();
+    this._arrived();
+  }
+
+  /**
    * Moves the weeks on: sliding, one move taking over from another where it stands. For a viewer who
    * asked for less motion they change at once, and not more often than an eye follows.
    *
@@ -482,6 +563,7 @@ export class MonthTrack {
    * @param pace - How fast it sets off, for a hand's movement it carries on (`carried`)
    */
   moveTo(top: number, ms: number = LANDING.slide, pace?: number): void {
+    if (this._turn.runs && this.turnTo(top)) return;
     if (top !== this._top) this._anchor = null;
     if ((top === this._top && !this._hand) || !this._box) return;
     clearTimeout(this._later);
@@ -537,6 +619,8 @@ export class MonthTrack {
   }
 
   private _put(top: number): void {
+    const turned = this._turn.runs;
+    this._turn.end();
     this._slide?.cancel();
     this._slide = null;
     this._driving = false;
@@ -545,6 +629,7 @@ export class MonthTrack {
     this._read = null;
     if (this._box && this._week > 0) this._line.put(this._box, this._place(top));
     this._landing.stop();
+    if (turned) this._arrived();
   }
 
   /** How far the box is scrolled with a week on top. */
@@ -568,8 +653,10 @@ export class MonthTrack {
    *
    * @param slides - Whether it slides there instead, for a page asked for along the track. For a viewer
    *   who asked for less motion it is there at once
+   * @param turns - Whether it goes all the way there, rather than over the last week alone from far away
    */
-  jump(slides = false): void {
+  jump(slides = false, turns = slides): void {
+    this._turnsNext = turns;
     this._landing.stop();
     this._anchor = null;
     if (!slides || prefersReducedMotion()) this._top = null;
@@ -604,6 +691,7 @@ export class MonthTrack {
     clearTimeout(this._over);
     this._listens.abort();
     this._listens = new AbortController();
+    this._turn.end();
     this._slide?.cancel();
     this._slide = null;
     this._driving = false;

@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 272026 63a37ec0a2a083c1
+      #adopted 274484 e733e070a4cb71ee
       #adopted 17787 6bac48062ed2ff59
       #comment ""
       #text "\n    "
@@ -1618,1144 +1618,1149 @@ todos: policy and lock: dom 1, activity 1
               #text "\n  "
             #text "\n      "
             #comment "?lit$#$"
-            #comment ""
-            #text "\n    "
-            <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
+            <div class="month-pane" role="presentation">
               #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 1, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-01" style="grid-column: 1;">
-                #text "\n      "
+              <div class="month-sheet" role="presentation">
                 #comment "?lit$#$"
                 #comment ""
-                <span class="month-date-month">
+                #text "\n    "
+                <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
+                  #text "\n      "
                   #comment "?lit$#$"
-                  #text "Jun "
-                #comment ""
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 1, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-01" style="grid-column: 1;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "1"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-01" data-n="1">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 2, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-02" style="grid-column: 2;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="month-date-month">
+                      #comment "?lit$#$"
+                      #text "Jun "
+                    #comment ""
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "1"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-01" data-n="1">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 2, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-02" style="grid-column: 2;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "2"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-02" data-n="2">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 3, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-03" style="grid-column: 3;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "2"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-02" data-n="2">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 3, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-03" style="grid-column: 3;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "3"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-03" data-n="3">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 4, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-04" style="grid-column: 4;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "3"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-03" data-n="3">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 4, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-04" style="grid-column: 4;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "4"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-04" data-n="4">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 5, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-05" style="grid-column: 5;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "4"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-04" data-n="4">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 5, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-05" style="grid-column: 5;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "5"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-05" data-n="5">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 6, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-06" style="grid-column: 6;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "5"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-05" data-n="5">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 6, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-06" style="grid-column: 6;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "6"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-06" data-n="6">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 7, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-07" style="grid-column: 7;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "6"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-06" data-n="6">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 7, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-07" style="grid-column: 7;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "7"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "7"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-07" data-n="7">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #text "\n      "
                   #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-07" data-n="7">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #text "\n    "
-            #text "\n  "
-            #comment ""
-            #comment ""
-            #text "\n    "
-            <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 8, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-08" style="grid-column: 1;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "8"
+                  #text "\n      "
                   #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-08" data-n="8">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 9, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-09" style="grid-column: 2;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "9"
+                  #text "\n      "
                   #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-09" data-n="9">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 10, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-10" style="grid-column: 3;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "10"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-10" data-n="10">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 11, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-11" style="grid-column: 4;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "11"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-11" data-n="11">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 12, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-12" style="grid-column: 5;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "12"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-12" data-n="12">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 13, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-13" style="grid-column: 6;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "13"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-13" data-n="13">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 14, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-14" style="grid-column: 7;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "14"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-14" data-n="14">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #text "\n    "
-            #text "\n  "
-            #comment ""
-            #comment ""
-            #text "\n    "
-            <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 15, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-15" style="grid-column: 1;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "15"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-15" data-n="15">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 16, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-16" style="grid-column: 2;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "16"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-16" data-n="16">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day today " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 17, 2026, 3 events, Anna: Standup, Dentist, Ben: Football" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2" aria-current="date">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-17" style="grid-column: 3;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day today-tile" style="color: var(--calendar-card-today-indicator-ink);">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "17"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-17" data-n="17">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day tomorrow " style="grid-column: 4;" tabindex="0" aria-label="Thursday, June 18, 2026, 5 events, Anna: Review, Lunch with David, Book club, Ben: Swimming, Piano" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-18" style="grid-column: 4;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "18"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-18" data-n="18">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event, Ben: Camp" aria-owns="month-item-2026-06-19-0">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-19" style="grid-column: 5;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "19"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-19" data-n="19">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event, Ben: Camp">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-20" style="grid-column: 6;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "20"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-20" data-n="20">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event, Ben: Camp">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-21" style="grid-column: 7;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
-                    #comment "?lit$#$"
-                    #text "21"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-21" data-n="21">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #text "\n    "
-              <div class=" event grid-banner event-interactive month-bar " style="grid-column: 5 / span 3; grid-row: 2; --calendar-card-state-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" id="month-item-2026-06-19-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-19">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                <span class="label-name">
-                  #comment "?lit$#$"
-                  #text "⁨Ben⁩, "
-                #comment "?lit$#$"
-                <span class="grid-banner-title">
-                  #comment "?lit$#$"
-                  #text "Camp"
-                #comment "?"
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div class=" event month-line past-event event-interactive " style="grid-column: 3; grid-row: 2; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-17-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="event-accent-bar">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                <span class="label-name">
-                  #comment "?lit$#$"
-                  #text "⁨Anna⁩, "
-                #comment "?lit$#$"
-                #comment "?"
-                #text "\n      "
-                <span class="month-line-title">
-                  #comment "?lit$#$"
-                  #text "Standup"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="month-line-time">
-                  #comment "?lit$#$"
-                  #text "8:00"
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div class=" event month-line event-interactive " style="grid-column: 3; grid-row: 3; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-17-1" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="event-accent-bar">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                <span class="label-name">
-                  #comment "?lit$#$"
-                  #text "⁨Anna⁩, "
-                #comment "?lit$#$"
-                #comment "?"
-                #text "\n      "
-                <span class="month-line-title">
-                  #comment "?lit$#$"
-                  #text "Dentist"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="month-line-time">
-                  #comment "?lit$#$"
-                  #text "15:00"
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div class=" event month-line event-interactive " style="grid-column: 3; grid-row: 4; --calendar-card-event-accent-bar-color: var(--red-color);" id="month-item-2026-06-17-2" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="event-accent-bar">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                <span class="label-name">
-                  #comment "?lit$#$"
-                  #text "⁨Ben⁩, "
-                #comment "?lit$#$"
-                #comment "?"
-                #text "\n      "
-                <span class="month-line-title">
-                  #comment "?lit$#$"
-                  #text "Football"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="month-line-time">
-                  #comment "?lit$#$"
-                  #text "18:00"
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div class=" event month-line event-interactive " style="grid-column: 4; grid-row: 2; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-18-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="event-accent-bar">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                <span class="label-name">
-                  #comment "?lit$#$"
-                  #text "⁨Anna⁩, "
-                #comment "?lit$#$"
-                #comment "?"
-                #text "\n      "
-                <span class="month-line-title">
-                  #comment "?lit$#$"
-                  #text "Review"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="month-line-time">
-                  #comment "?lit$#$"
-                  #text "9:00"
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div class=" event month-line event-interactive " style="grid-column: 4; grid-row: 3; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-18-1" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="event-accent-bar">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                <span class="label-name">
-                  #comment "?lit$#$"
-                  #text "⁨Anna⁩, "
-                #comment "?lit$#$"
-                #comment "?"
-                #text "\n      "
-                <span class="month-line-title">
-                  #comment "?lit$#$"
-                  #text "Lunch with David"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="month-line-time">
-                  #comment "?lit$#$"
-                  #text "12:00"
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div class=" event month-line event-interactive " style="grid-column: 4; grid-row: 4; --calendar-card-event-accent-bar-color: var(--red-color);" id="month-item-2026-06-18-2" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="event-accent-bar">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                <span class="label-name">
-                  #comment "?lit$#$"
-                  #text "⁨Ben⁩, "
-                #comment "?lit$#$"
-                #comment "?"
-                #text "\n      "
-                <span class="month-line-title">
-                  #comment "?lit$#$"
-                  #text "Swimming"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="month-line-time">
-                  #comment "?lit$#$"
-                  #text "16:00"
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              <button class="month-more" type="button" tabindex="-1" id="month-item-2026-06-18-more" style="grid-column: 4; grid-row: 5;" aria-label="+2 more, Thursday, June 18">
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "+2 more"
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
                 #text "\n  "
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #text "\n    "
-            #text "\n  "
-            #comment ""
-            #comment ""
-            #text "\n    "
-            <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 22, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-22" style="grid-column: 1;">
-                #text "\n      "
-                #comment "?lit$#$"
                 #comment ""
-                <span class="day">
-                  <span class="day-n">
+                #comment ""
+                #text "\n    "
+                <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 8, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-08" style="grid-column: 1;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "22"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-22" data-n="22">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 23, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-23" style="grid-column: 2;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "8"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-08" data-n="8">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 9, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-09" style="grid-column: 2;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "23"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-23" data-n="23">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event, Anna: Haircut" aria-owns="month-item-2026-06-24-0">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-24" style="grid-column: 3;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "9"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-09" data-n="9">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 10, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-10" style="grid-column: 3;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "24"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-24" data-n="24">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 25, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-25" style="grid-column: 4;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "10"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-10" data-n="10">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 11, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-11" style="grid-column: 4;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "25"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-25" data-n="25">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 26, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-26" style="grid-column: 5;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "11"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-11" data-n="11">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 12, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-12" style="grid-column: 5;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "26"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-26" data-n="26">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 27, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-27" style="grid-column: 6;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "12"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-12" data-n="12">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 13, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-13" style="grid-column: 6;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "27"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-27" data-n="27">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 28, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-28" style="grid-column: 7;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "13"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-13" data-n="13">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 14, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-14" style="grid-column: 7;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "28"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "14"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-14" data-n="14">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #text "\n      "
                   #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-28" data-n="28">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                #text "\n  "
+                #comment ""
                 #comment ""
                 #text "\n    "
-              #text "\n  "
-              #comment ""
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #text "\n    "
-              <div class=" event month-line event-interactive " style="grid-column: 3; grid-row: 2; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-24-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-24">
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="event-accent-bar">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                <span class="label-name">
+                <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
+                  #text "\n      "
                   #comment "?lit$#$"
-                  #text "⁨Anna⁩, "
-                #comment "?lit$#$"
-                #comment "?"
-                #text "\n      "
-                <span class="month-line-title">
-                  #comment "?lit$#$"
-                  #text "Haircut"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="month-line-time">
-                  #comment "?lit$#$"
-                  #text "11:00"
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #text "\n    "
-            #text "\n  "
-            #comment ""
-            #comment ""
-            #text "\n    "
-            <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 29, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-29" style="grid-column: 1;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 15, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-15" style="grid-column: 1;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "29"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-29" data-n="29">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 30, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-30" style="grid-column: 2;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "15"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-15" data-n="15">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 16, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-16" style="grid-column: 2;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "30"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-06-30" data-n="30">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 1, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-01" style="grid-column: 3;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="month-date-month">
-                  #comment "?lit$#$"
-                  #text "Jul "
-                #comment ""
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "16"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-16" data-n="16">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day today " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 17, 2026, 3 events, Anna: Standup, Dentist, Ben: Football" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2" aria-current="date">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-17" style="grid-column: 3;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "1"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-01" data-n="1">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 2, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-02" style="grid-column: 4;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day today-tile" style="color: var(--calendar-card-today-indicator-ink);">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "17"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-17" data-n="17">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day tomorrow " style="grid-column: 4;" tabindex="0" aria-label="Thursday, June 18, 2026, 5 events, Anna: Review, Lunch with David, Book club, Ben: Swimming, Piano" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-18" style="grid-column: 4;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "2"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-02" data-n="2">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 3, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-03" style="grid-column: 5;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "18"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-18" data-n="18">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event, Ben: Camp" aria-owns="month-item-2026-06-19-0">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-19" style="grid-column: 5;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "3"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-03" data-n="3">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 4, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-04" style="grid-column: 6;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "19"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-19" data-n="19">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event, Ben: Camp">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-20" style="grid-column: 6;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "4"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-04" data-n="4">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 5, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-05" style="grid-column: 7;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "20"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-20" data-n="20">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event, Ben: Camp">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-21" style="grid-column: 7;">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "5"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "21"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-21" data-n="21">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #text "\n      "
                   #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-05" data-n="5">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #text "\n    "
-            #text "\n  "
-            #comment ""
-            #comment ""
-            #text "\n    "
-            <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month " style="grid-column: 1;" tabindex="-1" aria-label="Monday, July 6, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-06" style="grid-column: 1;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #text "\n    "
+                  <div class=" event grid-banner event-interactive month-bar " style="grid-column: 5 / span 3; grid-row: 2; --calendar-card-state-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" id="month-item-2026-06-19-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-19">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "6"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-06" data-n="6">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, July 7, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-07" style="grid-column: 2;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
                     #comment "?lit$#$"
-                    #text "7"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-07" data-n="7">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 8, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-08" style="grid-column: 3;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
                     #comment "?lit$#$"
-                    #text "8"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-08" data-n="8">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 9, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-09" style="grid-column: 4;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    <span class="grid-banner-title">
+                      #comment "?lit$#$"
+                      #text "Camp"
+                    #comment "?"
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div class=" event month-line past-event event-interactive " style="grid-column: 3; grid-row: 2; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-17-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "9"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-09" data-n="9">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 10, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-10" style="grid-column: 5;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    <span class="event-accent-bar">
+                    #text "\n      "
                     #comment "?lit$#$"
-                    #text "10"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-10" data-n="10">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 11, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-11" style="grid-column: 6;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
                     #comment "?lit$#$"
-                    #text "11"
-                  #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-11" data-n="11">
-                #comment ""
-                #text "\n    "
-              #text "\n  "
-              #comment ""
-              #comment ""
-              #text "\n    "
-              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 12, 2026, No events">
-              #text "\n    "
-              <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-12" style="grid-column: 7;">
-                #text "\n      "
-                #comment "?lit$#$"
-                #comment ""
-                <span class="day">
-                  <span class="day-n">
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
                     #comment "?lit$#$"
-                    #text "12"
+                    #comment "?"
+                    #text "\n      "
+                    <span class="month-line-title">
+                      #comment "?lit$#$"
+                      #text "Standup"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="month-line-time">
+                      #comment "?lit$#$"
+                      #text "8:00"
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div class=" event month-line event-interactive " style="grid-column: 3; grid-row: 3; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-17-1" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="event-accent-bar">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #text "\n      "
+                    <span class="month-line-title">
+                      #comment "?lit$#$"
+                      #text "Dentist"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="month-line-time">
+                      #comment "?lit$#$"
+                      #text "15:00"
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div class=" event month-line event-interactive " style="grid-column: 3; grid-row: 4; --calendar-card-event-accent-bar-color: var(--red-color);" id="month-item-2026-06-17-2" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="event-accent-bar">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #text "\n      "
+                    <span class="month-line-title">
+                      #comment "?lit$#$"
+                      #text "Football"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="month-line-time">
+                      #comment "?lit$#$"
+                      #text "18:00"
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div class=" event month-line event-interactive " style="grid-column: 4; grid-row: 2; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-18-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="event-accent-bar">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #text "\n      "
+                    <span class="month-line-title">
+                      #comment "?lit$#$"
+                      #text "Review"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="month-line-time">
+                      #comment "?lit$#$"
+                      #text "9:00"
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div class=" event month-line event-interactive " style="grid-column: 4; grid-row: 3; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-18-1" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="event-accent-bar">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #text "\n      "
+                    <span class="month-line-title">
+                      #comment "?lit$#$"
+                      #text "Lunch with David"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="month-line-time">
+                      #comment "?lit$#$"
+                      #text "12:00"
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div class=" event month-line event-interactive " style="grid-column: 4; grid-row: 4; --calendar-card-event-accent-bar-color: var(--red-color);" id="month-item-2026-06-18-2" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="event-accent-bar">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #text "\n      "
+                    <span class="month-line-title">
+                      #comment "?lit$#$"
+                      #text "Swimming"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="month-line-time">
+                      #comment "?lit$#$"
+                      #text "16:00"
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #text "\n      "
                   #comment "?lit$#$"
-                  <span class="day-tile" aria-hidden="true" data-day="2026-07-12" data-n="12">
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  <button class="month-more" type="button" tabindex="-1" id="month-item-2026-06-18-more" style="grid-column: 4; grid-row: 5;" aria-label="+2 more, Thursday, June 18">
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "+2 more"
+                    #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                #text "\n  "
+                #comment ""
                 #comment ""
                 #text "\n    "
+                <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 22, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-22" style="grid-column: 1;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "22"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-22" data-n="22">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 23, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-23" style="grid-column: 2;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "23"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-23" data-n="23">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event, Anna: Haircut" aria-owns="month-item-2026-06-24-0">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-24" style="grid-column: 3;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "24"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-24" data-n="24">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 25, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-25" style="grid-column: 4;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "25"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-25" data-n="25">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 26, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-26" style="grid-column: 5;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "26"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-26" data-n="26">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 27, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-27" style="grid-column: 6;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "27"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-27" data-n="27">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 28, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-28" style="grid-column: 7;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "28"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-28" data-n="28">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #text "\n    "
+                  <div class=" event month-line event-interactive " style="grid-column: 3; grid-row: 2; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-24-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-24">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="event-accent-bar">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #text "\n      "
+                    <span class="month-line-title">
+                      #comment "?lit$#$"
+                      #text "Haircut"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <span class="month-line-time">
+                      #comment "?lit$#$"
+                      #text "11:00"
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                #text "\n  "
+                #comment ""
+                #comment ""
+                #text "\n    "
+                <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 29, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-29" style="grid-column: 1;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "29"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-29" data-n="29">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 30, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-30" style="grid-column: 2;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "30"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-06-30" data-n="30">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 1, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-01" style="grid-column: 3;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="month-date-month">
+                      #comment "?lit$#$"
+                      #text "Jul "
+                    #comment ""
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "1"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-01" data-n="1">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 2, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-02" style="grid-column: 4;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "2"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-02" data-n="2">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 3, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-03" style="grid-column: 5;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "3"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-03" data-n="3">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 4, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-04" style="grid-column: 6;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "4"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-04" data-n="4">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 5, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-05" style="grid-column: 7;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "5"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-05" data-n="5">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                #text "\n  "
+                #comment ""
+                #comment ""
+                #text "\n    "
+                <div class="month-week" role="row" style="grid-template-rows: auto repeat(4, auto) minmax(0, 1fr);">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month " style="grid-column: 1;" tabindex="-1" aria-label="Monday, July 6, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-06" style="grid-column: 1;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "6"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-06" data-n="6">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, July 7, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-07" style="grid-column: 2;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "7"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-07" data-n="7">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 8, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-08" style="grid-column: 3;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "8"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-08" data-n="8">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 9, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-09" style="grid-column: 4;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "9"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-09" data-n="9">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 10, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-10" style="grid-column: 5;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "10"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-10" data-n="10">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 11, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-11" style="grid-column: 6;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "11"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-11" data-n="11">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                  <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 12, 2026, No events">
+                  #text "\n    "
+                  <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-12" style="grid-column: 7;">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="day">
+                      <span class="day-n">
+                        #comment "?lit$#$"
+                        #text "12"
+                      #comment "?lit$#$"
+                      <span class="day-tile" aria-hidden="true" data-day="2026-07-12" data-n="12">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                  #comment ""
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #comment ""
+                  #text "\n    "
+                #text "\n  "
+                #comment ""
               #text "\n  "
-              #comment ""
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #comment ""
-              #text "\n    "
-            #text "\n  "
-            #comment ""
             #text "\n      "
             <div data-probe="date" aria-hidden="true" class="month-probe">
             #text "\n      "
@@ -2774,7 +2779,7 @@ todos: policy and lock: dom 1, activity 1
     #shadow-root
       #adopted 6807 71678ef25d0bc473
       #adopted 1617 1289ff5a29fb5f1c
-      #adopted 272026 63a37ec0a2a083c1
+      #adopted 274484 e733e070a4cb71ee
       #adopted 4014 e7254b92a0ac6805
       #adopted 17787 6bac48062ed2ff59
       #comment ""
@@ -3203,7 +3208,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 272026 63a37ec0a2a083c1
+      #adopted 274484 e733e070a4cb71ee
       #adopted 17787 6bac48062ed2ff59
       #comment ""
       #text "\n    "

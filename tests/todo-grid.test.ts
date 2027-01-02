@@ -2349,7 +2349,9 @@ describe('Grid’s lanes', () => {
     await play(card, 600);
     expect(tabbed().map(text)).toEqual(['Pick up the parcel']);
     expect(read().map(text)).toEqual(['Pick up the parcel']);
-    // A day has gone from before them, and each keeps its own.
+    // The next draw lets go of a day before them, and each keeps its own.
+    (card as Card & { requestUpdate(): void }).requestUpdate();
+    await play(card, 20);
     expect(styleOf($$(card, '.grid-day-body')[0], 'grid-column')).not.toBe(columns[0]);
     expect($$(card, '.todo-grid-day')).toEqual(layers);
     expect(layers.every((layer) => layer.isConnected)).toBe(true);
