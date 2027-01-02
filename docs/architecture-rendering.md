@@ -141,8 +141,10 @@ the warning names a fault to fix.
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages or a Full Month dashboard list sits under the weeks without the
   to-do sidebar having put it there (`_runsOn`), the list ends with the page's six weeks. On the
-  dashboard this lets scrolling pass to the page without loading the next month; the date arrows
-  still turn by month.
+  dashboard this lets scrolling pass to the page without loading the next month. Only to turn does such a
+  list run on (`_passes`), from the press until the month it turned to is the card's page: it slides as one
+  that always does, and then ends with that page, with nothing moved (`_endAtPage`). `MonthDays` is told all
+  along that it ends there, as its place is kept another way where it doesn't.
 - **The same list under the weeks** (`MonthController.listsUnder`)
   runs on at full size, in a height the card was given (`_isGiven`), and on a card that is wide itself
   (`_wideUnder`) and as tall as the list beside them asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where

@@ -736,6 +736,79 @@ describe('a list that runs on under the weeks', () => {
     await settle(card);
   };
 
+  /** What a list under a Full Month's weeks on a dashboard holds, from its first day to its last. */
+  const ends = (card: CardUnderTest) => {
+    const days = [...list(card).querySelectorAll<HTMLElement>('.month-days-day')];
+    return [days[0].dataset.day, days[days.length - 1].dataset.day];
+  };
+  const sliding = (card: CardUnderTest, each: string) =>
+    [...card.shadowRoot!.querySelectorAll<HTMLElement>(each)].filter(
+      ({ style }) => style.transform !== '',
+    );
+
+  it('slides a dashboard’s Full Month with its list, both months in view, which then ends at its page again (1176)', async () => {
+    lab.areaPx = 900;
+    const card = await mount({ mode: 'full_month' }, 480, { card_height: '900px' });
+    expect(ends(card)).toEqual(['2026-10-26', '2026-12-06']);
+    await turn(card, 'next', 60);
+    expect(seen(card).slice(0, 2)).toEqual(['December 2026', '2026-12-01']);
+    expect(sliding(card, '.month-track-weeks')).toHaveLength(1);
+    // The day it leaves and the one it goes to, one under the other.
+    const days = sliding(card, '.month-days-day').map(({ dataset }) => dataset.day);
+    expect(days).toEqual(expect.arrayContaining(['2026-11-18', '2026-12-01']));
+    const weeks = cells(card).map(keyOf);
+    expect(weeks).toEqual(expect.arrayContaining(['2026-10-26', '2027-01-10']));
+    await settle(card, 3 * REST);
+    expect(card._pages.pageShown).toBe('2026-12-01');
+    expect(ends(card)).toEqual(['2026-11-30', '2027-01-10']);
+    expect(cells(card)).toHaveLength(42);
+    expect(list(card).scrollTop).toBe(dayOf(card, '2026-12-01').offsetTop);
+    expect(sliding(card, '.month-days-day, .month-track-weeks')).toEqual([]);
+  });
+
+  it('counts quick presses there, and keeps what a hand scrolled meanwhile', async () => {
+    lab.areaPx = 900;
+    const card = await mount({ mode: 'full_month' }, 480, { card_height: '900px' });
+    for (const to of ['next', 'next', 'next', 'previous'] as const) await turn(card, to, 90);
+    await settle(card, 4 * REST);
+    expect(seen(card).slice(0, 2)).toEqual(['January 2027', '2027-01-01']);
+    expect(ends(card)).toEqual(['2026-12-28', '2027-02-07']);
+    await turn(card, 'next', 90);
+    const box = list(card);
+    box.dispatchEvent(new WheelEvent('wheel', { deltaY: 30 }));
+    box.scrollTop += 30;
+    box.dispatchEvent(new Event('scroll'));
+    await settle(card, 4 * REST);
+    expect(ends(card)).toEqual(['2027-02-01', '2027-03-14']);
+    expect(box.scrollTop).toBe(dayOf(card, '2027-02-01').offsetTop + 30);
+  });
+
+  it('slides days there that are drawn by month first, as one drawn before would be taken from under it', async () => {
+    lab.areaPx = 240;
+    const card = await mount({ mode: 'full_month' }, 480, { card_height: '300px' });
+    // By the second, all it goes to was on the page and loaded before, so nothing else has it wait.
+    for (const from of ['2026-11-18', '2026-12-01']) {
+      // Well on its way, by when what comes was drawn.
+      await turn(card, 'next', 200);
+      const to = seen(card)[1];
+      const days = sliding(card, '.month-days-day').map(({ dataset }) => dataset.day);
+      expect(days).toEqual(expect.arrayContaining([from, to]));
+      await settle(card, 4 * REST);
+    }
+  });
+
+  it('turns it by its page where less motion is asked for', async () => {
+    lab.areaPx = 900;
+    const card = await mount({ mode: 'full_month' }, 480, { card_height: '900px' });
+    const kept = window.matchMedia;
+    vi.stubGlobal('matchMedia', (query: string) =>
+      query.includes('reduced-motion') ? { ...kept(query), matches: true } : kept(query),
+    );
+    await turn(card, 'next', 60);
+    expect(sliding(card, '.month-days-day, .month-track-weeks')).toEqual([]);
+    expect(ends(card)).toEqual(['2026-11-30', '2027-01-10']);
+  });
+
   it('ends a short dashboard Full Month list at the page boundary and pages by month', async () => {
     lab.areaPx = 240;
     const card = await mount({ mode: 'full_month' }, 480, { card_height: '300px' });
@@ -748,8 +821,13 @@ describe('a list that runs on under the weeks', () => {
     expect(card._pages.pageShown).toBeNull();
 
     await turn(card, 'next');
+    await settle(card, 2 * REST);
     expect(card._pages.pageShown).toBe('2026-12-01');
-    expect(lab.asked).toEqual(['2026-10-26', '2026-11-30']);
+    // The month after it too, which the next turn goes through.
+    expect(lab.asked).toEqual(['2026-10-26', '2026-11-30', '2026-12-28']);
+    scroll(card, '2027-01-10');
+    await settle(card, REST);
+    expect([card._pages.pageShown, ends(card)[1]]).toEqual(['2026-12-01', '2027-01-10']);
   });
 
   it.each([{}, { day_list: { scroll: 'off', narrow_card_height: '760px' } }])(
