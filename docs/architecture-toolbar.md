@@ -154,12 +154,14 @@ the configuration.
   - **List and Summary that scroll on** slide to where ‹, ›, a swipe or Today leads by the same turn
     (`MonthDays.slideTo`), and read the day there as after any scroll. A hand that takes them meanwhile scrolls on top.
 - **Motion goes the way the view scrolls,** and from the side the goal lies on. Where the card scrolls up and down
-  (`scrollsDown`: every Month, List and Summary that scroll on or through a page without lanes, and
+  (`scrollsDown`: every Month, List and Summary that scroll on or through a page, and
   Year's Dates by `YearController._arrive`), what is asked for comes from below or above. Everything else turns
   sideways, which alone right to left mirrors. The side is told by where the page asked for starts and what is on
   screen now, never by a page asked for in between. Days that scroll on are often put somewhere without the page
   being another, and say so (`DaysRun.takePut`). Weeks that scroll and are turned more than `FOLLOW.turns` weeks on
-  slide over the last one alone.
+  slide out as one, with those they go to right beside them (`MonthTrack.takeLeaving`), and a turn that comes
+  meanwhile bends that slide on, its weeks behind the ones still coming in. The month's name comes in once, as it
+  is asked for.
   A swipe turns as an arrow does (`SwipeController.swipeEnded` › `turnByArrow`), but over Day Cards, which keep the
   finger's side. Search and a return to the start slide nothing.
 - **A step deeper or back out.** What is opened inside the card, a day over any view or a month out of

@@ -257,6 +257,9 @@ export function setUpLab(): void {
       if (has(this, 'month-track-weeks')) {
         return 100 * Number(this.style.getPropertyValue('--calendar-card-month-from')) - 1;
       }
+      if (has(this, 'month-week') && this.closest('.month-track')) {
+        return 100 * [...this.parentElement!.children].indexOf(this);
+      }
       if (!has(this, 'month-days-day')) return 0;
       const box = this.closest<HTMLElement>('.month-days')!;
       const days = box.firstElementChild!.children;

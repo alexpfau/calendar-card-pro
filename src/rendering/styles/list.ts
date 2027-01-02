@@ -19,13 +19,14 @@ export const listWashStyles: CSSResult = css`
      cell. Where :has() is known, the wash is the cell's own ::after instead, which takes no press
      and reaches out by logical insets, so it turns with the text however the direction is set;
      the button's own is cleared, and keeps the cell's corners. Its washes are an event's own
-     (OWN-COLOR WASHES), from the color the card writes on the cell. A search ring then rings the
+     (OWN-COLOR WASHES), from the color the card writes on the cell, and set on the cell, where a finger
+     that turned out to swipe takes them back (stroke-release.ts). A search ring then rings the
      event on the button's ::after, over the bar, as its focus ring does, and fades into that ring
      where the event has focus, as Columns' does: the cell's ::after under the text keeps the
      wash, so the wash keeps its reach while the ring shows (backlog item 867). Without :has() the
      ring stays on the cell's ::after and the wash on the button. */
   @supports selector(:has(*)) {
-    .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after {
+    .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell) {
       --calendar-card-state-color: var(
         --calendar-card-event-accent-bar-color,
         var(--ha-ripple-hover-color)
@@ -42,6 +43,9 @@ export const listWashStyles: CSSResult = css`
           var(--calendar-card-event-pressed-share, var(--calendar-card-wash-pressed-share, 18%)),
         transparent
       );
+    }
+
+    .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after {
       content: '';
       position: absolute;
       z-index: -1;
@@ -93,7 +97,7 @@ export const listWashStyles: CSSResult = css`
     }
 
     @supports not (color: color-mix(in srgb, red, blue)) {
-      .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after {
+      .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell) {
         --calendar-card-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
         --calendar-card-wash-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
       }

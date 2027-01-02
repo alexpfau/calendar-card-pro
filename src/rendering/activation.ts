@@ -203,6 +203,11 @@ export function startsOnWeek(
     .some((node) => (node as Element).classList?.contains('week-row'));
 }
 
+/** The buttons among the days that stand for events or days, whose mouse press stays theirs (`keepsMouse`). */
+export const STANDS_FOR_MORE =
+  '.month-more, .month-day-list-more, .summary-more, .grid-more, .grid-event-overflow-label, ' +
+  '.year-often, .year-earlier, .year-dates-open, .year-month-name, .year-unnamed, .year-pill, .columns-pill';
+
 /**
  * Whether an input event started on a button as wide as the days it stands among, which a finger may swipe
  * over as over those: a month's "+N more", and what happens often in Year's Dates.
@@ -218,7 +223,7 @@ export function startsOnMore(
   const end = path.indexOf(boundary as EventTarget);
   return path
     .slice(0, end < 0 ? path.length : end)
-    .some((node) => (node as Element).matches?.('.month-more, .month-day-list-more, .year-often'));
+    .some((node) => (node as Element).matches?.(STANDS_FOR_MORE));
 }
 
 /**

@@ -495,7 +495,7 @@ describe('the stylesheet', () => {
       '.event-interactive { --calendar-card-state-color }',
       '.event-accent-bar { border-inline-start }',
       // An untinted List event's wash, the cell's layer before its edge (backlog item 870).
-      '.calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after { --calendar-card-state-color }',
+      '.calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell) { --calendar-card-state-color }',
       '.grid-event-raised > .grid-event-accessible::before { border }',
     ]);
   });

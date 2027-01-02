@@ -46,7 +46,7 @@ import type { CalendarEventData, Config, Hass } from '../config/types';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
 import { drawAvatar } from '../rendering/avatar';
 import { FADE, type FadePins, fadeEdges } from '../rendering/edge-fade';
-import { stopCardGesture } from '../rendering/toolbar';
+import { keepsMouse, stopCardGesture } from '../rendering/toolbar';
 import { getTranslations } from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import {
@@ -829,7 +829,7 @@ function renderEvents(
       class=${classesOf('columns-pill', { over: past, long: long && !short })}
       style=${styleMap({ ...across(pill), ...fromEdge(pill.lane) })}
       .calendarCardYearDays=${onDays(pill)}
-      @pointerdown=${stopCardGesture}
+      @pointerdown=${keepsMouse}
       @click=${list}
       ><span>${short ? '' : '+'}${events.length}</span></span
     >`;
