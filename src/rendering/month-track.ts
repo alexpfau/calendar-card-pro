@@ -54,6 +54,11 @@ export interface TrackLine {
   readonly far: number;
   /** Writes the size of one on the box, for the stylesheet. */
   size(box: HTMLElement, px: number): void;
+  /**
+   * Whether the card itself moves it by a key, where that has any: no hand that takes it from where it is
+   * seen then, as each goes on from where the last one led.
+   */
+  turnsBy?(ev: KeyboardEvent): boolean;
 }
 
 /** A track of weeks, one under another. */
@@ -423,7 +428,7 @@ export class MonthTrack {
 
   /** What scrolls the weeks from here on is no momentum of a finger's, unless one is on them. */
   private readonly _byHand = (ev: Event): void => {
-    this._catch(ev);
+    if (ev.type !== 'keydown' || !this._line.turnsBy?.(ev as KeyboardEvent)) this._catch(ev);
     if (!this._touched) {
       // One gesture's wheels share its one write; a press, a key or a wheel after a quiet starts another.
       const now = Date.now();
