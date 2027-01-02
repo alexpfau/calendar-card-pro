@@ -1080,10 +1080,11 @@ state on the card and nowhere else.
   - **While a finger pulls the next week in, the day waits** (`GridRunHost.weekIsPulled`), and goes to the last one alone.
     Drawn in between, it held up the pull, for a day on its way out already. A finger that moves nothing lets it be drawn, and
     one that comes down as the weeks arrive has them as they are, without the row being drawn in between.
-  - **A day pulled the other way after that** goes by what is mostly in view as the finger comes down (`GridTrack.took`): back
-    to the day the week was turned from while at least half of it is, which undoes the turn, and else to the day before
-    or after by the calendar. That one takes the place once the other is out of view, and the finger has the days from
-    there, so none of them changes under it.
+  - **A day pulled the other way after that** goes by what is in view as the finger comes down (`GridRun._settles`), and by
+    that alone. While more than a tenth of the day the week was turned from is, that one is next to the new day, and a pull
+    back undoes the turn, so that no day in view changes and all of them follow at once. With less of it, the day before
+    or after the new one takes its place. A touch also draws the two days beside the one it finds where they are not
+    drawn yet, as what is not drawn holds the finger.
   - **A day that goes over the week's edge**, by a finger, a wheel or an arrow, takes the week along, as far and as fast by its
     own width. One that comes in with no slide of its own has the week slide in beside it (`arrives`).
   - **A click after such a swipe** opens no date, nor does one that only stopped the week.

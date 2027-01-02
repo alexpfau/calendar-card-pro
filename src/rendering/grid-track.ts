@@ -49,6 +49,8 @@ const OVERDUE = 200;
  * page that was busy gets to it late.
  */
 const LAGS = 100;
+/** How far one mostly is, where what is in view counts rather than all that may be. */
+const SEEN = 40;
 
 /** What of the grid belongs to a day, and so moves with the days: all but what stays or runs under all of them. */
 const STAYS = [
@@ -213,20 +215,17 @@ export class GridTrack {
     return [Math.min(...all), Math.max(...all)];
   }
 
-  /** Where they are seen by now, which a hand may be ahead of. */
-  get seenAt(): number {
-    return this._seenAt(performance.now());
-  }
-
-  /** Where they were seen as a hand took them. */
+  /** Where they were in the picture a hand took them in. */
   get took(): number {
     return this._took;
   }
 
-  private _seenAt(time: number): number {
+  /** Notes that, by when the hand came: a busy page hears of it late. */
+  private _takes({ timeStamp: time }: Event): void {
     const slide = this._slide;
-    const px = slide ? placeAt(slide.legs, Math.max(0, time - slide.began)) + slide.by : this._px;
-    return this._step > 0 ? this._base + px / this._step : this._goal;
+    const was = Math.min(time, performance.now()) - SEEN;
+    const px = slide ? placeAt(slide.legs, Math.max(0, was - slide.began)) + slide.by : this._px;
+    this._took = this._step > 0 ? this._base + px / this._step : this._goal;
   }
 
   /** The day the strip is laid out for. */
@@ -717,8 +716,7 @@ export class GridTrack {
     if (isFirst) {
       this._isPressed = false;
       this._host.touches?.();
-      // A busy page hears of a finger long after it came down, on what was in view then.
-      this._took = this._seenAt(Math.min(ev.timeStamp, performance.now()));
+      this._takes(ev);
       this._catch();
       clearTimeout(this._quiet);
       // A wheel it comes down on leaves them for the day it would have by itself.
@@ -851,8 +849,8 @@ export class GridTrack {
     const by = this._sign * notchOf(area, ev, 'scrollLeft');
     if (by === 0 || Math.abs(by) < Math.abs(ev.shiftKey ? 0 : ev.deltaY)) return;
     ev.preventDefault();
+    if (!this._hand) this._takes(ev);
     this._host.wheels?.();
-    if (!this._hand) this._took = this.seenAt;
     this._catch();
     this._hand = true;
     this._put(this._px + by);
