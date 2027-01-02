@@ -387,6 +387,53 @@ describe('Day Cards on their way to days still to be drawn', () => {
     expect(columns(card).filter((each) => !each.hasAttribute('aria-hidden'))).toHaveLength(3);
   });
 
+  it.each([
+    ['nothing', async () => undefined, 24],
+    ['a tap', async (card: Cards) => new Finger(card).lifts(), 24],
+    [
+      'a finger that only rests on them',
+      async (card: Cards) => {
+        const finger = new Finger(card);
+        await card.settle(400);
+        finger.lifts();
+      },
+      24,
+    ],
+    [
+      'another fast swipe',
+      async (card: Cards) => {
+        const finger = new Finger(card);
+        await finger.goes(70, 3);
+        finger.lifts();
+      },
+      27,
+    ],
+    ['›', async (card: Cards) => press(card, 2), 27],
+  ] as const)(
+    'go on from the day they are for, as the page before it is drawn alone: %s',
+    async (_what, touches, first) => {
+      const card = await cards();
+      const run = card.card._gridRun;
+      const draws = vi.spyOn(card.card, 'requestUpdate').mockImplementation(() => undefined);
+      for (let swipe = 0; swipe < 8; swipe += 1) {
+        const finger = new Finger(card);
+        await finger.goes(70, 3);
+        finger.lifts();
+        await card.settle(2 * FRAME);
+      }
+      // That one draw, and what touches them right after it, before they set off.
+      const put = vi.spyOn(run._track, 'put');
+      draws.mockRestore();
+      card.card.requestUpdate();
+      await card.card.updateComplete;
+      expect(put).toHaveBeenCalledTimes(1);
+      await touches(card);
+      await card.settle(2 * DONE);
+      expect(card.card._pages.pageRequested).toBe(localKey(on(first)));
+      expect(read(card)).toEqual(days(first));
+    },
+  );
+
   it('come to them though their events can’t be loaded', async () => {
     const card = await cards();
     card.card.hass.callApi = () => Promise.reject(new Error('no answer'));

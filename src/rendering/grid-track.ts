@@ -358,10 +358,13 @@ export class GridTrack {
    * Has a day stand first at once.
    *
    * @param day - Its number
+   * @param goal - The day they go on to from there, once what is on the way is drawn
+   * @param isLeft - Whether a hand left them for it, so that what touches them meanwhile sends them on again
    */
-  put(day: number): void {
+  put(day: number, goal = day, isLeft = false): void {
     this._stop();
-    this._goal = day;
+    this._goal = goal;
+    this._waits = isLeft;
     this._settle(day);
   }
 
