@@ -36,6 +36,7 @@ import {
   GRID_BLOCK_FLOOR_PX,
   GRID_BLOCK_GAP_ABOVE,
   GRID_BLOCK_TOP,
+  TODO_MARKER_REACH_PX,
 } from '../src/rendering/grid-block';
 import { cardStyles } from '../src/rendering/styles';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
@@ -579,18 +580,88 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(strips().map(text)).toEqual(['+1', '+1']);
     expect(strips()[0]!.title).toBe('Post');
     expect(strips()[0]!.getAttribute('aria-label')).toBe('+1 more, 1 to-do, Friday, June 19');
-    // One holding only events opens its day too, on a day with timed to-dos: one of those may have
-    // put them there.
+    // One holding only events opens its day too, on a day with to-dos: one of those may have put
+    // them there.
     expect(strips()[1]!.getAttribute('aria-label')).toBe('+1 more, Saturday, June 20');
     expect(mores(card)).toEqual([]);
     strips()[0]!.click();
     await play(card);
     const panel = document.body.querySelector(DAY_PANEL_TAG);
     expect(text(panel?.shadowRoot?.querySelector('.day-panel'))).toContain('Post');
-    // Without timed to-dos a strip stays what it was.
+    // Without to-dos a strip stays what it was.
     lists = { [CHORES]: [], [SHOPPING]: [] };
     await push(card, CHORES, []);
     expect(strips().map((strip) => strip.tagName)).toEqual(['DIV']);
+  });
+
+  it.each([
+    ['a date alone', '2026-06-19'],
+    ['a time before the hours', '2026-06-19T05:00:00Z'],
+  ])('opens the day from its "+N" where its only to-do has %s', async (_what, due) => {
+    unlayOut = layOutGrid();
+    moreEvents = [
+      timed(ANNA, 'Piano', '2026-06-19', '13:00', '14:00'),
+      timed(BEN, 'Choir', '2026-06-19', '13:00', '15:00'),
+    ];
+    lists = { [CHORES]: [pushed('p', 'Post', { due })], [SHOPPING]: [] };
+    const card = await mount({ time_grid: { max_simultaneous_events: 1 } });
+    const strip = $(card, '.grid-event-overflow')!;
+    expect(strip.tagName).toBe('BUTTON');
+    strip.click();
+    await play(card);
+    const panel = document.body.querySelector(DAY_PANEL_TAG);
+    expect(text(panel?.shadowRoot?.querySelector('.day-panel'))).toContain('Piano');
+  });
+
+  it('hands focus from a "+N" that goes to the to-do it counted', async () => {
+    unlayOut = layOutGrid();
+    const post = (due: string) => pushed('p', 'Post', { due });
+    const bins = pushed('q', 'Bins', { due: '2026-06-19T13:00:00Z' });
+    lists = { [CHORES]: [post('2026-06-19T13:00:00Z'), bins], [SHOPPING]: [] };
+    const card = await mount({ time_grid: { max_simultaneous_events: 1 } });
+    $(card, 'button.grid-event-overflow')!.focus();
+    expect(card.shadowRoot!.activeElement).toBe($(card, 'button.grid-event-overflow'));
+    // The one drawn goes to the next day, and the one counted takes its place.
+    await push(card, CHORES, [post('2026-06-20T13:00:00Z'), bins]);
+    expect($(card, '.grid-event-overflow')).toBeNull();
+    const focused = card.shadowRoot!.activeElement;
+    expect(focused?.matches('.todo-grid-marker')).toBe(true);
+    expect(text(focused)).toBe('Bins');
+  });
+
+  it('leaves what starts half an hour later its whole width at the default hour', async () => {
+    // 48 px an hour: the marker's 22 px, the rule over it and its press end on the half hour.
+    setPlaneHeight(720);
+    unlayOut = layOutGrid();
+    moreEvents = [timed(ANNA, 'Piano', '2026-06-19', '09:30', '10:30')];
+    lists = {
+      [CHORES]: [
+        pushed('p', 'Post', { due: '2026-06-19T09:00:00Z' }),
+        pushed('q', 'Bins', { due: '2026-06-19T10:30:00Z' }),
+        pushed('r', 'Cat', { due: '2026-06-19T11:00:00Z' }),
+      ],
+      [SHOPPING]: [],
+    };
+    const card = await mount();
+    expect(shares(card, 2)).toEqual(['Piano 0-100', 'Post 0-100', 'Bins 0-100', 'Cat 0-100']);
+  });
+
+  it.each([
+    { from: '13:23', expected: ['Piano 50-100', 'Post 0-50'] },
+    { from: '13:24', expected: ['Piano 0-100', 'Post 0-100'] },
+  ])('keeps its press off an event from $from', async ({ from, expected }) => {
+    unlayOut = layOutGrid();
+    // At a pixel a minute its box ends at 384 px, under the hour rule and its gap, and it takes a
+    // press to 385; an event from 13:23 starts at 384, one from 13:24 at 385.
+    moreEvents = [timed(ANNA, 'Piano', '2026-06-19', from, '14:30')];
+    lists = { [CHORES]: [pushed('p', 'Post', { due: '2026-06-19T13:00:00Z' })], [SHOPPING]: [] };
+    const card = await mount();
+    expect(shares(card, 2)).toEqual(expected);
+    const press = declarations(todoStyles(css).cssText).find(
+      ({ selectors, property }) =>
+        selectors.includes('.todo-grid-marker::before') && property === 'inset',
+    );
+    expect(press?.value).toBe(`-${TODO_MARKER_REACH_PX}px 0`);
   });
 
   it('gives a marker the height its list’s scale draws it at (backlog item 680)', async () => {

@@ -292,7 +292,7 @@ arrives, takes the renderer's own path, untouched.
   minute (`placeAtMinute`): the same rule-aware clearance, under a block ending at its minute as a
   touching block's, and its top composed as `.grid-event` composes a block's (`grid-block.ts`),
   written on a wrapper in the event blocks' font so a length in `em` resolves as theirs does. On a
-  day with timed to-dos every `+N` strip is a button that opens the Day Panel, since a to-do may have
+  day with to-dos every `+N` strip is a button that opens the Day Panel, since a to-do may have
   put an event there. A to-do outside the drawn hours, and a date-only one the band has no row for, is
   counted in the day's "+N more" in the band (`planGridBand`), which the card draws counting the
   banners it has no row for too (`layoutBand` in `rendering/grid.ts`), on the day's lowest free row

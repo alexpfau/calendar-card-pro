@@ -662,8 +662,8 @@ time_grid:
 
 - Raise it if you routinely have four or five things at once and would rather see them all
   narrow; lower it to keep blocks readable.
-- To-dos with a time count too. On a day that has any, the strip is a button that opens the
-  day's panel, which lists everything.
+- To-dos with a time count too. On a day with to-dos, with a time or without, the strip is a
+  button that opens the day's panel, which lists everything.
 - It counts only events drawn beside each other, so in the default layout an event drawn on
   top of another is never collapsed into the strip.
 - A strip only gathers hidden events that overlap one another. Three separate errands hidden

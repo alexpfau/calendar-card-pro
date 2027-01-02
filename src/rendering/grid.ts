@@ -22,7 +22,12 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Activation from './activation';
 import { type DaySeparator, computeDayBoundaries, resolveSeparator } from './day-separators';
 import { gridBannerAccessibleName, gridEventAccessibleName } from './grid-accessibility';
-import { GRID_BLOCK_FLOOR_PX, GRID_BLOCK_GAP_ABOVE, GRID_BLOCK_TOP } from './grid-block';
+import {
+  GRID_BLOCK_FLOOR_PX,
+  GRID_BLOCK_GAP_ABOVE,
+  GRID_BLOCK_TOP,
+  TODO_MARKER_REACH_PX,
+} from './grid-block';
 import type * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
@@ -33,6 +38,7 @@ import {
   type TodoGridMark,
   type TodoGridMarks,
   type TodoGridSpot,
+  todoLeaves,
   todoLeavesOf,
 } from './todo-seam';
 import { stopCardGesture } from './toolbar';
@@ -1270,8 +1276,8 @@ function gridTimedEventContentParts(
  * @param edges - What lies against its upper and lower edges
  * @param horizontal - Where it sits across the column
  * @param mark - The card language's mark, from `TextDirection.languageMark`
- * @param open - On a day whose to-dos are laid out among its events, its name and what opens the
- *   day's panel: an event or a to-do there may have no other way to it
+ * @param open - On a day with to-dos, its name, its day's key and what opens the day's panel: an
+ *   event or a to-do there may have no other way to it
  * @returns Rendered overflow block
  */
 function renderOverflow(
@@ -1280,7 +1286,11 @@ function renderOverflow(
   edges: Grid.BlockEdges,
   horizontal: BlockHorizontal,
   mark: TextDirection.LanguageMark,
-  open?: { readonly name: string; readonly press: (button: HTMLElement) => void },
+  open?: {
+    readonly name: string;
+    readonly day: string;
+    readonly press: (button: HTMLElement) => void;
+  },
 ): TemplateResult {
   // A bare numeral, deliberately: the strip is often a sliver too narrow for a word, and the card's
   // "+N more" (`moreEvents`) would ellipsize to nothing there. The hidden summaries are on the
@@ -1300,6 +1310,8 @@ function renderOverflow(
       title=${title}
       aria-label=${open.name}
       style=${style}
+      data-todo-day=${open.day}
+      data-todo-focus="strip"
       data-search-ring=${overflow.hidden.some((event) => event._searchRing) ? '' : nothing}
       @pointerdown=${stopCardGesture}
       @click=${(ev: MouseEvent) => {
@@ -1989,7 +2001,7 @@ export function gridDrawsEvent(gridDays: Types.EventsByDay[], config: Types.Conf
  * places, or, for an all-day event, in the band, whose own "+N more" the card hands the ring to
  * where the rows leave the event out. A timed event that only a `+N` strip stands for is drawn
  * nowhere, so there is nothing to ring or to focus, unless the strip opens its day's panel, as on a
- * day with timed to-dos. The blocks are the ones `renderDayBody`
+ * day with to-dos. The blocks are the ones `renderDayBody`
  * draws, from the same layout.
  *
  * @param gridDays - The days grid view renders, after any width-driven reduction, with the pick
@@ -2657,7 +2669,7 @@ interface DayBlocks {
   }>;
   /** The timed to-dos it draws, each where it shares the width with the events. */
   marks: PlacedMark[];
-  /** Whether its strips open the day's panel: on a day with timed to-dos. */
+  /** Whether its strips open the day's panel: on a day with to-dos. */
   opens: boolean;
 }
 
@@ -2712,9 +2724,10 @@ function gridMarks(
 }
 
 /**
- * One day's timed to-dos, each with the minutes its marker takes as drawn. A marker on an hour
- * rule starts below it, and what starts on no rule does not, so each is given the rule's thickness
- * too: what the layout puts under it then never touches it.
+ * One day's timed to-dos, each with the minutes its marker takes as drawn, and as pressed: its
+ * target reaches a pixel past its box (`TODO_MARKER_REACH_PX`), which would take presses meant for
+ * an event there. A marker on an hour rule starts below it, and what starts on no rule does not, so
+ * each is given the rule's thickness too: what the layout puts under it then never touches it.
  *
  * @param marks - Every day's
  * @param column - The day's column
@@ -2723,9 +2736,11 @@ function gridMarks(
 function dayMarks(marks: TodoGridMarks, column: number): DayMarks | undefined {
   const day = marks.days[column];
   if (!day?.length) return undefined;
-  const minutes = (px: number) => (px + marks.rulePx) * marks.minutesPerPx;
+  // Less half a pixel, which no press notices: at the default height a half hour holds a marker to
+  // the pixel, and a fraction more would halve the width of what starts on the next half hour.
+  const minutes = (px: number) => (px + marks.rulePx - 0.5) * marks.minutesPerPx;
   return {
-    marks: day.map((mark) => ({ ...mark, lasts: minutes(mark.height) })),
+    marks: day.map((mark) => ({ ...mark, lasts: minutes(mark.height + TODO_MARKER_REACH_PX) })),
     floorMin: minutes(GRID_BLOCK_FLOOR_PX),
   };
 }
@@ -2783,6 +2798,16 @@ function dayItems(
 }
 
 /**
+ * Whether a day holds to-dos, timed or not, drawn or counted in its "+N more".
+ *
+ * @param day - The day
+ * @returns Whether it does
+ */
+function holdsTodos(day: Types.EventsByDay): boolean {
+  return (todoLeaves(day.todos)?.count(day.todos) ?? 0) > 0;
+}
+
+/**
  * Lay one day's timed events out into the blocks the column draws and the `+N` strips for the
  * ones that do not fit, its timed to-dos among them: each takes its share of the width, as an event
  * as tall as its marker would. What `renderDayBody` draws and `gridDrawsRing` asks about, so a
@@ -2819,7 +2844,7 @@ function layoutDayBlocks(
   // show first, so width is decided by what the reader can see.
   const visible = timed.filter((event) => Grid.intersectsBand(event.startMin, event.endMin, band));
   const cascade = ViewConfig.resolveTimeGridOption(config, 'overlap_layout') === 'cascade';
-  const laid: DayBlocks = { blocks: [], overflowBlocks: [], marks: [], opens: !!todos };
+  const laid: DayBlocks = { blocks: [], overflowBlocks: [], marks: [], opens: holdsTodos(day) };
   const marks: Array<Omit<PlacedMark, 'style'>> = [];
 
   // With lanes, each lane is laid out alone, as though it were the whole day, and then moved
@@ -3108,6 +3133,7 @@ function renderDayBody(
                   opens
                     ? {
                         name: stripName(day, overflow, language, hass),
+                        day: FormatUtils.getLocalDateKey(dayDate),
                         press: (button) => openDay?.(dayDate, button),
                       }
                     : undefined,

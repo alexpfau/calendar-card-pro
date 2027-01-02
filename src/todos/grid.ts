@@ -82,7 +82,10 @@ interface Scale {
 const ASSUMED: Scale = { minutesPerPx: 60 / 48, rulePx: 1, heights: new Map() };
 
 /** The most a pixel reading may differ and be taken for the same. */
-const SAME_PX = 0.5;
+const SAME_PX = 0.05;
+
+/** A Grid title's size until a marker is measured, in pixels: the default, or near it. */
+const ASSUMED_FONT_PX = 13;
 
 /**
  * Where the overdue entry sits in today's header: after its date's line, the weather giving way for
@@ -242,7 +245,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /** A to-do's marker's height, estimated until one at its list's scale is measured. */
   const heightOf = (session: Session, todo: DayTodo): number =>
-    scaleOf(session).heights.get(todo.list.scale) ?? markerHeight(14 * todo.list.scale);
+    scaleOf(session).heights.get(todo.list.scale) ??
+    markerHeight(ASSUMED_FONT_PX * todo.list.scale);
 
   //---------------------------------------------------------------------------
   // DRAWING
@@ -859,13 +863,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     if (changed) session.host.requestUpdate();
   };
 
-  /** Whether two scales lay the markers out alike, to half a pixel over the whole of the hours. */
+  /** Whether two scales lay the markers out alike, a hair's breadth over the hours aside. */
   const sameScale = (was: Scale, now: Scale, hours: number) =>
     Math.abs(was.minutesPerPx / now.minutesPerPx - 1) * hours < SAME_PX &&
     Math.abs(was.rulePx - now.rulePx) < SAME_PX &&
     [...now.heights].every(
       ([scale, height]) =>
-        Math.abs((was.heights.get(scale) ?? markerHeight(14 * scale)) - height) < SAME_PX,
+        Math.abs((was.heights.get(scale) ?? markerHeight(ASSUMED_FONT_PX * scale)) - height) <
+        SAME_PX,
     );
 
   return {
