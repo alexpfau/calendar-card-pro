@@ -587,10 +587,13 @@ export class MonthController {
     const { day, top, read } = this._turnsTo ?? {};
     // Not where another day was chosen since, or none, as for another configuration.
     if (!day || !top || read !== this.monthSelection) return false;
+    const from = this._run.runTop;
     if (!this._days.draws(FormatUtils.getLocalDateKey(day)) || !this._run.turnRun(top))
       return false;
     this._turnsTo = null;
-    this._days.turnTo(FormatUtils.getLocalDateKey(day));
+    // The way the weeks go, which a day read past the page, or weeks browsed away, may lie against.
+    const way = Math.sign(top.getTime() - (from ?? top).getTime());
+    this._days.turnTo(FormatUtils.getLocalDateKey(day), 0, way);
     this._mark(day, day);
     if (!this.monthStartsAtWeek) this._dim(day);
     if (!this._nameTurned()) this._host.requestUpdate();

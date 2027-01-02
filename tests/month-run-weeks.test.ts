@@ -811,6 +811,83 @@ describe('a list that runs on under the weeks', () => {
     expect(card._pages.pageShown).toBe('2026-12-01');
   });
 
+  /** Which way each of what slides goes until the returned function is called: `1` up, `-1` down. */
+  const waysOf = () => {
+    const ways: Array<[name: string, way: number]> = [];
+    const spy = vi.spyOn(Element.prototype, 'animate');
+    return () => {
+      spy.mock.calls.forEach(([frames], at) => {
+        const el = spy.mock.contexts[at] as HTMLElement;
+        const places = (frames as Keyframe[]).map(({ transform }) =>
+          parseFloat(String(transform).slice(11)),
+        );
+        const name = el.dataset.day ?? el.className;
+        const isSheet = el.matches('.month-track-weeks, .month-days-day, .month-gone');
+        if (isSheet) ways.push([name, Math.sign(places[0] - places[places.length - 1])]);
+      });
+      spy.mockRestore();
+      return ways;
+    };
+  };
+  const copies = (card: CardUnderTest) => card.shadowRoot!.querySelectorAll('.month-gone').length;
+
+  it('brings a day from below on the way on, though the list was read past it', async () => {
+    lab.areaPx = 900;
+    const card = await mount({ mode: 'full_month' }, 480, { card_height: '900px' });
+    await turn(card, 'next', 4 * REST);
+    scroll(card, '2027-01-10');
+    await settle(card, 2 * REST);
+    expect(seen(card).slice(1)).toEqual(['2027-01-10', '2026-11-30']);
+    const done = waysOf();
+    await turn(card, 'next', 90);
+    const ways = done();
+    expect(ways.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['month-track-weeks', 'month-gone', '2027-01-01']),
+    );
+    expect(new Set(ways.map(([, way]) => way))).toEqual(new Set([1]));
+    await settle(card, 4 * REST);
+    expect([seen(card)[1], copies(card), ends(card)[0]]).toEqual(['2027-01-01', 0, '2026-12-28']);
+    expect(list(card).scrollTop).toBe(dayOf(card, '2027-01-01').offsetTop);
+    expect(list(card).querySelectorAll('[style*="transform"], [style*="visibility"]')).toHaveLength(
+      0,
+    );
+  });
+
+  it('goes on from there as another press comes', async () => {
+    lab.areaPx = 900;
+    const card = await mount({ mode: 'full_month' }, 480, { card_height: '900px' });
+    await turn(card, 'next', 4 * REST);
+    scroll(card, '2027-01-10');
+    await settle(card, 2 * REST);
+    await turn(card, 'next', 90);
+    expect(copies(card)).toBe(1);
+    await turn(card, 'next', 90);
+    await settle(card, 4 * REST);
+    expect([seen(card)[1], copies(card)]).toEqual(['2027-02-01', 0]);
+    expect(list(card).scrollTop).toBe(dayOf(card, '2027-02-01').offsetTop);
+  });
+
+  it('brings one from above on the way back, as where the weeks of a Day List were browsed away', async () => {
+    const card = await mount();
+    const track = $(card, '.month-track');
+    for (let weeks = 0; weeks < 17; weeks += 1) {
+      track.scrollTop += 100;
+      track.dispatchEvent(new Event('scroll'));
+      await settle(card, 16);
+    }
+    await settle(card, 2 * REST);
+    expect(seen(card).slice(0, 2)).toEqual(['March 2027', '']);
+    const done = waysOf();
+    await turn(card, 'previous', 90);
+    const ways = done();
+    expect(ways.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['month-track-weeks', 'month-gone', '2027-02-01']),
+    );
+    expect(new Set(ways.map(([, way]) => way))).toEqual(new Set([-1]));
+    await settle(card, 4 * REST);
+    expect([...seen(card).slice(0, 2), copies(card)]).toEqual(['February 2027', '2027-02-01', 0]);
+  });
+
   it('turns it by its page where less motion is asked for', async () => {
     lab.areaPx = 900;
     const card = await mount({ mode: 'full_month' }, 480, { card_height: '900px' });
