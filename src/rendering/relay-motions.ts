@@ -1,7 +1,5 @@
 /** The effects a relay plays (`relay.ts`), each on one property of one element, all on one clock. */
 
-import { dropAnchors, giveAnchors } from '../utils/moving';
-
 export type Property = 'transform' | 'opacity';
 
 /** How long a move takes that waits for nothing, in milliseconds. */
@@ -127,7 +125,6 @@ export class Motions {
     const animation = el.animate(frames, { duration: lasts + stays, fill: 'both' });
     animation.finished?.catch(() => undefined);
     const own = this._effects.get(el) ?? {};
-    if (!this._effects.has(el)) dropAnchors(el);
     own[property]?.cancel();
     this._ways.set(animation, way);
     this._effects.set(el, { ...own, [property]: animation });
@@ -169,12 +166,11 @@ export class Motions {
     const { transform, opacity } = this._effects.get(el) ?? {};
     transform?.cancel();
     opacity?.cancel();
-    if (this._effects.delete(el)) giveAnchors(el);
+    this._effects.delete(el);
   }
 
   cancel(): void {
     for (const animation of this.all) animation.cancel();
-    for (const el of this._effects.keys()) giveAnchors(el);
     this._effects.clear();
   }
 }

@@ -8,9 +8,20 @@
 /** What the to-dos' stylesheet names its anchors by in place of their own names. */
 const ANCHOR = '--calendar-card-moving-anchor';
 
-/** Takes the anchors out of something about to move. */
-export function dropAnchors(el: HTMLElement): void {
-  if ((el.shadowRoot ?? el).querySelector('.todo-cell')) el.style.setProperty(ANCHOR, 'none');
+/** The last motion of what goes without its anchors. */
+const latest = new WeakMap<HTMLElement, Animation>();
+
+/**
+ * Takes the anchors out of something about to move. WebKit looks for them as the motion starts, and where the
+ * last layout has them: that is to be read, or a frame shown, in between.
+ *
+ * @param el - What moves
+ * @returns Whether there were any
+ */
+export function dropAnchors(el: HTMLElement): boolean {
+  const holds = (el.shadowRoot ?? el).querySelector('.todo-cell') !== null;
+  if (holds) el.style.setProperty(ANCHOR, 'none');
+  return holds;
 }
 
 /** Gives them back once it stands. */
@@ -20,15 +31,20 @@ export function giveAnchors(el: HTMLElement): void {
   if (!el.getAttribute('style')) el.removeAttribute('style');
 }
 
-const latest = new WeakMap<HTMLElement, Animation>();
-
-/** Has something go without anchors for as long as a motion plays, or the one that takes over from it. */
-export function movesBy(el: HTMLElement, motion: Animation): void {
-  if (!motion.finished) return;
-  dropAnchors(el);
+/**
+ * Moves something without its anchors for as long as that takes, or what takes over from it.
+ *
+ * @param el - What moves
+ * @param play - Starts the motion
+ */
+export function movesWithout(el: HTMLElement, play: () => Animation): Animation {
+  if (dropAnchors(el)) void el.offsetHeight;
+  const motion = play();
   latest.set(el, motion);
   const stands = (): void => {
     if (latest.get(el) === motion) giveAnchors(el);
   };
-  motion.finished.then(stands, stands);
+  if (motion.finished) motion.finished.then(stands, stands);
+  else stands();
+  return motion;
 }

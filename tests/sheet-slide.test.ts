@@ -8,9 +8,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { Motions, fades, paced } from '../src/rendering/relay-motions';
 import { SheetSlide } from '../src/rendering/sheet-slide';
-import { movesBy } from '../src/utils/moving';
+import { movesWithout } from '../src/utils/moving';
 
 const SWITCH = '--calendar-card-moving-anchor';
 
@@ -38,20 +37,20 @@ const MOVERS: Readonly<Record<string, string>> = {
   'rendering/grid-track.ts': 'Grid, which has no day line',
   'rendering/hours-shift.ts': 'Grid, which has no day line',
   'rendering/menu.ts': 'a menu',
-  'rendering/month-track.ts': 'movesBy',
+  'rendering/month-track.ts': 'movesWithout',
   'rendering/notice.ts': 'a message',
   'rendering/overlay.ts': 'full size, which opens once it is drawn',
   'rendering/popover-shell.ts': 'the Day Panel, which opens once it is drawn',
-  'rendering/relay-motions.ts': 'dropAnchors',
+  'rendering/relay-motions.ts': 'a view that gives way, which keeps moving with them in it',
   'rendering/relay.ts': 'a veil, which goes nowhere',
   'rendering/sheet-slide.ts': 'dropAnchors',
-  'rendering/swipe-controller.ts': 'movesBy',
+  'rendering/swipe-controller.ts': 'movesWithout',
   'rendering/tile-trace.ts': 'a day’s tile',
   'rendering/toolbar.ts': 'the toolbar’s title',
   'todos/add-row.ts': 'a row that is written in',
   'todos/motion.ts': 'the rows themselves',
   'todos/slide.ts': 'the to-dos’ own lists, which have no day line',
-  'utils/switch-motion.ts': 'movesBy',
+  'utils/switch-motion.ts': 'movesWithout',
 };
 
 describe('anchors in what slides', () => {
@@ -72,7 +71,7 @@ describe('anchors in what slides', () => {
     });
     expect(moving.map(([file]) => file).sort()).toEqual(Object.keys(MOVERS).sort());
     for (const [file, text] of moving) {
-      const [name] = /^(movesBy|dropAnchors)$/.exec(MOVERS[file]) ?? [];
+      const [name] = /^(movesWithout|dropAnchors)$/.exec(MOVERS[file]) ?? [];
       if (name) expect(text, file).toContain(`${name}(`);
     }
   });
@@ -107,7 +106,11 @@ describe('anchors in what slides', () => {
     const play = () => {
       let [ends, stops]: Array<() => void> = [];
       const finished = new Promise<void>((resolve, reject) => ([ends, stops] = [resolve, reject]));
-      movesBy(el, { finished } as unknown as Animation);
+      // Laid out without them before it starts, or WebKit takes them for there.
+      movesWithout(el, () => {
+        expect(el.style.getPropertyValue(SWITCH)).toBe('none');
+        return { finished } as unknown as Animation;
+      });
       return { ends: ends!, stops: stops! };
     };
     const [first, last] = [play(), play()];
@@ -117,20 +120,5 @@ describe('anchors in what slides', () => {
     last.ends();
     await new Promise((resolve) => setTimeout(resolve));
     expect(el.hasAttribute('style')).toBe(false);
-  });
-
-  it('are gone while a view gives way to another', () => {
-    const [one, other] = [day(TODO), day(TODO)];
-    for (const el of [one, other]) el.animate = () => ({ cancel: () => undefined }) as Animation;
-    const motions = new Motions();
-    for (const el of [one, other]) {
-      motions.play(el, 'transform', { at: () => 'none' }, paced(100));
-      motions.play(el, 'opacity', fades(1, 0), paced(100));
-      expect(el.style.getPropertyValue(SWITCH)).toBe('none');
-    }
-    motions.drop(one);
-    expect([one, other].map((el) => el.hasAttribute('style'))).toEqual([false, true]);
-    motions.cancel();
-    expect(other.hasAttribute('style')).toBe(false);
   });
 });

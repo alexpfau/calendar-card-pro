@@ -1,4 +1,4 @@
-import { movesBy } from './moving';
+import { movesWithout } from './moving';
 import { TIMING, UI } from '../config/constants';
 
 export type SwitchSide = -1 | 1;
@@ -73,9 +73,10 @@ function begin(
   options: KeyframeAnimationOptions,
 ): Animation {
   // WebKit can paint a frame a moment before the start, which would show the view at rest.
-  const motion = element.animate(frames, { ...options, fill: 'backwards' });
+  const motion = movesWithout(element, () =>
+    element.animate(frames, { ...options, fill: 'backwards' }),
+  );
   motion.finished?.catch(() => undefined);
-  movesBy(element, motion);
   fromFirstFrame(motion);
   for (const running of element.getAnimations?.() ?? []) {
     if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();

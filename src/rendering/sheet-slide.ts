@@ -81,8 +81,10 @@ export class SheetSlide {
     // Its layer is painted where it is before anything moves, or the first of the way would go unseen.
     el.style.transform = this._at(part, this._gone(0));
     el.style.willChange = 'transform';
-    dropAnchors(el);
-    if (this._legs.length > 0) this._play(el, part);
+    const hadAnchors = dropAnchors(el);
+    if (this._legs.length === 0) return;
+    if (hadAnchors) void el.offsetHeight;
+    this._play(el, part);
   }
 
   /** Has something go along no longer. */
