@@ -149,9 +149,8 @@ export const slid = async (config: object = {}, events: ReadonlyArray<HourEvent>
 export function slidCards(): void {
   withMotions();
   beforeEach(() => {
-    // Begun there rather than set to it: frames come every 16 ms from the clock's start, and by the real time
-    // they would fall elsewhere in each run.
-    vi.useFakeTimers({ now: on(0, 12) });
+    vi.useFakeTimers();
+    vi.setSystemTime(on(0, 12));
   });
 
   afterEach(() => {
