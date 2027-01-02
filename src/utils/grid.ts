@@ -732,12 +732,14 @@ function shareRegion(
  * @param maxLanes - Most lanes a cluster may use; values below 1 are treated as 1
  * @param stripPct - The `+N` strip's preferred width, as a percentage of the day column;
  *   the default leaves it as wide as its bounds allow
+ * @param leftOut - Items that take no lane and are counted in their run's block
  * @returns Placed events and any overflow blocks
  */
 export function layoutLanes<T extends LaneInput>(
   events: T[],
   maxLanes: number,
   stripPct = Infinity,
+  leftOut?: ReadonlySet<T>,
 ): LaneLayout<T> {
   const cap = Number.isFinite(maxLanes) ? Math.max(1, Math.floor(maxLanes)) : 1;
 
@@ -768,7 +770,7 @@ export function layoutLanes<T extends LaneInput>(
   const overflows: LaneOverflow<T>[] = [];
 
   for (const members of clusters) {
-    const assigned = assignLanes(members, cap);
+    const assigned = assignLanes(members, cap, leftOut);
     const needed = assigned.reduce((max, entry) => Math.max(max, entry.laneIndex + 1), 0);
     const { share, overflowStart } = shareRegion(0, 100, needed, cap, stripPct);
     const lane = (laneIndex: number) => ({
@@ -821,15 +823,19 @@ export function layoutLanes<T extends LaneInput>(
  *
  * @param members - Cluster members, already in start order
  * @param cap - Number of visible lanes to track
+ * @param leftOut - Members given none of them
  * @returns Each member with the lane it was given
  */
 function assignLanes<T extends LaneInput>(
   members: T[],
   cap: number,
+  leftOut?: ReadonlySet<T>,
 ): Array<{ event: T; laneIndex: number }> {
   const laneReleases: LaneRelease[] = [];
 
   return members.map((event) => {
+    if (leftOut?.has(event)) return { event, laneIndex: cap };
+
     let laneIndex = laneReleases.findIndex((release) => isFreeAt(release, event.startMin));
 
     if (laneIndex < 0) {
@@ -904,6 +910,9 @@ export interface CascadeOptions<T extends LaneInput = LaneInput> {
    * {@link overflowStripWidth}. Omitted, it is as wide as its bounds allow.
    */
   stripPct?: number;
+
+  /** Items that take no lane and are counted in the strip of the group they would be drawn in. */
+  leftOut?: ReadonlySet<T>;
 }
 
 /** An event with cascaded geometry: percentages of the day column, minutes of the day. */
@@ -1157,6 +1166,10 @@ function runCascade<T extends LaneInput>(
 
     if (lane < 0) {
       lane = cluster.laneReleases.length;
+    }
+
+    if (options.leftOut?.has(event)) {
+      lane = cap;
     }
 
     if (lane < cap) {
