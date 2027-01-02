@@ -984,6 +984,9 @@ export class MonthDays {
       this._gone = true;
       return;
     }
+    // A list that got shorter is moved up by the browser, or to its start by having been hidden, which
+    // is no reading. Asked before the days are measured, which may make it longer again.
+    const cut = this._isCut(box);
     this._leave(box);
     const before = this._laid;
     const { days, tops, bodies } = this._measure(box);
@@ -991,9 +994,6 @@ export class MonthDays {
     if (index < 0) return;
     const moved = stood !== null && !this._touched && Math.abs(box.scrollTop - stood) >= 1;
     const at = moved ? stood : box.scrollTop;
-    // A list that got shorter is moved up by the browser, or to its start by having been hidden, which
-    // is no reading.
-    const cut = this._isCut(box);
     if (!cut && !moved) this._hearLater(at);
     this._gone = false;
     // The day itself stays, whatever rule comes to stand over it.
