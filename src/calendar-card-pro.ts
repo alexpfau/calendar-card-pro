@@ -7463,11 +7463,16 @@ class CalendarCardPro extends LitElement {
    * it had left, and would fire late by the length of the sleep; the render on waking is the
    * moment to correct it. A render also redraws everything this repaints, so a minute tick
    * pushed back by renders in between loses nothing.
+   *
+   * @param isPutOff - Whether the card lets the minutes pass until it draws, and waits for midnight alone
    */
-  private _syncClockTimer(): void {
+  private _syncClockTimer(isPutOff = false): void {
+    const now = Date.now();
     const next =
       this.isConnected && document.visibilityState !== 'hidden'
-        ? this._nextClockRepaint(Date.now())
+        ? isPutOff
+          ? this._midnightAfter(now)
+          : this._nextClockRepaint(now)
         : null;
 
     if (next === null) {
@@ -7475,10 +7480,6 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
-    this._setClockTimer(next);
-  }
-
-  private _setClockTimer(next: number): void {
     this._stopClockTimer();
     this._clockTimerAt = next;
     this._clockTimerDay = FormatUtils.getLocalDateKey(new Date());
@@ -7611,9 +7612,7 @@ class CalendarCardPro extends LitElement {
     this._clockTimerAt = null;
     const isNewDay = this._clockTimerDay !== FormatUtils.getLocalDateKey(new Date());
     if (isNewDay) this._whenSettled(this._repaintForTime);
-    else if (this._passTime(this._repaintForTime)) {
-      this._setClockTimer(this._midnightAfter(Date.now()));
-    }
+    else if (this._passTime(this._repaintForTime)) this._syncClockTimer(true);
   }
 
   private readonly _repaintForTime = (): void => this._repaintInPlace();
