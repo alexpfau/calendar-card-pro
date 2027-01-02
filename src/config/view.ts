@@ -73,6 +73,8 @@ export const COLUMN_OVERRIDE_KEYS = [
   // long as the longest view the card can show, so switching still never refetches; see
   // `loadedDaysToShow`.
   'days_to_show',
+  // Whether a view goes on past those days; Grid's hours go by it too.
+  'scroll',
   'show_empty_days',
   // Read beside `show_empty_days`, and inert whenever that resolves on, so each view has to
   // be able to answer it for itself: column and grid ship empty days on, list ships them off.
@@ -234,7 +236,6 @@ export const TIME_GRID_OVERRIDE_KEYS = [
   'multiday_banners',
   // How narrow a day's slice may be. Columns' lanes are rows, which no width decides.
   'min_lane_width',
-  'scroll',
 ] as const;
 
 /** Grid-only options — the ones describing the time axis and responsive density. */
@@ -290,7 +291,6 @@ export const LIST_OVERRIDE_KEYS = [
   'compact_card_max_height',
   'event_order',
   'skip_first_events',
-  'scroll',
   'date_vertical_alignment',
   'today_indicator_position',
   'month_separator_label',
@@ -472,7 +472,6 @@ function withoutKeys<K extends string, E extends string>(
 export const MONTH_OVERRIDE_KEYS = [
   ...withoutKeys(COLUMN_OVERRIDE_KEYS, MONTH_IGNORED_SHARED_KEYS),
   'multiday_banners',
-  'scroll',
 ] as const;
 
 /**
@@ -621,7 +620,6 @@ export const VIEWS_WITH_WIDTH_FALLBACK: ReadonlySet<Types.EffectiveView> =
 const SCOPE_LIST = new Set<Types.EffectiveView>(['list']);
 const SCOPE_LIST_COLUMN = new Set<Types.EffectiveView>(['list', 'column']);
 const SCOPE_LIST_GRID = new Set<Types.EffectiveView>(['list', 'grid']);
-const SCOPE_NOT_COLUMN = new Set<Types.EffectiveView>(['list', 'grid', 'month']);
 const SCOPE_GRID_MONTH = new Set<Types.EffectiveView>(['grid', 'month']);
 const SCOPE_NOT_MONTH = new Set<Types.EffectiveView>(['list', 'column', 'grid']);
 const SCOPE_NOT_GRID = new Set<Types.EffectiveView>(['list', 'column', 'month']);
@@ -658,10 +656,6 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   // A column or grid shows its days whatever their events, so a skip would leave holes rather
   // than continue a list.
   skip_first_events: SCOPE_LIST,
-  // Day Cards stand their days side by side, and turn to the next ones. So does Grid, whose hours go by
-  // it (`wholeDay`). Year's Planner reads it too, from the lines as they are written
-  // (`config/v8/runtime.ts` › `yearOptions`).
-  scroll: SCOPE_NOT_COLUMN,
   // A column's or grid's month rule is a vertical line in the gutter between two days, which
   // has no room for words, and the Month layout draws no month separator at all.
   month_separator_label: SCOPE_LIST,
@@ -920,6 +914,9 @@ export function scrollsOn(config: Types.Config, view: Types.EffectiveView): bool
     scrolling(resolveEffectiveConfig(config, view).scroll) !== 'off'
   );
 }
+
+/** Whether a view's days go on only in a height they are given: all do but Day Cards, which go on sideways. */
+export const scrollsInHeight = (view: Types.EffectiveView): boolean => view !== 'column';
 
 /**
  * Whether what List draws depends on the day its page starts with: it lists the latest day first,

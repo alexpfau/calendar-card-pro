@@ -167,7 +167,8 @@ agenda:
   time. Month Columns and Dates don't use it.
 - **[Grid](/features/grid-view#choosing-the-hours-the-card-shows)** scrolls through the hours of its days, from midnight to
   midnight; `off` shows those from `start_time` to `end_time` alone. ‹ and › turn to the next days either way.
-- **Day Cards** don't use it: their days stand side by side, and ‹ and › turn to the next.
+- **[Day Cards](/features/column-view#swiping-through-the-days)** go on sideways, with a height or without. They follow your
+  finger from day to day; `off` turns page by page.
 
 :::
 

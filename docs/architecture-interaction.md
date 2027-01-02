@@ -71,13 +71,13 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   container whose days fit counts as resting at both edges. A contact that starts away from an
   edge, or while it is bouncing past one, cannot page. Over one day whose lanes scroll nothing pages
   from the lanes at all (`SwipeController.swipesFrom`): the day's date, a band its lanes share and the
-  card's heading do, under `swipe-head`. Days of Grid that slide follow a finger by themselves (`GridTrack`), so there the pager has
-  the heading alone (`SwipeController.headSwipeAvailable`), and a swipe over it leads where an arrow does. The swipe's motion runs through the Web
-  Animations API, so the grid's structure observers see nothing.
-- **Only Day Cards and Grid follow a finger sideways.** Everything else turns as its arrows do
-  (`SwipeController.turnsAlone`), most of it [up and down](/architecture-toolbar#month-paging), so nothing of it is
+  card's heading do, under `swipe-head`. Days of Grid and Day Cards that slide follow a finger by themselves (`GridTrack`), so there the pager has
+  the heading alone (`SwipeController.headSwipeAvailable`), and a swipe over it leads where an arrow does. What
+  arrives runs through the Web Animations API, so the grid's structure observers see nothing.
+- **Only days that slide follow a finger sideways,** Grid's and Day Cards'. Everything else turns as its arrows do
+  (`SwipeHost.turnByArrow`), most of it [up and down](/architecture-toolbar#month-paging), so nothing of it is
   the finger's to take along. A clear flick, `UI.SWIPE_MIN_DISTANCE` within `TIMING.FLICK`, turns it at once, a slower one as
-  it lifts, until which it may be taken back, and a touch turns once (`SwipeController._flicks`). One that goes up or
+  it lifts, until which it may be taken back, and a touch turns once (`SwipeController.flicks`). One that goes up or
   down first is the scroll's for the rest of the touch.
 - **What a finger came down on goes dark once it is a stroke.** A browser keeps `:active` for as long as the finger is
   down, and no script ends it, so an event would stay lit through the page it turns. Once the finger has moved
@@ -235,14 +235,12 @@ popover to open at.
 
 ### Motion Ownership
 
-`SwipeController` owns one `MotionOwner` per card. A swipe, a page or a change of view takes a
-ticket before it paints, and whatever begins next ends the one before with all it holds.
-Timers and effect completions act only on their own ticket. A swipe's ticket clears its body's offset
-when another motion takes over. Days and weeks that slide are on tracks of their own (`GridTrack`).
+`SwipeController` plays one arrival at a time, a page's or a change of view's, and whatever begins next
+ends the one before (`SwipeController.stopMotion`). Days and weeks that slide are on tracks of their own (`GridTrack`).
 
 A view and the day or the month opened under it give way to one another by the
-[relay](/architecture-rendering#an-opened-day), which has no ticket: it ends whatever the owner holds as it
-begins (`SwipeController.retire`), and moves other elements than a page or a swipe does.
+[relay](/architecture-rendering#an-opened-day), which ends an arrival as it begins
+(`SwipeController.retire`), and moves other elements than a page or a swipe does.
 
 ## ↩️ An Opened Day & the Browser's Back
 

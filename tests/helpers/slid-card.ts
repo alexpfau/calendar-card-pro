@@ -149,8 +149,8 @@ export const slid = async (config: object = {}, events: ReadonlyArray<HourEvent>
 export function slidCards(): void {
   withMotions();
   beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(on(0, 12));
+    // Begun there: one set back to it from today gives each frame up to 31 ms after it is asked for, not 16.
+    vi.useFakeTimers({ now: on(0, 12) });
   });
 
   afterEach(() => {

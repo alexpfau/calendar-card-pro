@@ -1580,7 +1580,6 @@
   "scope.column_grid_list_only.days_to_show": "Vzťahuje sa na každé rozloženie okrem mesiaca, ktorý vždy zobrazuje šesť celých týždňov.",
   "scope.column_grid_list_only.show_empty_days": "Vzťahuje sa na každé rozloženie okrem mesiaca, ktorý vždy kreslí každý deň svojich týždňov.",
   "scope.grid_month_only": "Vzťahuje sa na rozloženie časovej mriežky a mesiaca.",
-  "scope.grid_list_month_only": "Vzťahuje sa na každé rozloženie okrem Kariet dní.",
   "scope.month_year_only": "Vzťahuje sa na rozloženie mesiaca a roka.",
   "scope.grid_list_only": "Vzťahuje sa na rozloženie zoznamu a časovej mriežky.",
   "scope.list_only": "Platí pre rozloženie zoznamu, ktoré táto karta používa aj na úzkych obrazovkách.",

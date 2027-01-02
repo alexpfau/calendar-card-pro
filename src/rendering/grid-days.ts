@@ -21,6 +21,7 @@ const LOAD_DAYS = 14;
 export interface GridDaysHost extends MonthsHeldHost, LoadsHost {
   /** The days the card's own page is loaded with, and its events; null before any load. */
   loadedPage(): LoadedDays | null;
+  effectiveView(): Types.EffectiveView;
   /** The first day the card opens on. */
   homeWindowStart(now: Date): Date;
 }
@@ -126,6 +127,7 @@ export class GridDays {
     config: Types.Config,
     now: Date,
   ): Types.EventsByDay[] {
+    const view = this._host.effectiveView() === 'column' ? 'column' : 'grid';
     const list = (from: Date, days: number, past: boolean): Types.EventsByDay[] => {
       if (days <= 0) return [];
       const own = { days_to_show: days, ...(past && { show_past_events: true }) };
@@ -136,11 +138,13 @@ export class GridDays {
           ...own,
           start_date: getLocalDateKey(from),
           // Its block goes before the top level once more as the events are grouped.
-          time_grid: { ...config.time_grid, ...own },
+          ...(view === 'grid'
+            ? { time_grid: { ...config.time_grid, ...own } }
+            : { column: { ...config.column, ...own } }),
         },
         true,
         this._host.effectiveLanguage(),
-        'grid',
+        view,
         this._host.hass(),
       );
     };

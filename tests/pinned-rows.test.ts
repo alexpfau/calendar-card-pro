@@ -452,3 +452,35 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     expect(area.style.scrollPadding).toBe('0px 52px 0px 44px');
   });
 });
+
+describe('a card inside another’s events area', () => {
+  // What is pinned over the outer one's events covers nothing of the inner one's. A property comes
+  // down through a card to all it holds, so each unsets it on its host and writes it again on its own
+  // area. happy-dom passes none down; the margins themselves were measured in Chromium and WebKit.
+  it('takes no pinned height from it, and keeps the one it writes itself', async () => {
+    const outer = await mount({ card_max_height: '260px' });
+    const inner = await mount({ card_max_height: '260px' });
+    areaOf(outer).append(inner);
+    await vi.waitFor(() => expect($(inner, '.grid-banner')).not.toBeNull());
+    const pin = (card: Card, headPx: number) => {
+      const head = $(card, '.grid-head');
+      const sizes: Array<[Element, number]> = [
+        [head, headPx],
+        [$(card, '.grid-allday-row'), headPx + 24],
+      ];
+      heights(sizes);
+      area(card, 300, 900);
+      pinObserver(card, head).fire();
+    };
+    pin(outer, 75);
+    expect(margin(outer)).toBe('99px');
+    expect(margin(inner)).toBe('');
+    const height = (element: Element) =>
+      getComputedStyle(element).getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY);
+    // Unset rather than 0, as Year's dates fall back to another height.
+    expect(height(inner)).toBe('initial');
+    pin(inner, 40);
+    expect(height(areaOf(inner))).toBe('64px');
+    expect(margin(outer)).toBe('99px');
+  });
+});

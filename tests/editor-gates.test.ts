@@ -165,10 +165,10 @@ const GRID_ONLY = [
 const LIST_AND_GRID = ['layout:min_lane_width'];
 
 /**
- * Whether the days go on after the last, in List and Month, and so All Layouts too. Grid's is a field
- * of its own, among its hours.
+ * Whether the days go on after the last, in List, Day Cards and Month, and so All Layouts too. Grid's is
+ * a field of its own, among its hours.
  */
-const LIST_AND_MONTH = ['layout:scroll'];
+const NOT_BESIDE_HOURS = ['layout:scroll'];
 
 /**
  * The line between two lanes, which List's columns and Columns' rows have and Grid's slices do
@@ -371,7 +371,6 @@ const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<Fie
     ...MONTH_ONLY,
     ...MONTH_AND_YEAR,
     ...LIST_AND_GRID,
-    ...LIST_AND_MONTH,
   ],
   grid: [
     ...AGENDA_ONLY,
@@ -381,7 +380,7 @@ const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<Fie
     ...MONTH_AND_YEAR,
     ...NOT_IN_GRID,
     ...LIST_AND_COLUMN_LANES,
-    ...LIST_AND_MONTH,
+    ...NOT_BESIDE_HOURS,
   ],
   month: [
     ...AGENDA_ONLY,
@@ -1130,10 +1129,11 @@ describe('the universe', () => {
     // Then when Grid goes on to the next day, and its time (1029).
     // Then the three that said whether List and Month scroll on became one, which Layout Defaults
     // has too, and Month's list under it went into it (1022).
+    // Then Day Cards gained After These Days, as they go on sideways (backlog item 1137).
     expect(sizes).toEqual({
       shared: { card: 208, calendar: 40 },
       list: { card: 245, calendar: 40 },
-      column: { card: 232, calendar: 39 },
+      column: { card: 233, calendar: 39 },
       grid: { card: 233, calendar: 38 },
       month: { card: 173, calendar: 34 },
     });

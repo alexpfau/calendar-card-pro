@@ -1577,7 +1577,6 @@
   "scope.column_grid_list_only.days_to_show": "Si applica a ogni layout tranne il mese, che mostra sempre sei settimane intere.",
   "scope.column_grid_list_only.show_empty_days": "Si applica a ogni layout tranne il mese, che disegna sempre ogni giorno delle sue settimane.",
   "scope.grid_month_only": "Si applica ai layout griglia oraria e mese.",
-  "scope.grid_list_month_only": "Si applica a ogni layout tranne Schede giornaliere.",
   "scope.month_year_only": "Si applica ai layout mese e anno.",
   "scope.grid_list_only": "Si applica ai layout lista e griglia oraria.",
   "scope.list_only": "Vale per il layout a lista, che questa scheda usa anche sugli schermi stretti.",

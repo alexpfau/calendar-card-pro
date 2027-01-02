@@ -766,7 +766,6 @@ export class PagesController {
     this._host.setSwipeArrival({
       page: this.pageRequested,
       from: way > 0 !== (!down && this._host.cardRightToLeft()) ? 1 : -1,
-      step: true,
       down,
     });
   }

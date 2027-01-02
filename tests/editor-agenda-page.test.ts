@@ -449,7 +449,7 @@ describe('whether the days scroll on', () => {
   const SCROLL = 'layout:scroll' as FieldId;
   const ROW = '[data-setting="layout:scroll"]';
 
-  it('is one setting, for all of Agenda or a mode of it, and none of Day Cards’', async () => {
+  it('is one setting, for all of Agenda or a mode of it, and asks no height of Day Cards', async () => {
     const editor = await topic(card({}), 'opening');
     expect(text($(editor, ROW))).toMatch(
       /^After These Days ?Scroll on, where the card has a height/,
@@ -463,7 +463,16 @@ describe('whether the days scroll on', () => {
     await changeField(editor, SCROLL, 'auto');
     expect(lastConfig(editor)?.agenda).toEqual({ scroll: 'off', summary: { scroll: 'auto' } });
     await press(editor, 'mode:day_cards');
-    expect($(editor, ROW)).toBeNull();
+    expect(text($(editor, ROW))).toContain('Stop there');
+    await changeField(editor, SCROLL, 'auto');
+    const { schema } = formOf(editor, SCROLL) as unknown as {
+      schema: Array<{ selector: { select: { options: Array<{ label: string }> } } }>;
+    };
+    expect(schema[0].selector.select.options.map(({ label }) => label)).toEqual([
+      'Scroll on',
+      'Stop there',
+    ]);
+    expect(lastConfig(editor)?.agenda).toMatchObject({ day_cards: { scroll: 'auto' } });
   });
 
   it('is Column List’s from List, where it has none of its own', async () => {

@@ -5,6 +5,7 @@ import { FROZEN_NOW, buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
+import type { GridStrip } from '../src/rendering/grid';
 import * as EventUtils from '../src/utils/events';
 
 /**
@@ -65,6 +66,7 @@ const INSIDE_ONE_WEEK: Types.CalendarEventData[] = [
 function renderColumns(
   events: Types.CalendarEventData[],
   overrides: Partial<Types.Config> = {},
+  strip?: GridStrip,
 ): HTMLElement {
   // Resolve the `column:` block first, exactly as `calendar-card-pro.ts` does before
   // it calls either of these — grouping and rendering both take the effective config,
@@ -75,7 +77,8 @@ function renderColumns(
   );
   const days = EventUtils.groupEventsByDay(events, config, false, 'en', 'column');
   const container = document.createElement('div');
-  litRender(Column.renderColumnGroupedEvents(days, config, 'en'), container);
+  const slid = [undefined, undefined, false, undefined, [], 0, 0, false, strip] as const;
+  litRender(Column.renderColumnGroupedEvents(days, config, 'en', ...slid), container);
   return container;
 }
 
@@ -158,6 +161,60 @@ describe('column view week numbers', () => {
     const pill = container.querySelector('.column-week-number .week-number');
 
     expect(pill).not.toBeNull();
+  });
+
+  it.each([
+    ['', {}, ['25', '26']],
+    [', but for a first one told to have none', { show_current_week_number: false }, ['26']],
+  ])(
+    'numbers the week of the first day in view where days are drawn before it%s',
+    (_but, own, shown) => {
+      // Thursday is the first in view: what is before it says nothing of a week it may not start.
+      const strip = {
+        isRtl: false,
+        from: 2,
+        columns: 12,
+        first: 1,
+        inView: 2,
+        dayPx: 100,
+        gapPx: 10,
+        widthPx: 210,
+        axisPx: 0,
+        startPx: -330,
+        rows: { now: 0, most: 0, comes: false },
+        says: [],
+        keys: [],
+      };
+      const config = { show_week_numbers: 'iso' as const, days_to_show: 6, ...own };
+      const container = renderColumns(ACROSS_A_WEEK, config, strip);
+      expect(visibleWeekNumbers(container).filter(Boolean)).toEqual(shown);
+    },
+  );
+
+  it('says nothing over a second row that begins within a week', () => {
+    const config = ViewConfig.resolveEffectiveConfig(
+      buildConfig({ days_to_show: 4, show_week_numbers: 'iso' }),
+      'column',
+    );
+    const days = EventUtils.groupEventsByDay(ACROSS_A_WEEK, config, false, 'en', 'column');
+    const container = document.createElement('div');
+    litRender(
+      Column.renderColumnGroupedEvents(
+        days,
+        config,
+        'en',
+        undefined,
+        undefined,
+        false,
+        undefined,
+        [],
+        0,
+        2,
+      ),
+      container,
+    );
+    expect(container.querySelectorAll('.column-grid')).toHaveLength(2);
+    expect(visibleWeekNumbers(container).filter(Boolean)).toEqual(['25']);
   });
 
   it('suppresses only the first column when show_current_week_number is false', () => {
