@@ -579,6 +579,7 @@ export interface ReadableWidths<T = LaneInput> {
  * @param cap - Resolved lane cap
  * @param stripPct - The strip's preferred width; see {@link overflowStripWidth}
  * @param readable - What is needed to read a block and the strip, once measured
+ * @param leftOut - Members that go into the strip whatever fits
  * @returns The group's own cap
  */
 function readableLanes<T extends LaneInput>(
@@ -588,10 +589,11 @@ function readableLanes<T extends LaneInput>(
   cap: number,
   stripPct: number,
   readable: ReadableWidths<T> | undefined,
+  leftOut?: ReadonlySet<T>,
 ): number {
   if (!readable || needed < 2) return cap;
   for (let lanes = Math.min(needed, cap); lanes > 0; lanes--) {
-    const assigned = assignLanes(members, lanes);
+    const assigned = assignLanes(members, lanes, leftOut);
     const hidden = assigned.filter(({ laneIndex }) => laneIndex >= lanes);
     const { share } = shareRegion(
       0,
@@ -702,6 +704,7 @@ function shareRegion(
  * @param stripPct - The `+N` strip's preferred width, as a percentage of the day column;
  *   the default leaves it as wide as its bounds allow
  * @param readable - What a block and the strip need to be read; see {@link readableLanes}
+ * @param leftOut - Items that take no lane and are counted in their run's block
  * @returns Placed events and any overflow blocks
  */
 export function layoutLanes<T extends LaneInput>(
@@ -709,6 +712,7 @@ export function layoutLanes<T extends LaneInput>(
   maxLanes: number,
   stripPct = Infinity,
   readable?: ReadableWidths<T>,
+  leftOut?: ReadonlySet<T>,
 ): LaneLayout<T> {
   const most = Number.isFinite(maxLanes) ? Math.max(1, Math.floor(maxLanes)) : 1;
 
@@ -739,10 +743,10 @@ export function layoutLanes<T extends LaneInput>(
   const overflows: LaneOverflow<T>[] = [];
 
   for (const members of clusters) {
-    let assigned = assignLanes(members, most);
+    let assigned = assignLanes(members, most, leftOut);
     const lanesOf = () => assigned.reduce((max, entry) => Math.max(max, entry.laneIndex + 1), 0);
-    const cap = readableLanes(members, 100, lanesOf(), most, stripPct, readable);
-    if (cap < most) assigned = assignLanes(members, cap);
+    const cap = readableLanes(members, 100, lanesOf(), most, stripPct, readable, leftOut);
+    if (cap < most) assigned = assignLanes(members, cap, leftOut);
     const needed = lanesOf();
     const hidden = assigned.filter((entry) => entry.laneIndex >= cap).map((entry) => entry.event);
     const least = leastStripPct(hidden, (event) => event, readable);
@@ -796,15 +800,19 @@ export function layoutLanes<T extends LaneInput>(
  *
  * @param members - Cluster members, already in start order
  * @param cap - Number of visible lanes to track
+ * @param leftOut - Members given none of them
  * @returns Each member with the lane it was given
  */
 function assignLanes<T extends LaneInput>(
   members: T[],
   cap: number,
+  leftOut?: ReadonlySet<T>,
 ): Array<{ event: T; laneIndex: number }> {
   const laneReleases: LaneRelease[] = [];
 
   return members.map((event) => {
+    if (leftOut?.has(event)) return { event, laneIndex: cap };
+
     let laneIndex = laneReleases.findIndex((release) => isFreeAt(release, event.startMin));
 
     if (laneIndex < 0) {
@@ -882,6 +890,9 @@ export interface CascadeOptions<T extends LaneInput = LaneInput> {
 
   /** What a block and the strip need to be read; see {@link readableLanes}. */
   readable?: ReadableWidths<T>;
+
+  /** Items that take no lane and are counted in the strip of the group they would be drawn in. */
+  leftOut?: ReadonlySet<T>;
 }
 
 /** An event with cascaded geometry: percentages of the day column, minutes of the day. */
@@ -1090,6 +1101,7 @@ export function layoutCascade<T extends LaneInput>(
           cluster.cap,
           options.stripPct ?? Infinity,
           options.readable,
+          options.leftOut,
         );
         if (own < cluster.cap) {
           caps.set(cluster.members[0].order, own);
@@ -1168,6 +1180,10 @@ function runCascade<T extends LaneInput>(
 
     if (lane < 0) {
       lane = cluster.laneReleases.length;
+    }
+
+    if (options.leftOut?.has(event)) {
+      lane = cluster.cap;
     }
 
     if (lane < cluster.cap) {
