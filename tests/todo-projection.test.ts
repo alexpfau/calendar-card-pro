@@ -4934,14 +4934,18 @@ describe('what the to-do stylesheet keeps', () => {
       ...tables.map((table) => `${table}.todo-cell .todo-ring`),
       '.day-line .column-events > .todo-cell .todo-ring',
     ]) {
-      expect(of(selector)).toEqual([['anchor-name: --todo-day-ring']]);
+      expect(of(selector)).toEqual([
+        ['anchor-name: var(--calendar-card-moving-anchor, --todo-day-ring)'],
+      ]);
     }
     expect(
       all.find(
         (rule) =>
           rule.at === '@container todo-cell (width < 140px)' &&
           rule.selector === '.day-line .todo-cell .todo-body::before' &&
-          rule.declarations.includes('anchor-name: --todo-day-ring'),
+          rule.declarations.includes(
+            'anchor-name: var(--calendar-card-moving-anchor, --todo-day-ring)',
+          ),
       ),
     ).toBeDefined();
     // It meets the ring, above and below (backlog item 553); the stand-in box is the ring's:
@@ -5075,7 +5079,7 @@ describe('what the to-do stylesheet keeps', () => {
           'position-anchor: --todo-day-ring',
           'inset-block: calc(var(--day-line-ring-end) + var(--day-line-ring-gap)) max( var(--calendar-card-event-accent-bar-inset, 4px), (1.875em + 2 * var(--calendar-card-event-spacing, 4px) - 100%) * 1000 )',
           'inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap))',
-          'inset-block-end: max( var(--calendar-card-event-accent-bar-inset, 4px), (anchor(--todo-day-text bottom) + 0.5em - anchor(--todo-day-ring bottom)) * 1000 )',
+          'inset-block-end: max( var(--calendar-card-event-accent-bar-inset, 4px), ( anchor( --todo-day-text bottom, calc(1.375em + 2 * var(--calendar-card-event-spacing, 4px) - 100%) ) + 0.5em - anchor(--todo-day-ring bottom, 0px) ) * 1000 )',
           'border-end-start-radius: 999px',
           'border-end-end-radius: 999px',
         ],
@@ -5085,7 +5089,9 @@ describe('what the to-do stylesheet keeps', () => {
       ...tables.map((table) => `${table} td.todo-cell .todo-text`),
       `${T} .column-events > .todo-cell .todo-text`,
     ]) {
-      expect(of(selector)).toEqual([['anchor-name: --todo-day-text']]);
+      expect(of(selector)).toEqual([
+        ['anchor-name: var(--calendar-card-moving-anchor, --todo-day-text)'],
+      ]);
     }
     // Under a time line, the bar's inset above the row's end, as a bar ends in its box, however
     // large the title, whose text could otherwise end within half an em of its ring.

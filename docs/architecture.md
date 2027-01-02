@@ -340,6 +340,7 @@ src/
     ├── summary-fit.ts            # What a Summary day's lines hold, and where a cut title ends
     ├── month-day.ts              # A month day's list and the selected day
     ├── month-follow.ts           # How a small month follows its list: the rule and its numbers
+    ├── moving.ts                 # Takes the CSS anchors out of what is moved, so that Safari moves it by itself
     ├── wide-line.ts              # The one width a layout's wide form starts and holds at
     ├── list-columns.ts           # Which day, or part of one, stands in which of List's columns
     ├── columns-flow.ts           # The same for columns without an end, filled either way from a row

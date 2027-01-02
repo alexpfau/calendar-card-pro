@@ -6329,7 +6329,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        meet it the same above and below whatever the font, since the ring stands on its title's
        baseline (Rings Beside Words) and where that falls depends on the font's metrics. A Columns
        row too narrow for its check draws its ring before its title, and that ring is the anchor
-       there. Where anchors are not supported, they end where a check's ring's box is in the event's
+       there. Safari moves nothing that holds an anchor while the page is busy, so what slides goes
+       without them (sheet-slide.ts, backlog item 1168). Then, and where anchors are not supported,
+       they end where a check's ring's box is in the event's
        font, its top the event's padding plus 0.225em, less the row's ink shift, its size 1.15em:
        within half a pixel of a check's ring, and 0.15em short of the narrow ring, which is 0.85em.
 
@@ -6406,7 +6408,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .day-line .day-table td.todo-cell .todo-ring,
     .day-line .month-day-table td.todo-cell .todo-ring,
     .day-line .column-events > .todo-cell .todo-ring {
-      anchor-name: --todo-day-ring;
+      anchor-name: var(--calendar-card-moving-anchor, --todo-day-ring);
     }
 
     .day-line .day-table td.todo-cell-todo:not(.event-first)::before,
@@ -6540,7 +6542,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap));
       inset-block-end: max(
         var(--calendar-card-event-accent-bar-inset, 4px),
-        (anchor(--todo-day-text bottom) + 0.5em - anchor(--todo-day-ring bottom)) * 1000
+        (
+            anchor(
+                --todo-day-text bottom,
+                calc(1.375em + 2 * var(--calendar-card-event-spacing, 4px) - 100%)
+              ) +
+              0.5em - anchor(--todo-day-ring bottom, 0px)
+          ) *
+          1000
       );
       border-end-start-radius: 999px;
       border-end-end-radius: 999px;
@@ -6550,7 +6559,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .day-line.day-stems .day-table td.todo-cell .todo-text,
     .day-line.day-stems .month-day-table td.todo-cell .todo-text,
     .day-line.day-stems .column-events > .todo-cell .todo-text {
-      anchor-name: --todo-day-text;
+      anchor-name: var(--calendar-card-moving-anchor, --todo-day-text);
     }
 
     /* A time line under the title always gets its stem, however large the title above it. */
@@ -6612,7 +6621,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     @container todo-cell (width < 140px) {
       .day-line .todo-cell .todo-body::before {
         margin-inline-start: calc(13px - 0.425em);
-        anchor-name: --todo-day-ring;
+        anchor-name: var(--calendar-card-moving-anchor, --todo-day-ring);
       }
     }
 
