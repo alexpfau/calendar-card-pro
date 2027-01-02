@@ -190,6 +190,8 @@ export class MonthTrack {
    */
   private _read: number | null = null;
   private _slide: Animation | null = null;
+  /** How long that one waits to set out, in milliseconds. */
+  private _waits = 0;
   /**
    * How long after they are sent somewhere the screen shows it. Of their own, as a picture that moves them
    * takes a page longer than the others of a scroll.
@@ -639,6 +641,7 @@ export class MonthTrack {
     // The wait is from now on. Any other slide is left to begin with its first picture.
     if (before.ms > 0) slide.startTime = performance.now();
     this._slide = slide;
+    this._waits = before.ms;
     if (this._native) this._driving = true;
     const ended = (): void => {
       if (this._slide === slide) this._driving = false;
@@ -708,7 +711,11 @@ export class MonthTrack {
     const slide = this._slide;
     const target = (slide?.effect as KeyframeEffect | undefined)?.target;
     if (slide?.playState !== 'running' || !target) return 0;
-    if (ahead > 0 && typeof slide.currentTime === 'number') slide.currentTime += ahead;
+    if (ahead > 0 && typeof slide.currentTime === 'number') {
+      const at = slide.currentTime;
+      // One that hasn't set out never does: the weeks don't go toward where nobody sends them any more.
+      slide.currentTime = at < this._waits ? Math.min(at + ahead, this._waits) : at + ahead;
+    }
     const at = getComputedStyle(target).transform;
     return at === 'none' ? 0 : this._line.shifted(new DOMMatrixReadOnly(at));
   }
@@ -718,6 +725,7 @@ export class MonthTrack {
    * left weeks that scroll natively stays kept, by date, for the box drawn next.
    */
   leaveTrack(): void {
+    this._late.reset();
     clearTimeout(this._later);
     this._landing.stop();
     this._hand = this._touched = this._taken = false;

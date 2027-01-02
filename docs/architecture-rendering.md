@@ -96,10 +96,10 @@ the warning names a fault to fix.
   to it (`_ready`), its titles measured then (`fitDays`). What changed in it meanwhile is measured with the draw
   that changes it, and all days are where the list's width changed or a day in reach is another height by itself. A
   height nobody told of is put right as the day gets its boxes, out of sight, by the lead over the first day.
-  A month's draw is the other thing a scroll has no time for, so another month's name and days, and events that
-  come for days nobody is about to see, wait until it rests (`MonthRun.readOn`), or until a day has been read for
-  a quarter of a second (`TIMING.READING_SLOWS`): a flung list runs out for two or three seconds on an iPhone, and
-  the heading named the month before for all of that. By then no other day goes by during the draw.
+  A month's draw is the other thing a scroll has no time for, so another month's days, and events that
+  come for days nobody is about to see, are drawn once it rests (`MonthRun.readOn`). Its name and which days stand back
+  change at once, without a draw (`MonthHost.nameMonth`, `_dim`), as for a turn: a flung list runs out for two or three
+  seconds on an iPhone, and the heading named the month before for all of that.
 - **`tile-trace.ts`** is what a scroll through days leaves on the weeks. Each day it goes past lights up and
   shrinks again, those between two scrolls the card heard of included, in the order they are passed. A tile grows for
   as long as the scroll is on its day and turns from there, as a phone's calendar has it: a day on for a tenth of a second
@@ -127,7 +127,8 @@ the warning names a fault to fix.
   its scroll position once, on a whole week, and slides the weeks there. That slide sets out as late as the last
   ones were on the screen (`utils/lateness.ts`), three frames at the least, and a slide it takes over from comes on
   until then: begun at once, it had covered more than half a row in its first picture on a busy page. One that carries a
-  hand's movement on waits for nothing. It snaps by no CSS, since the
+  hand's movement on waits for nothing. One that takes over before the last has set out goes on from
+  where the weeks stand, never toward where nobody sends them any more. It snaps by no CSS, since the
   weeks drawn are exchanged under what the browser snapped to. A hand scrolls the box as the browser
   does it (`MonthRun.runTop`, `browsedMonth`): the day read and the page stay, the heading and the
   days that stand back go by the month most of the days in view are in (`Paging.monthInView`), and the weeks go back to

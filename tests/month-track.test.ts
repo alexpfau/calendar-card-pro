@@ -153,7 +153,8 @@ describe('on a page busy with the scroll', () => {
     weeks.animate = ((frames: Keyframe[], { duration }: { duration: number }) => {
       const slide = {
         ...{ playState: 'running', effect: { target: weeks }, cancel: () => undefined },
-        ...{ frames, duration, currentTime: 40 },
+        // On its way by then, past what it waited.
+        ...{ frames, duration, currentTime: 200 },
       };
       made.push(slide);
       return slide;
@@ -161,7 +162,7 @@ describe('on a page busy with the scroll', () => {
     vi.stubGlobal(
       'DOMMatrixReadOnly',
       class {
-        readonly m42 = far + 40 - (made[made.length - 1]?.currentTime ?? 40);
+        readonly m42 = far + 200 - (made[made.length - 1]?.currentTime ?? 200);
       },
     );
   });
@@ -200,5 +201,131 @@ describe('on a page busy with the scroll', () => {
     expect(made[0].frames).toHaveLength(2);
     expect(made[0].duration).toBe(300);
     expect(made[0].startTime).toBeUndefined();
+  });
+});
+
+describe('seen on the way', () => {
+  /** A slide that plays its keyframes by the clock, as a browser does. */
+  class Playing {
+    startTime = performance.now();
+    readonly effect = { target: weeks };
+    private _isOver = false;
+
+    constructor(
+      private readonly _frames: Keyframe[],
+      private readonly _ms: number,
+    ) {}
+
+    get currentTime(): number {
+      return performance.now() - this.startTime;
+    }
+
+    set currentTime(at: number) {
+      this.startTime = performance.now() - at;
+    }
+
+    get playState(): string {
+      return this._isOver ? 'idle' : this.currentTime < this._ms ? 'running' : 'finished';
+    }
+
+    cancel(): void {
+      this._isOver = true;
+    }
+
+    /** How far what is drawn is moved by now, in pixels. */
+    get px(): number {
+      if (this.playState !== 'running') return 0;
+      const at = Math.max(0, this.currentTime) / this._ms;
+      const all = this._frames.map(({ transform, offset, easing }, index) => ({
+        px: parseFloat(/\(([-\d.]+)px/.exec(String(transform))?.[1] ?? '0'),
+        at: offset ?? index / (this._frames.length - 1),
+        by: /bezier\(([^)]+)/
+          .exec(easing ?? '')?.[1]
+          .split(',')
+          .map(Number),
+      }));
+      const next = all.findIndex((frame) => frame.at > at);
+      const [from, to] = [all[next - 1], all[next]];
+      const share = (at - from.at) / (to.at - from.at);
+      return from.px + (to.px - from.px) * (from.by ? eased(from.by, share) : share);
+    }
+  }
+
+  /** Where a `cubic-bezier()` is at a time. */
+  function eased([x1, y1, x2, y2]: number[], at: number): number {
+    const on = (a: number, b: number, t: number) =>
+      3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+    let [low, high] = [0, 1];
+    for (let step = 0; step < 30; step += 1) {
+      const t = (low + high) / 2;
+      if (on(x1, x2, t) < at) low = t;
+      else high = t;
+    }
+    return on(y1, y2, low);
+  }
+
+  let playing: Playing | undefined;
+  const seen = () => box.scrollTop - (playing?.px ?? 0);
+  /** Where they are seen, a millisecond at a time. */
+  const film = async (ms: number) => {
+    const places = [];
+    for (let at = 0; at < ms; at += 1) {
+      places.push(seen());
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    return places;
+  };
+
+  beforeEach(async () => {
+    track.leaveTrack();
+    playing = undefined;
+    weeks.animate = ((frames: Keyframe[], { duration }: { duration: number }) =>
+      (playing = new Playing(frames, duration))) as unknown as typeof weeks.animate;
+    vi.stubGlobal(
+      'DOMMatrixReadOnly',
+      class {
+        readonly m42 = playing?.px ?? 0;
+      },
+    );
+    track.syncTrack(10);
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it.each([5, 30, 49])(
+    'stay where they are as they are sent back %i ms later, before they set out',
+    async (ms) => {
+      track.moveTo(11);
+      const places = await film(ms);
+      track.moveTo(10);
+      places.push(...(await film(600)));
+      expect(Math.max(...places.map((place) => Math.abs(place - 1000)))).toBeLessThan(1);
+    },
+  );
+
+  it.each([5, 30, 49, 60, 90, 150, 250])(
+    'go on to another week %i ms later without a step back or a leap',
+    async (ms) => {
+      track.moveTo(11);
+      const places = await film(ms);
+      track.moveTo(12);
+      places.push(...(await film(600)));
+      const steps = places.slice(1).map((place, index) => place - places[index]);
+      expect(Math.min(...steps)).toBeGreaterThan(-0.01);
+      expect(Math.max(...steps)).toBeLessThan(5);
+      expect(places[places.length - 1]).toBe(1200);
+    },
+  );
+
+  it('measure nothing any more once they are gone', async () => {
+    const frames = vi.fn(() => 1);
+    vi.stubGlobal('requestAnimationFrame', frames);
+    track.moveTo(11);
+    track.leaveTrack();
+    // The frame never comes, as in a card off the page: what is waited for instead says nothing.
+    await vi.advanceTimersByTimeAsync(1000);
+    track.syncTrack(10);
+    track.moveTo(11);
+    const places = await film(60);
+    expect(places[places.length - 1]).toBeGreaterThan(1005);
   });
 });

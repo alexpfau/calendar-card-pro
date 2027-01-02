@@ -2433,16 +2433,7 @@ export class MonthController {
     this._run.syncRun(day, this._measured, !this._days.scrolls);
     this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), !this._runsOn);
     this._tellDay(selection, this._put);
-    const named = this.namedMonth;
-    const was = this._namedDrawn.day;
-    if (named && was && named.getTime() !== was.getTime()) {
-      slideMonth(this._host.renderRoot(), named > was);
-      const reader = this._host.focusedInCard();
-      if (selection === READ && reader?.closest('.month-days')?.matches(':has(:focus-visible)')) {
-        this._sayInMonth(Paging.monthHeading(named, this._host.effectiveLanguage()));
-      }
-    }
-    if (named) this._namedDrawn.day = named;
+    this._comeToMonth();
     this._keepFocus();
     const gone = this._focusGoes;
     this._focusGoes = null;
@@ -2466,6 +2457,21 @@ export class MonthController {
     if (!then) return;
     this._turnsThen = null;
     if (then.read === this.monthSelection) this.turnTo(then.page, then.picked);
+  }
+
+  /** Has the name of another month slide in once the title has it, and says it to who reads by keyboard. */
+  private _comeToMonth(): void {
+    const named = this.namedMonth;
+    const was = this._namedDrawn.day;
+    if (named && was && named.getTime() !== was.getTime()) {
+      slideMonth(this._host.renderRoot(), named > was);
+      const reads = this.monthSelection !== null && this.monthSelection === this._reading;
+      const reader = this._host.focusedInCard();
+      if (reads && reader?.closest('.month-days')?.matches(':has(:focus-visible)')) {
+        this._sayInMonth(Paging.monthHeading(named, this._host.effectiveLanguage()));
+      }
+    }
+    if (named) this._namedDrawn.day = named;
   }
 
   private _taking?: ReturnType<typeof setTimeout>;
@@ -2660,7 +2666,6 @@ export class MonthController {
   /** Lets go of the list beside the weeks, as the card leaves the page. */
   stopMonthDays(): void {
     clearTimeout(this._taking);
-    clearTimeout(this._slows);
     this._drawsOn?.();
     this._drawsOn = undefined;
     this._trace.end();
@@ -2701,25 +2706,18 @@ export class MonthController {
     const waits = focused && held!.matches(':focus-visible');
     const draws = this._run.readOn(after, before, waits);
     this._restDraws ||= draws === 'rest';
-    clearTimeout(this._slows);
     // Not where the days drawn end before the scroll may.
     if (draws === 'now' || (this._restDraws && this._days.nearsEnd)) this._drawRead();
-    else if (this._restDraws) {
-      this._slows = setTimeout(() => {
-        // A turn draws as it ends, and a day pressed once its tile has set out.
-        const isTaken = this._trace.presses || this._turnsTo || this._days.turns;
-        if (this._restDraws && !isTaken) this._drawRead();
-      }, TIMING.READING_SLOWS);
+    else if (draws === 'rest' && this._host.nameMonth()) {
+      // A flung list runs out for seconds, in which the month before would be named.
+      if (!this.monthStartsAtWeek) this._dim(this.namedMonth ?? after);
+      this._comeToMonth();
     }
     return true;
   }
 
-  /**
-   * Whether another month was read since the last draw, which waits for the scroll to rest, or to be slow
-   * enough: a phone lets a list run out for seconds, a day at a time in the end.
-   */
+  /** Whether another month was read since the last draw, which waits for the scroll to rest. */
   private _restDraws = false;
-  private _slows?: ReturnType<typeof setTimeout>;
   /** Whether that draw is under way, and what follows a scroll at rest waits for it. */
   private _settlesDrawn = false;
 

@@ -263,7 +263,7 @@ describe('a list that is shorter for a moment', () => {
 describe('another month read', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('is drawn once the scroll rests, and its events asked for at once', async () => {
+  it('is named at once and drawn once the scroll rests, and its events asked for at once', async () => {
     const card = await mount();
     const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
     // December is there and drawn by the time it is come to.
@@ -273,7 +273,7 @@ describe('another month read', () => {
     lab.asked.length = 0;
     scroll(card, '2026-12-01');
     await settle(card, 16);
-    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('November 2026');
+    expect(words(card.shadowRoot!.querySelector('.toolbar-month-text'))).toBe('December 2026');
     expect(lab.asked).toEqual(['2026-12-28']);
     expect(draws).not.toHaveBeenCalled();
     await settle(card, REST);
@@ -281,27 +281,37 @@ describe('another month read', () => {
     expect(days(card)[days(card).length - 1].dataset.day).toBe('2027-01-31');
   });
 
-  it('is named while a flung list still runs out, once a day goes by slowly, and not before', async () => {
+  it('is named as it is come to, however fast, and its days stand out, without a draw', async () => {
     const card = await mount();
     const name = () => words(card.shadowRoot!.querySelector('.toolbar-month-text'));
+    const fades = (day: string) =>
+      card
+        .shadowRoot!.querySelector(`.month-track .month-day:has([data-day="${day}"])`)!
+        .classList.contains('other-month');
     const draws = vi.spyOn(card as unknown as { performUpdate(): void }, 'performUpdate');
     scroll(card, '2026-11-28');
     await settle(card, REST);
     draws.mockClear();
-    /** Scrolls on a little every 40 ms, as a run-out does, for as long as that. */
-    const runs = async (px: number, ms: number) => {
-      for (let gone = 0; gone < ms; gone += 40) {
+    /** Scrolls on by so much every 60 ms, and says what the list and the heading name each time. */
+    const runs = async (px: number, steps: number) => {
+      for (let step = 0; step < steps; step += 1) {
         list(card).scrollTop += px;
         list(card).dispatchEvent(new Event('scroll'));
-        await settle(card, 40);
+        await settle(card, 60);
+        const top = days(card).filter((day) => day.offsetTop <= list(card).scrollTop + 12);
+        const read = top[top.length - 1].dataset.day! < '2026-12' ? 'November' : 'December';
+        expect(name()).toBe(`${read} 2026`);
       }
     };
-    // A day of 100 px every 80 ms, far into December, then one that lasts.
-    await runs(50, 800);
+    // A day of 100 px every 240 ms, and back, and a fling's.
+    await runs(25, 24);
+    expect([fades('2026-11-30'), fades('2026-12-02')]).toEqual([true, false]);
+    await runs(-25, 20);
+    expect([fades('2026-11-30'), fades('2026-12-02')]).toEqual([false, true]);
+    await runs(150, 5);
     expect(draws).not.toHaveBeenCalled();
-    expect(name()).toBe('November 2026');
-    await runs(1, 320);
+    await settle(card, REST);
+    expect(draws).toHaveBeenCalled();
     expect(name()).toBe('December 2026');
-    expect(draws).toHaveBeenCalledTimes(1);
   });
 });
