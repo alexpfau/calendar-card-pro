@@ -4,7 +4,17 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { DONE, Finger, type Mounted, ONE, drawn, slid, slidCards } from './helpers/slid-card';
+import {
+  DONE,
+  EACH_DAY,
+  Finger,
+  type Mounted,
+  ONE,
+  drawn,
+  on,
+  slid,
+  slidCards,
+} from './helpers/slid-card';
 
 vi.hoisted(() => {
   vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
@@ -29,10 +39,22 @@ const WORKING_WEEK = {
   time_grid: { mode: 'days', days: { min_days_to_show: 5, min_days_fallback: 'cramp' } },
 };
 
+/** All-day events too: one day over lanes has those of each in a band of its own. */
+const WITH_TRIPS = [
+  ...EACH_DAY,
+  ...Array.from({ length: 60 }, (_, at) => 2 * at - 60).map((day) => ({
+    summary: `Trip ${day}`,
+    start: on(day),
+    end: on(day + 2),
+  })),
+];
+
+const mounted = (config: object) => slid(config, 'profiles' in config ? WITH_TRIPS : EACH_DAY);
+
 describe('faster than the card draws', () => {
   /** A card whose every draw takes that long, as on a slow tablet. */
   const slow = async (config: object, ms: number) => {
-    const card = await slid(config);
+    const card = await mounted(config);
     const own = card.card.scheduleUpdate.bind(card.card);
     card.card.scheduleUpdate = async () => {
       await new Promise((then) => setTimeout(then, ms));
@@ -55,9 +77,13 @@ describe('faster than the card draws', () => {
     return until >= right - 1 ? '' : `from ${Math.round(until)}`;
   };
   const LANES = {
-    todo_lists: ['todo.a'],
     time_grid: { mode: 'days', days_to_show: 2, lanes: true, min_day_width: '20px' },
+    profiles: [
+      { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+      { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
+    ],
   };
+  const ONE_OVER_LANES = { ...LANES, time_grid: { ...LANES.time_grid, mode: 'day' } };
   const swipes = async (finger: () => Finger, run: (ms: number) => Promise<void>, way: number) => {
     const own = finger();
     for (let frame = 0; frame < 4; frame += 1) {
@@ -164,6 +190,59 @@ describe('faster than the card draws', () => {
       expect(at()).toBeCloseTo(edge + way * 2);
       finger.lifts();
       await card.settle(DONE);
+    },
+  );
+
+  it.each([
+    ['two days over lanes', LANES],
+    ['one day over lanes', ONE_OVER_LANES],
+    ['two days', { days_to_show: 2 }],
+  ])(
+    'draws the days where no swipe lets them come to rest, however far that is: %s',
+    async (_, config) => {
+      for (const way of [1, -1]) {
+        const card = await mounted(config);
+        const { _gridRun: grid } = card.card;
+        const began = grid._rests;
+        const firsts: boolean[] = [];
+        const draws = grid.draw.bind(grid);
+        grid.draw = (...args: unknown[]) => {
+          const drawn = draws(...args);
+          if (drawn) {
+            const { first, inView } = drawn.strip;
+            firsts.push(first >= 0 && first + inView <= drawn.days.length);
+          }
+          return drawn;
+        };
+        // Each finger comes down before the card hears that the days are as good as there.
+        for (let swipes = 0; swipes < 12; swipes += 1) {
+          const finger = new Finger(card);
+          await finger.goes(way * 90, 3);
+          finger.lifts();
+          await card.settle(8);
+        }
+        await card.settle(DONE);
+        expect(firsts.length).toBeGreaterThan(2);
+        expect(firsts).not.toContain(false);
+        expect(Math.abs(grid._rests - began)).toBeGreaterThan(5);
+        expect(drawn(card)).toBeGreaterThan(2);
+        document.body.replaceChildren();
+      }
+    },
+  );
+
+  it.each([-6, -3, 6])(
+    'draws one day over lanes whatever day is taken for the one in view: %i',
+    async (first) => {
+      const card = await mounted(ONE_OVER_LANES);
+      const { _gridRun: grid } = card.card;
+      expect(card.card.shadowRoot.querySelectorAll('.grid-band-lanes')).toHaveLength(5);
+      card.card._gridRun._firstIn = ([from]: [number, number]) => from + first;
+      // As many as a swipe has drawn, of which a day so far before them left the last one alone in view.
+      grid._toDraw = () => [grid._rests - 2, grid._rests + 4];
+      card.card.requestUpdate();
+      await expect(card.card.updateComplete).resolves.toBeDefined();
+      expect(drawn(card)).toBe(6);
     },
   );
 

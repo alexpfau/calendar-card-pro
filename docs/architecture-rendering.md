@@ -1023,7 +1023,9 @@ state on the card and nowhere else.
   not from where the finger is by then. ‹, › and a swipe wait for the days on the way, and a page far away is set beside
   the one in view in the draw that has it (`_leads`). A way that would leave the columns has the strip laid anew while
   they slide (`rebase`), which moves the keyframes by as much and so nothing in the picture. What a series of swipes
-  leaves drawn, more than a screen too many, goes in one draw once the days stood for a second (`_tidy`).
+  leaves drawn, more than a screen too many, goes in one draw once the days stood for a second (`_tidy`). Where such
+  a series takes them so far that the day they last rested on is no longer drawn, those in view count by where they are
+  (`_firstIn`).
 - **The hours move with the room over them** (`hours-shift.ts`). A day with all-day events may need rows the one before had
   none of. They are laid out in that one draw, and the grid as a whole then moves from where the hours stood to where they
   stand, in the time the days have left, while the dates and the rows move against it: a browser doesn't reliably play two
