@@ -35,7 +35,7 @@ const TODO = '<table><tr><td class="event todo-cell"></td></tr></table>';
 /** Everything that plays an animation, by what it does for the anchors in it. */
 const MOVERS: Readonly<Record<string, string>> = {
   'calendar-card-pro.ts': 'a mark that lights up, where it is',
-  'rendering/grid-track.ts': 'Grid, which has no day line',
+  'rendering/grid-track.ts': 'dropAnchors',
   'rendering/hours-shift.ts': 'Grid, which has no day line',
   'rendering/menu.ts': 'a menu',
   'rendering/month-track.ts': 'movesBy',
